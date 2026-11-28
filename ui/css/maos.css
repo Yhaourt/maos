@@ -673,15 +673,15 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 /* Catalog: a grid of cards. Icon, category, name, then the button. */
 .store-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, 38vh);
-  grid-gap: 3vh var(--gap);
+  grid-template-columns: repeat(auto-fill, 46vh);
+  grid-gap: 4vh var(--gap);
 }
 .store-card {
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 3.4vh 3vh;
-  border-radius: 4.4vh;
+  padding: 5vh 4vh 4.4vh;
+  border-radius: 5vh;
   border: 1px solid var(--line);
   background: var(--surface);
   text-align: center;
@@ -689,11 +689,11 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   transition: transform 0.25s var(--ease);
 }
 .store-card:active { transform: scale(0.98); }
-.store-card .app-icon { width: 22vh; height: 22vh; }
-.store-card small { margin-top: 2.4vh; color: var(--accent); font-size: 3vh; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
+.store-card .app-icon { width: 24vh; height: 24vh; }
+.store-card small { margin-top: 3.4vh; color: var(--accent); font-size: 3vh; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
 .store-card strong {
   max-width: 100%;
-  margin: 0.4vh 0 2.4vh;
+  margin: 0.6vh 0 3.4vh;
   overflow: hidden;
   font-size: 4.8vh;
   font-weight: 600;
@@ -702,6 +702,8 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   text-overflow: ellipsis;
 }
 .store-card .get-btn { width: 100%; min-width: 0; }
+#store-content { padding-top: 6vh; }
+#store-content > .section-title { margin-bottom: 3.4vh; }
 
 /* One app's page: big icon on the left, details on the right. */
 .store-detail { display: flex; align-items: center; min-height: 100%; }
