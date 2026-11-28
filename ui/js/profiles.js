@@ -177,7 +177,7 @@
   var PAD_TITLES = {
     enter: ['Code', ''],
     new: ['Choisir un code', ''],
-    confirm: ['Confirme le code', 'Tape-le une seconde fois.'],
+    confirm: ['Confirmer le code', ''],
   };
 
   function renderPad() {
