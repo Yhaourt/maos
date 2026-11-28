@@ -128,6 +128,14 @@
       $('profile-name-input').focus();
       return;
     }
+    // Two profiles never share a first name (ignoring case and accents).
+    var key = sameName(name);
+    var taken = M.profiles().some(function (p) { return p.id !== editing.id && sameName(p.name) === key; });
+    if (taken) {
+      M.showToast('<span><b>' + M.esc(name) + '</b> est déjà pris</span>');
+      $('profile-name-input').focus();
+      return;
+    }
     var isNew = !editing.id;
     var from = editing.from;
     var p = M.saveProfile({ id: editing.id, name: name, color: editing.color });
@@ -140,6 +148,10 @@
       return;
     }
     done(from);
+  }
+
+  function sameName(name) {
+    return name.trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
   }
 
   function remove() {
@@ -298,15 +310,12 @@
     renderPicker();
     M.openPage(page);
   };
-  // From Settings: edit one profile (or create one with null). The admin
-  // profile asks for its code first, unless it is the one in use.
+  // From Settings: edit one profile (or create one with null). Only the admin
+  // edits other profiles or creates one; a player edits only their own.
   M.editProfile = function (id) {
     var p = id ? M.profileById(id) : null;
-    if (p && p.admin && !adminUnlocked()) {
-      askCode(function () { edit(p, 'settings'); }, function () { M.closePage(page); });
-    } else {
-      edit(p, 'settings');
-    }
+    if (!adminUnlocked() && (!p || p.id !== M.currentProfile().id)) return;
+    edit(p, 'settings');
     M.openPage(page);
   };
   M.isProfilesOpen = function () { return !page.hidden; };

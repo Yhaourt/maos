@@ -48,11 +48,14 @@
   var SECTIONS = [
     { id: 'profiles', label: 'Profils', render: function () {
       var current = M.currentProfile().id;
+      var admin = M.currentProfile().admin;
       return M.profiles().map(function (p) {
-        return '<div class="row row-button" data-action="edit-profile" data-id="' + p.id + '">' +
+        // A player edits only their own profile; the admin edits every profile.
+        var editable = admin || p.id === current;
+        return '<div class="row' + (editable ? ' row-button" data-action="edit-profile" data-id="' + p.id + '"' : '"') + '>' +
           '<span class="row-profile"><span class="avatar small" style="background:' + M.profileGradient(p) + '">' +
             M.esc(M.profileInitial(p)) + '</span>' + M.esc(p.name) + '</span>' +
-          '<span class="row-value">' + (p.id === current ? 'Profil actuel' : 'Modifier') + '</span></div>';
+          '<span class="row-value">' + (p.id === current ? 'Profil actuel' : editable ? 'Modifier' : '') + '</span></div>';
       }).join('') +
         (M.currentProfile().admin ? '<button class="pill-btn" data-action="add-profile">Ajouter un profil</button>' : '');   // only the admin adds profiles
     } },
