@@ -42,7 +42,7 @@ class Wifi {
     private final Context ctx;
     private final WifiManager wm;
     private final Listener listener;
-    private String connecting;           // SSID being joined, until connected or failed
+    private volatile String connecting;  // SSID being joined, until connected or failed (two threads)
 
     private final BroadcastReceiver receiver = new BroadcastReceiver() {
         @Override

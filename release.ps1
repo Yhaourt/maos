@@ -1,5 +1,5 @@
 # release.ps1: publish a new version of the maOS UI. Every console downloads it
-# by itself (at startup, every 6 hours, or from Réglages > Rechercher).
+# by itself (at startup, every 6 hours, or from Paramètres > Système > Vérifier).
 #
 #   powershell -ExecutionPolicy Bypass -File release.ps1 -Version 0.2.0 -Notes "Nouveau thème"
 #

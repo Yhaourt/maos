@@ -27,6 +27,8 @@ import android.webkit.WebViewClient;
 import org.json.JSONObject;
 
 import java.io.File;
+import java.math.BigInteger;
+import java.security.SecureRandom;
 
 /**
  * maOS shell: shows the maOS web UI full screen and acts as the home screen.
@@ -34,13 +36,17 @@ import java.io.File;
  * The UI comes from the APK assets (assets/ui), or from an updated copy in
  * the app's private storage (files/ui) once maOS updates are installed.
  * Hardware info is exposed to the UI through the `MaOS` JavaScript bridge.
+ *
+ * Android gives that bridge to every frame, apps' iframes included. So the
+ * methods that change the phone (kiosk, Wi-Fi) need a key that only
+ * the maOS page receives (window.maosKey, injected into the main frame).
  */
 public class MainActivity extends Activity {
 
-    static final String SHELL_VERSION = "0.4.3";
     static final long UPDATE_INTERVAL_MS = 6 * 60 * 60 * 1000L;   // check every 6 hours
     static final long FIRST_CHECK_DELAY_MS = 20 * 1000L;          // let Wi-Fi connect first
 
+    private final String bridgeKey = new BigInteger(130, new SecureRandom()).toString(32);
     private WebView web;
     private Updater updater;
     private Kiosk kiosk;
@@ -69,14 +75,22 @@ public class MainActivity extends Activity {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
         web = new WebView(this);
-        web.setBackgroundColor(Color.parseColor("#EEF0F5"));
+        web.setBackgroundColor(Color.parseColor("#F4F5F8"));      // the UI's --bg: no flash at start
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
         s.setAllowFileAccess(true);
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
-        web.setWebViewClient(new WebViewClient());      // keep every page inside maOS
+        web.setWebViewClient(new WebViewClient() {         // keep every page inside maOS
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                // Only the maOS page itself (file://) gets the bridge key.
+                if (url != null && url.startsWith("file://")) {
+                    view.evaluateJavascript("window.maosKey = '" + bridgeKey + "'", null);
+                }
+            }
+        });
         web.setWebChromeClient(new WebChromeClient());
         web.addJavascriptInterface(new Bridge(), "MaOS");
         setContentView(web);
@@ -136,6 +150,26 @@ public class MainActivity extends Activity {
                         | View.SYSTEM_UI_FLAG_FULLSCREEN);
     }
 
+    private void openAndroidSettings() {
+        startActivity(new Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+    }
+
+    // Screen off or maintenance in the Android settings: pause the page (its
+    // timers and the apps' polling); it resumes when maOS is visible again.
+    @Override
+    protected void onStart() {
+        super.onStart();
+        web.onResume();
+        web.resumeTimers();
+    }
+
+    @Override
+    protected void onStop() {
+        web.onPause();
+        web.pauseTimers();
+        super.onStop();
+    }
+
     @Override
     protected void onResume() {
         super.onResume();
@@ -166,9 +200,9 @@ public class MainActivity extends Activity {
     /** Methods callable from JavaScript as window.MaOS.xxx(). */
     class Bridge {
 
-        @JavascriptInterface
-        public String getShellVersion() {
-            return SHELL_VERSION;
+        /** Methods that change the phone check this first (see the class comment). */
+        private boolean allowed(String key) {
+            return bridgeKey.equals(key);
         }
 
         /** {"level": 0-100, "charging": true/false} */
@@ -207,30 +241,16 @@ public class MainActivity extends Activity {
         /** 0.0 to 1.0, or a negative value to go back to the system brightness. */
         @JavascriptInterface
         public void setBrightness(final float value) {
-            runOnUiThread(new Runnable() {
-                @Override
-                public void run() {
-                    WindowManager.LayoutParams lp = getWindow().getAttributes();
-                    lp.screenBrightness = value < 0
-                            ? WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
-                            : Math.max(0.01f, Math.min(value, 1f));
-                    getWindow().setAttributes(lp);
-                }
+            runOnUiThread(() -> {
+                WindowManager.LayoutParams lp = getWindow().getAttributes();
+                lp.screenBrightness = value < 0
+                        ? WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+                        : Math.max(0.01f, Math.min(value, 1f));
+                getWindow().setAttributes(lp);
             });
         }
 
         // ------------------------------------------------------ Updates ----
-
-        /** Version of the maOS UI currently in use. */
-        @JavascriptInterface
-        public String getUiVersion() {
-            return updater.installedVersion();
-        }
-
-        @JavascriptInterface
-        public boolean hasUpdateKey() {
-            return updater.hasToken();
-        }
 
         /** Look for a new release now; progress comes back through maosUpdateEvent. */
         @JavascriptInterface
@@ -244,15 +264,11 @@ public class MainActivity extends Activity {
             return updater.lastStatus();
         }
 
-        /** Reload maOS, to start a freshly installed version. */
+        /** Reload maOS, to start a freshly installed version (harmless: no key, so
+         *  an older UI can still apply the update that brings the key). */
         @JavascriptInterface
         public void restartUi() {
             runOnUiThread(() -> web.loadUrl(uiUrl()));
-        }
-
-        @JavascriptInterface
-        public void openAndroidSettings() {
-            startActivity(new Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         }
 
         // -------------------------------------------------------- Wi-Fi ----
@@ -277,14 +293,14 @@ public class MainActivity extends Activity {
 
         /** Leave the current network (maOS stays off it until one is picked). */
         @JavascriptInterface
-        public boolean disconnectWifi() {
-            return wifi.disconnect();
+        public boolean disconnectWifi(String key) {
+            return allowed(key) && wifi.disconnect();
         }
 
         /** Join a network; empty password for an open one. */
         @JavascriptInterface
-        public boolean connectWifi(String ssid, String password) {
-            return wifi.connect(ssid, password);
+        public boolean connectWifi(String key, String ssid, String password) {
+            return allowed(key) && wifi.connect(ssid, password);
         }
 
         // ------------------------------------------------------- Kiosk ----
@@ -302,7 +318,8 @@ public class MainActivity extends Activity {
 
         /** Maintenance: unlock the phone and open the Android settings. */
         @JavascriptInterface
-        public void pauseKiosk() {
+        public void pauseKiosk(String key) {
+            if (!allowed(key)) return;
             runOnUiThread(() -> {
                 kiosk.pause();
                 openAndroidSettings();
@@ -310,7 +327,8 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
-        public void resumeKiosk() {
+        public void resumeKiosk(String key) {
+            if (!allowed(key)) return;
             runOnUiThread(() -> kiosk.resume());
         }
     }

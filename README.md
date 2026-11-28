@@ -9,8 +9,8 @@ new versions whenever you want; consoles download them by themselves.
 
 | Path              | Content                                                      |
 |-------------------|--------------------------------------------------------------|
-| `ui/`             | The maOS interface (HTML/CSS/JS): home, store, settings      |
-| `ui/js/apps.js`   | The Store catalog: every app maOS can "install"              |
+| `ui/`             | The maOS interface (HTML/CSS/JS): home, Boutique, settings   |
+| `ui/js/apps.js`   | The Boutique catalog: every app maOS can "install"           |
 | `ui/js/*.js`      | One file per part: `core` (shared, profiles), `home`,        |
 |                   | `store`, `library`, `profiles`, `settings`, `main`           |
 | `android/`        | The Android shell: launcher app that hosts the UI            |
@@ -28,8 +28,8 @@ new versions whenever you want; consoles download them by themselves.
 - The **UI** ships inside the APK, and is replaced by newer versions
   downloaded from this repository's Releases (tags `vX.Y.Z`, asset
   `maos-ui-X.Y.Z.zip`). The shell checks at startup, every 6 hours, and from
-  Paramètres > Rechercher une mise à jour. The previous version is kept.
-- **Apps** are separate projects. maOS lists them in its Store
+  Paramètres > Système > Vérifier.
+- **Apps** are separate projects. maOS lists them in its Boutique
   (`ui/js/apps.js`) and opens them, for now as web apps served on the home
   network. "Installing" one only puts it on the shelf: nothing is downloaded.
 
@@ -74,7 +74,7 @@ powershell -ExecutionPolicy Bypass -File release.ps1 -Version 0.2.0 -Notes "What
 ## Preview the UI on the PC
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File tools/serve.ps1 -Port 8081 -Root ui -NoRobot
+powershell -ExecutionPolicy Bypass -File tools/serve.ps1 -Port 8081 -Root ui
 ```
 
 Then open `http://localhost:8081/`.

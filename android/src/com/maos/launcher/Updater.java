@@ -25,7 +25,8 @@ import java.util.zip.ZipInputStream;
  *
  * A release is a tag "vX.Y.Z" with an asset "maos-ui-X.Y.Z.zip" whose
  * root contains index.html and version.json (made by release.ps1).
- * The UI is installed in files/ui; the previous one is kept in files/ui_old.
+ * The UI is installed in files/ui (swapped in through files/ui_new; files/ui_old
+ * only exists during the swap, to put the old version back if it fails).
  */
 final class Updater {
 
@@ -38,7 +39,7 @@ final class Updater {
 
     private final Context ctx;
     private final Listener listener;
-    private volatile boolean running;
+    private final java.util.concurrent.atomic.AtomicBoolean running = new java.util.concurrent.atomic.AtomicBoolean();   // one check at a time
     private volatile String lastStatus = "{\"state\":\"idle\"}";
 
     Updater(Context ctx, Listener listener) {
@@ -78,13 +79,12 @@ final class Updater {
     // ------------------------------------------------------------- Check ----
 
     void checkAsync() {
-        if (running) return;
-        running = true;
+        if (!running.compareAndSet(false, true)) return;
         new Thread(() -> {
             try {
                 check();
             } finally {
-                running = false;
+                running.set(false);
             }
         }, "maos-updater").start();
     }
@@ -208,6 +208,7 @@ final class Updater {
             old.renameTo(current);
             throw new IOException("impossible d'installer la nouvelle version");
         }
+        deleteRecursively(old);              // the swap worked: no use for the old version
     }
 
     private static void unzip(File zip, File dest) throws IOException {
