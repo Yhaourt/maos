@@ -116,6 +116,17 @@
   }
   sleepEl.addEventListener('click', sleepTap);
 
+  // Phone's power button (sent by the shell, 0.4.0+): the screen comes back on
+  // the lock screen, even over an open app.
+  function lockNow() {
+    if (unlocking) return;
+    sleep();
+    showLock();
+    idleTimer = setTimeout(sleep, 10000);
+  }
+  window.maosScreenOff = lockNow;
+  window.maosScreenOn = lockNow;
+
   // ---------------------------------------------------------- Status bar ----
 
   function updateClock() {
