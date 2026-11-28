@@ -1,6 +1,7 @@
 package com.maos.launcher;
 
 import android.app.Activity;
+import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
@@ -36,13 +37,22 @@ import java.io.File;
  */
 public class MainActivity extends Activity {
 
-    static final String SHELL_VERSION = "0.3.0";
+    static final String SHELL_VERSION = "0.4.0";
     static final long UPDATE_INTERVAL_MS = 6 * 60 * 60 * 1000L;   // check every 6 hours
     static final long FIRST_CHECK_DELAY_MS = 20 * 1000L;          // let Wi-Fi connect first
 
     private WebView web;
     private Updater updater;
     private Kiosk kiosk;
+    // Power button: maOS shows its lock screen when the screen goes off, and
+    // again when it comes back on (in case the page was paused in between).
+    private final BroadcastReceiver screenReceiver = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            String fn = Intent.ACTION_SCREEN_OFF.equals(intent.getAction()) ? "maosScreenOff" : "maosScreenOn";
+            web.evaluateJavascript("window." + fn + " && window." + fn + "()", null);
+        }
+    };
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable periodicCheck = new Runnable() {
         @Override
@@ -79,6 +89,10 @@ public class MainActivity extends Activity {
         web.loadUrl(uiUrl());
         hideSystemUi();
         handler.postDelayed(periodicCheck, FIRST_CHECK_DELAY_MS);
+
+        IntentFilter screen = new IntentFilter(Intent.ACTION_SCREEN_OFF);
+        screen.addAction(Intent.ACTION_SCREEN_ON);
+        registerReceiver(screenReceiver, screen);
     }
 
     /**
@@ -138,6 +152,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         handler.removeCallbacks(periodicCheck);
+        unregisterReceiver(screenReceiver);
         if (web != null) web.destroy();
         super.onDestroy();
     }
