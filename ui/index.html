@@ -19,7 +19,7 @@
   <main id="home" class="home">
     <header class="topbar">
       <button class="avatar" id="avatar" aria-label="Profil">M</button>
-      <div class="topbar-right">
+      <div class="status">
         <span class="clock" id="clock">--:--</span>
         <span class="status-icon" id="wifi" aria-label="Wi-Fi"></span>
         <span class="battery" id="battery" aria-label="Batterie">
@@ -35,11 +35,6 @@
     </section>
 
     <nav class="dock" id="dock" aria-label="Menu"></nav>
-
-    <footer class="hintbar">
-      <span class="hint-brand">ma<b>OS</b> <span id="version"></span></span>
-      <span class="hint-actions"><span class="hint-key">●</span> Toucher pour choisir, toucher encore pour ouvrir</span>
-    </footer>
   </main>
 
   <!-- Opened app -->
@@ -47,24 +42,22 @@
     <iframe id="app-frame" title="Application"></iframe>
     <div id="app-placeholder" class="app-placeholder" hidden></div>
     <button class="home-pill" id="home-pill" aria-label="Retour à l'accueil">
-      <span class="home-pill-dot"></span> Accueil
+      <span class="home-pill-dot"></span><span>Accueil</span>
     </button>
   </div>
 
-  <!-- Bottom sheet (settings, info) -->
+  <!-- Bottom sheet (settings) -->
   <div id="sheet-backdrop" class="sheet-backdrop" hidden></div>
   <section id="sheet" class="sheet" hidden aria-modal="true" role="dialog">
     <div class="sheet-handle"></div>
     <div id="sheet-content"></div>
   </section>
 
-  <!-- Sleep screen -->
-  <div id="sleep" class="sleep" hidden>
-    <span class="sleep-hint">Toucher pour réveiller</span>
-  </div>
-
   <!-- Update notice -->
   <div id="toast" class="toast" hidden role="status"></div>
+
+  <!-- Sleep screen: black, touch to wake -->
+  <div id="sleep" class="sleep" hidden></div>
 
   <script src="version.js"></script>
   <script src="js/apps.js"></script>
