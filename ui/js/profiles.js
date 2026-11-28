@@ -1,5 +1,6 @@
-// profiles.js: the profile chip on the home screen, the profile picker
-// and the profile editor (first name, colour, delete).
+// profiles.js: the profile chip on the home screen, the profile picker, the
+// profile editor (first name, colour, delete) and the code pad that guards
+// the admin profile.
 
 (function () {
   'use strict';
@@ -11,14 +12,19 @@
   var title = $('profiles-title');
   var content = $('profiles-content');
 
-  // null: the picker is shown. Otherwise the profile being edited:
-  // { id (null for a new one), name, color, from: 'picker' | 'settings' }
+  // What the page shows: the picker (both null), the editor (`editing`) or
+  // the code pad (`pad`).
+  //   editing: { id (null for a new one), name, color, admin, from: 'picker' | 'settings' }
+  //   pad:     { mode: 'enter' | 'new' | 'confirm', digits, first, onDone, onCancel }
   var editing = null;
+  var pad = null;
+  var CODE_LENGTH = 4;
 
   function avatar(p, cls) {
     return '<span class="avatar ' + (cls || '') + '" style="background:' + M.profileGradient(p) + '">' +
       M.esc(M.profileInitial(p)) + '</span>';
   }
+  function adminUnlocked() { return M.currentProfile().admin; }   // already inside: no code
 
   // -------------------------------------------------------- Home chip ----
 
@@ -36,21 +42,44 @@
   // ----------------------------------------------------------- Picker ----
 
   function renderPicker() {
+    pad = null;
+    editing = null;
     title.textContent = 'Profil';
     var current = M.currentProfile().id;
     content.innerHTML = '<div class="profile-row">' + M.profiles().map(function (p) {
       return '<button class="profile-item' + (p.id === current ? ' current' : '') + '" data-pick="' + p.id + '">' +
-        avatar(p, 'big') + '<span class="profile-item-name">' + M.esc(p.name) + '</span></button>';
+        '<span class="avatar-wrap">' + avatar(p, 'big') + (p.admin ? '<span class="admin-badge">' + M.ICONS.lock + '</span>' : '') + '</span>' +
+        '<span class="profile-item-name">' + M.esc(p.name) + '</span></button>';
     }).join('') +
       '<button class="profile-item add" data-action="add">' +
         '<span class="avatar big add-avatar"></span><span class="profile-item-name">Ajouter</span></button>' +
     '</div>';
   }
 
+  function pick(id) {
+    var p = M.profileById(id);
+    if (p.admin && !adminUnlocked()) {
+      askCode(function () { enter(id); }, renderPicker);
+      return;
+    }
+    enter(id);
+  }
+
+  function enter(id) {
+    var changed = id !== M.currentProfile().id;
+    M.switchProfile(id);
+    M.closePage(page, true);
+    M.sfx.open();
+    M.haptic(18);
+    if (changed) M.showToast('<span>Bonjour <b>' + M.esc(M.currentProfile().name) + '</b></span>');
+  }
+
   // ----------------------------------------------------------- Editor ----
 
   function renderEditor() {
+    pad = null;
     var isNew = !editing.id;
+    var players = M.profiles().filter(function (p) { return !p.admin; }).length;
     title.textContent = isNew ? 'Nouveau profil' : 'Modifier le profil';
     var preview = { name: editing.name || '?', color: editing.color };
     content.innerHTML = '<div class="profile-editor">' +
@@ -66,7 +95,9 @@
         }).join('') + '</div>' +
         '<div class="detail-actions">' +
           '<button class="get-btn wide" data-action="save"><span class="get-label">' + (isNew ? 'Créer' : 'Enregistrer') + '</span></button>' +
-          (!isNew && M.profiles().length > 1 ? '<button class="pill-btn" data-action="delete">Supprimer</button>' : '') +
+          (editing.admin
+            ? '<button class="pill-btn" data-action="change-code">Changer le code</button>'
+            : (!isNew && players > 1 ? '<button class="pill-btn" data-action="delete">Supprimer</button>' : '')) +
         '</div>' +
       '</div></div>';
     var input = $('profile-name-input');
@@ -79,8 +110,8 @@
 
   function edit(profile, from) {
     editing = profile
-      ? { id: profile.id, name: profile.name, color: profile.color, from: from }
-      : { id: null, name: '', color: unusedColor(), from: from };
+      ? { id: profile.id, name: profile.name, color: profile.color, admin: !!profile.admin, from: from }
+      : { id: null, name: '', color: unusedColor(), admin: false, from: from };
     renderEditor();
   }
 
@@ -128,20 +159,117 @@
     else renderPicker();
   }
 
+  // --------------------------------------------------------- Code pad ----
+  // 'enter': type the admin code. 'new' then 'confirm': choose a code (first
+  // time, or "Changer le code"), typed twice.
+
+  // Ask for the admin code, or have one chosen if there is none yet.
+  function askCode(onDone, onCancel) {
+    openPad(M.hasAdminCode() ? 'enter' : 'new', onDone, onCancel);
+  }
+
+  function openPad(mode, onDone, onCancel) {
+    document.activeElement && document.activeElement.blur();
+    pad = { mode: mode, digits: '', first: null, onDone: onDone, onCancel: onCancel };
+    renderPad();
+  }
+
+  var PAD_TITLES = {
+    enter: ['Code administrateur', 'Tape ton code pour entrer.'],
+    new: ['Choisis un code', CODE_LENGTH + ' chiffres, pour protéger le profil admin.'],
+    confirm: ['Confirme le code', 'Tape-le une seconde fois.'],
+  };
+
+  function renderPad() {
+    var t = PAD_TITLES[pad.mode];
+    title.textContent = 'Profil admin';
+    var keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'del'];
+    content.innerHTML = '<div class="code-pad">' +
+      '<div class="code-info">' +
+        '<h2 class="code-title">' + t[0] + '</h2>' +
+        '<p class="code-hint">' + t[1] + '</p>' +
+        '<div class="code-dots" id="code-dots">' + dots() + '</div>' +
+      '</div>' +
+      '<div class="code-keys">' + keys.map(function (k) {
+        if (!k) return '<span></span>';
+        if (k === 'del') return '<button class="code-key del" data-key="del" aria-label="Effacer">' + M.ICONS.back + '</button>';
+        return '<button class="code-key" data-key="' + k + '">' + k + '</button>';
+      }).join('') + '</div>' +
+    '</div>';
+  }
+
+  function dots() {
+    var html = '';
+    for (var i = 0; i < CODE_LENGTH; i++) html += '<i' + (i < pad.digits.length ? ' class="on"' : '') + '></i>';
+    return html;
+  }
+
+  function padKey(k) {
+    if (k === 'del') {
+      pad.digits = pad.digits.slice(0, -1);
+    } else if (pad.digits.length < CODE_LENGTH) {
+      pad.digits += k;
+    }
+    M.sfx.select();
+    M.haptic(8);
+    $('code-dots').innerHTML = dots();
+    if (pad.digits.length === CODE_LENGTH) setTimeout(padComplete, 150);   // let the last dot show
+  }
+
+  function padComplete() {
+    if (!pad || pad.digits.length !== CODE_LENGTH) return;
+    var code = pad.digits;
+    if (pad.mode === 'enter') {
+      if (M.checkAdminCode(code)) { finishPad(); return; }
+      padError('Code incorrect');
+    } else if (pad.mode === 'new') {
+      pad.first = code;
+      pad.mode = 'confirm';
+      pad.digits = '';
+      renderPad();
+    } else if (code === pad.first) {
+      M.setAdminCode(code);
+      M.showToast('<span>Code <b>enregistré</b></span>');
+      finishPad();
+    } else {
+      padError('Les deux codes ne sont pas pareils');
+      pad.mode = 'new';
+      pad.first = null;
+      setTimeout(renderPad, 420);
+    }
+  }
+
+  function padError(message) {
+    var el = $('code-dots');
+    el.classList.remove('shake');
+    void el.offsetWidth;                 // restart the animation
+    el.classList.add('shake');
+    M.haptic(40);
+    M.showToast('<span>' + message + '</span>');
+    pad.digits = '';
+    setTimeout(function () { if (pad) $('code-dots').innerHTML = dots(); }, 400);
+  }
+
+  function finishPad() {
+    var onDone = pad.onDone;
+    pad = null;
+    onDone();
+  }
+
+  function cancelPad() {
+    var onCancel = pad.onCancel;
+    pad = null;
+    M.sfx.back();
+    onCancel();
+  }
+
   // ------------------------------------------------------------- Taps ----
 
   content.addEventListener('click', function (e) {
-    var pick = e.target.closest('[data-pick]');
-    if (pick) {
-      var id = pick.getAttribute('data-pick');
-      var changed = id !== M.currentProfile().id;
-      M.switchProfile(id);
-      M.closePage(page, true);
-      M.sfx.open();
-      M.haptic(18);
-      if (changed) M.showToast('<span>Bonjour <b>' + M.esc(M.currentProfile().name) + '</b></span>');
-      return;
-    }
+    var key = e.target.closest('[data-key]');
+    if (key && pad) { padKey(key.getAttribute('data-key')); return; }
+    var p = e.target.closest('[data-pick]');
+    if (p) { pick(p.getAttribute('data-pick')); return; }
     var swatch = e.target.closest('[data-color]');
     if (swatch) {
       editing.color = swatch.getAttribute('data-color');
@@ -157,22 +285,33 @@
     if (a === 'add') { M.sfx.select(); edit(null, 'picker'); }
     else if (a === 'save') save();
     else if (a === 'delete') remove();
+    else if (a === 'change-code') {
+      M.sfx.select();
+      var keep = editing;
+      openPad('new', function () { editing = keep; renderEditor(); }, function () { editing = keep; renderEditor(); });
+    }
   });
 
   // ------------------------------------------------------------ Entry ----
 
   M.openProfiles = function () {
-    editing = null;
     renderPicker();
     M.openPage(page);
   };
-  // From Settings: edit one profile (or create one with null).
+  // From Settings: edit one profile (or create one with null). The admin
+  // profile asks for its code first, unless it is the one in use.
   M.editProfile = function (id) {
-    edit(id ? M.profileById(id) : null, 'settings');
+    var p = id ? M.profileById(id) : null;
+    if (p && p.admin && !adminUnlocked()) {
+      askCode(function () { edit(p, 'settings'); }, function () { M.closePage(page); });
+    } else {
+      edit(p, 'settings');
+    }
     M.openPage(page);
   };
   M.isProfilesOpen = function () { return !page.hidden; };
   M.profilesBack = function () {
+    if (pad) { cancelPad(); return; }
     if (editing && editing.from === 'picker') { M.sfx.back(); done('picker'); return; }
     editing = null;
     M.closePage(page);
