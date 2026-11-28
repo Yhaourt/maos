@@ -670,13 +670,34 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 }
 .get-label { position: relative; }
 
-/* Catalog: a grid of cards. Icon, category, name, then the button. */
-.store-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, 46vh);
-  grid-gap: 4vh var(--gap);
+/* Catalog: one row of cards that scrolls sideways, like the home shelf,
+   centred in the page. The row runs edge to edge; its padding keeps the
+   first card on the margin and gives the shadows room. */
+#store-content.store-list {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding-left: 0;
+  padding-right: 0;
 }
+.store-list > .section-title { margin: 0 var(--m) 2.4vh; }
+.store-row {
+  display: flex;
+  flex: none;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 1vh var(--m) 2vh;
+  scroll-snap-type: x mandatory;
+  scroll-padding-left: var(--m);
+  scrollbar-width: none;
+}
+.store-row::-webkit-scrollbar { display: none; }
+.store-row > * + * { margin-left: var(--gap); }
+.store-row::after { content: ''; flex: none; width: var(--m); }   /* right margin at the end */
 .store-card {
+  flex: none;
+  width: 46vh;
+  scroll-snap-align: start;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -702,8 +723,6 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   text-overflow: ellipsis;
 }
 .store-card .get-btn { width: 100%; min-width: 0; }
-#store-content { padding-top: 6vh; }
-#store-content > .section-title { margin-bottom: 3.4vh; }
 
 /* One app's page: big icon on the left, details on the right. */
 .store-detail { display: flex; align-items: center; min-height: 100%; }

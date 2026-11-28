@@ -1,4 +1,4 @@
-// store.js: the Boutique page. The catalog as a grid of cards, then one page
+// store.js: the Boutique page. The catalog as a row of cards, then one page
 // per app.
 // "Installing" plays a short progress animation and puts the app on the
 // shelf; nothing is downloaded, the app already ships with maOS.
@@ -101,12 +101,13 @@
 
   function render() {
     var app = detailId && M.appById(detailId);
+    content.classList.toggle('store-list', !app);
     if (app) {
       content.innerHTML = detail(app);
     } else {
       detailId = null;
       content.innerHTML = '<h2 class="section-title">Toutes les applications</h2>' +
-        '<div class="store-grid">' + M.CATALOG.filter(function (a) { return !a.system; }).map(card).join('') + '</div>';
+        '<div class="store-row">' + M.CATALOG.filter(function (a) { return !a.system; }).map(card).join('') + '</div>';
     }
     content.scrollTop = 0;
   }
