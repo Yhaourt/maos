@@ -1,4 +1,4 @@
-# serve.ps1: tiny web server for the Visior website, and bridge to the robot.
+# serve.ps1: tiny web server for the Elon website, and bridge to the robot.
 # No install needed.
 #
 # Usage:          powershell -ExecutionPolicy Bypass -File serve.ps1
@@ -8,7 +8,7 @@
 #   same Wi-Fi can open it with the address printed at startup. The first
 #   time, Windows may ask whether to allow PowerShell through the firewall:
 #   allow it on PRIVATE networks only.
-# - Forwards commands to Visior over USB serial (see christmas-tree.ino):
+# - Forwards commands to Elon over USB serial (see christmas-tree.ino):
 #     GET /api/command?c=face%20joyful   ->  {"ok":true,"reply":"ok face joyful"}
 #     GET /api/status                    ->  {"connected":true,"port":"COM3"}
 #   While this server runs it keeps the COM port open: stop it (Ctrl+C)
@@ -88,7 +88,7 @@ function Open-Robot {
 
 # Send one command line and return the robot's "ok ..." / "err ..." reply.
 function Send-RobotCommand([string]$command) {
-  if (-not (Open-Robot)) { return @{ ok = $false; error = "Visior not reachable on ${RobotPort}: $script:robotError" } }
+  if (-not (Open-Robot)) { return @{ ok = $false; error = "Elon not reachable on ${RobotPort}: $script:robotError" } }
   try {
     $script:robot.DiscardInBuffer()
     $script:robot.WriteLine($command)
@@ -100,7 +100,7 @@ function Send-RobotCommand([string]$command) {
         if ($reply -like 'err*') { return @{ ok = $false; error = $reply } }
       } catch [System.TimeoutException] { }
     }
-    return @{ ok = $false; error = 'No reply from Visior' }
+    return @{ ok = $false; error = 'No reply from Elon' }
   } catch {
     Close-Robot
     return @{ ok = $false; error = "Link lost: $($_.Exception.Message)" }
@@ -123,15 +123,15 @@ $listener = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Any, $
 $listener.Start()
 
 Write-Host ""
-Write-Host "  Visior website is running." -ForegroundColor Green
+Write-Host "  Elon website is running." -ForegroundColor Green
 Write-Host "  On this PC:      http://localhost:$Port/"
 Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue |
   Where-Object { $_.IPAddress -notlike '127.*' -and $_.IPAddress -notlike '169.254.*' } |
   ForEach-Object { Write-Host "  Other devices:  http://$($_.IPAddress):$Port/   ($($_.InterfaceAlias))" }
 if (Open-Robot) {
-  Write-Host "  Visior:          connected on $RobotPort" -ForegroundColor Green
+  Write-Host "  Elon:          connected on $RobotPort" -ForegroundColor Green
 } else {
-  Write-Host "  Visior:          not connected on $RobotPort ($script:robotError). Will retry on each command." -ForegroundColor DarkYellow
+  Write-Host "  Elon:          not connected on $RobotPort ($script:robotError). Will retry on each command." -ForegroundColor DarkYellow
 }
 Write-Host "  Stop with Ctrl+C (needed before uploading a new sketch)."
 Write-Host ""
