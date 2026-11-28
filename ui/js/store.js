@@ -1,4 +1,5 @@
-// store.js: the Store page. The catalog as cards, then one page per app.
+// store.js: the Boutique page. The catalog as a grid of cards, then one page
+// per app.
 // "Installing" plays a short progress animation and puts the app on the
 // shelf; nothing is downloaded, the app already ships with maOS.
 
@@ -77,11 +78,8 @@
 
   function card(app) {
     return '<div class="store-card" data-detail="' + app.id + '">' + M.appIcon(app) +
-      '<span class="store-card-text">' +
-        '<small>' + M.esc(app.category || 'Application') + '</small>' +
-        '<strong>' + M.esc(app.name) + '</strong>' +
-        (app.description ? '<span>' + M.esc(app.description) + '</span>' : '') +
-      '</span>' +
+      '<small>' + M.esc(app.category || 'Application') + '</small>' +
+      '<strong>' + M.esc(app.name) + '</strong>' +
       getButton(app) + '</div>';
   }
 
@@ -91,7 +89,6 @@
       '<div class="detail-info">' +
         '<small class="detail-cat">' + category + '</small>' +
         '<h2 class="detail-name">' + M.esc(app.name) + '</h2>' +
-        '<p class="detail-desc">' + M.esc(app.description) + '</p>' +
         '<div class="detail-meta">' +
           '<span>Taille<b>' + M.esc(app.size || '—') + '</b></span>' +
           '<span>Catégorie<b>' + category + '</b></span>' +

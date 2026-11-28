@@ -7,9 +7,8 @@
 // Each app:
 //   id           unique identifier
 //   name         shown above the shelf and in the Store
-//   category     short label in the Store ("Robot", "Jeu"...)
+//   category     short label in the Store ("Compagnon", "Jeu"...)
 //   size         size shown in the Store (for show)
-//   description  one or two sentences for the Store page
 //   colors       two colors for the tile gradient
 //   icon         inline SVG drawn in white on the tile
 //   open         'url'   -> opens `url` full screen
@@ -26,9 +25,8 @@ window.MAOS_APPS = [
   {
     id: 'visior',
     name: 'Visior',
-    category: 'Robot',
+    category: 'Compagnon',
     size: '8 Mo',
-    description: 'Intelligence de divertissement',
     preinstalled: true,
     colors: ['#ff8a8a', '#ff5d73'],
     // The Visior server runs on the home PC (Yhaourt/visior, website/serve.ps1).
