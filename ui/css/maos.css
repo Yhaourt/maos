@@ -269,7 +269,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .app-view {
   position: fixed;
   top: 0; right: 0; bottom: 0; left: 0;
-  z-index: 20;
+  z-index: 30;                         /* above the pages: apps open from the Store too */
   background: var(--bg);
   transform-origin: var(--ox, 50%) var(--oy, 50%);
   animation: app-open 0.5s var(--ease) both;
@@ -498,3 +498,129 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 }
 .switch.on { background: var(--accent); }
 .switch.on span { transform: translateX(4.6vh); }
+
+/* ------------------------------------------------------ Store & Library ---- */
+
+.page-scroll {
+  flex: 1;
+  min-height: 0;
+  padding: 4vh var(--m) 5vh;
+  overflow-y: auto;
+}
+.section-title {
+  margin: 0 0 2.4vh;
+  color: var(--text-3);
+  font-size: 3.1vh;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* An app's icon outside the shelf: same gradient tile, any size. */
+.app-icon {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 19vh;
+  height: 19vh;
+  border-radius: 22%;
+  box-shadow: var(--tile-shadow);
+}
+.app-icon.big { width: 58vh; height: 58vh; }
+
+/* Install / open button. While installing, a fill grows behind the label. */
+.get-btn {
+  position: relative;
+  overflow: hidden;
+  min-width: 22vh;
+  height: 8.4vh;
+  padding: 0 2.6vw;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  color: #fff;
+  font-size: 3.7vh;
+  font-weight: 600;
+  transition: background 0.25s var(--ease), transform 0.2s var(--ease);
+}
+.get-btn:active { transform: scale(0.96); }
+.get-btn.open { background: var(--surface-2); color: var(--accent); }
+.get-btn.busy { background: var(--surface-2); color: var(--text); font-variant-numeric: tabular-nums; }
+.get-btn.wide { min-width: 34vh; height: 10vh; font-size: 4.1vh; }
+.get-fill {
+  position: absolute;
+  top: 0; bottom: 0; left: 0;
+  background: rgba(54, 185, 232, 0.28);
+  transition: width 0.1s linear;
+}
+.get-label { position: relative; }
+
+/* Catalog: cards in a grid. */
+.store-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(25vw, 1fr));
+  grid-gap: 2.4vw;
+}
+.store-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 3.4vh;
+  border-radius: 4.4vh;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  cursor: pointer;
+  transition: transform 0.25s var(--ease);
+}
+.store-card:active { transform: scale(0.98); }
+.store-card strong { margin-top: 2.8vh; font-size: 4.5vh; font-weight: 600; letter-spacing: -0.015em; }
+.store-card small { margin: 0.4vh 0 2.8vh; color: var(--text-2); font-size: 3.4vh; }
+
+/* One app's page: big icon on the left, details on the right. */
+.store-detail { display: flex; align-items: center; min-height: 100%; }
+.detail-info { flex: 1; min-width: 0; margin-left: 5vw; }
+.detail-cat { color: var(--accent); font-size: 3.4vh; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
+.detail-name { margin: 0.6vh 0 1.6vh; font-size: 8vh; font-weight: 600; letter-spacing: -0.03em; line-height: 1.05; }
+.detail-desc { margin: 0; max-width: 60ch; color: var(--text-2); font-size: 3.9vh; line-height: 1.45; }
+.detail-meta { display: flex; margin: 3.4vh 0; }
+.detail-meta span {
+  display: flex;
+  flex-direction: column;
+  padding-right: 3vw;
+  color: var(--text-3);
+  font-size: 3vh;
+}
+.detail-meta span + span { padding-left: 3vw; border-left: 1px solid var(--line-strong); }
+.detail-meta b { margin-top: 0.4vh; color: var(--text); font-size: 3.9vh; font-weight: 500; }
+.detail-actions { display: flex; align-items: center; }
+.detail-actions > * + * { margin-left: 1.8vw; }
+.detail-actions .pill-btn { margin-top: 0; height: 10vh; padding: 0 3.4vw; }
+
+/* Library: every installed app, as tiles with their name. */
+.library-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, 30vh);
+  grid-gap: 4vh 3vw;
+}
+.library-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-size: 3.9vh;
+  font-weight: 500;
+}
+.library-item .app-icon { width: 30vh; height: 30vh; transition: transform 0.25s var(--ease); }
+.library-item:active .app-icon { transform: scale(0.96); }
+.library-item span:last-child { margin-top: 1.8vh; }
+
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 100%;
+  color: var(--text-2);
+  font-size: 3.9vh;
+}
+.empty-state strong { margin-bottom: 1vh; color: var(--text); font-size: 5.4vh; font-weight: 600; }

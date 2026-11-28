@@ -57,6 +57,9 @@
     open: function () { tone(523, 200, 'sine', 0.06, 1046); },
     back: function () { tone(880, 150, 'sine', 0.04, 440); },
     toggle: function () { tone(784, 50, 'triangle', 0.04); setTimeout(function () { tone(1175, 70, 'triangle', 0.04); }, 60); },
+    installed: function () {
+      [784, 988, 1319].forEach(function (f, i) { setTimeout(function () { tone(f, 140, 'sine', 0.05); }, i * 90); });
+    },
   };
   function haptic(ms) { if (bridge && bridge.vibrate) bridge.vibrate(ms || 12); }
 
@@ -66,6 +69,8 @@
     settings: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
     sleep: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 3v8"/><path d="M6.3 6.8a7.5 7.5 0 1 0 11.4 0"/></svg>',
     back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',
+    store: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8h14l-1.1 11.1a2 2 0 0 1-2 1.9H8.1a2 2 0 0 1-2-1.9z"/><path d="M9 10.5V7a3 3 0 0 1 6 0v3.5"/></svg>',
+    library: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="4" y="4" width="7" height="7" rx="2.2"/><rect x="13" y="4" width="7" height="7" rx="2.2"/><rect x="4" y="13" width="7" height="7" rx="2.2"/><rect x="13" y="13" width="7" height="7" rx="2.2"/></svg>',
     wifi: function (level) {
       var c = function (i) { return i <= level ? 'currentColor' : 'rgba(127,127,127,.3)'; };
       return '<svg viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round">' +
@@ -76,6 +81,28 @@
     },
   };
 
+  // ------------------------------------------------------ Installed apps ----
+  // The catalog comes with maOS (js/apps.js). Which apps are "installed" is
+  // remembered on the console; a new console starts with the preinstalled ones.
+
+  var CATALOG = window.MAOS_APPS || [];
+  function appById(id) { return CATALOG.filter(function (a) { return a.id === id; })[0]; }
+
+  var installed = (function () {
+    var ids = null;
+    try { ids = JSON.parse(localStorage.getItem('maos.installed')); } catch (e) { /* ignore */ }
+    if (!Array.isArray(ids)) {
+      ids = CATALOG.filter(function (a) { return a.preinstalled; }).map(function (a) { return a.id; });
+    }
+    return ids.filter(appById);     // forget apps removed from the catalog
+  })();
+  function isInstalled(id) { return installed.indexOf(id) !== -1; }
+  function installedApps() { return installed.map(appById); }
+  function saveInstalled() {
+    try { localStorage.setItem('maos.installed', JSON.stringify(installed)); } catch (e) { /* ignore */ }
+  }
+  function gradient(app) { return 'linear-gradient(145deg, ' + app.colors[0] + ', ' + app.colors[1] + ')'; }
+
   // -------------------------------------------------------------- Shelf ----
 
   var tilesEl = $('tiles');
@@ -83,14 +110,19 @@
   var selected = null;
 
   function renderShelf() {
-    var apps = window.MAOS_APPS || [];
+    var apps = installedApps();
     tilesEl.innerHTML = '';
+    selected = null;
+    if (!apps.length) {
+      titleEl.textContent = 'Aucune application';
+      titleEl.style.opacity = 1;
+    }
     apps.forEach(function (app, i) {
       var tile = document.createElement('button');
       tile.className = 'tile';
       tile.setAttribute('role', 'option');
       tile.setAttribute('aria-label', app.name);
-      tile.style.background = 'linear-gradient(145deg, ' + app.colors[0] + ', ' + app.colors[1] + ')';
+      tile.style.background = gradient(app);
       tile.innerHTML = '<span class="tile-icon">' + app.icon + '</span>';
       tile.addEventListener('click', function () {
         if (selected === tile) openApp(app, tile); else select(tile, app.name);
@@ -246,22 +278,199 @@
     $('settings-back').addEventListener('click', closeSettings);
   }
 
-  function openSettings() {
-    showSection(SECTIONS[0].id);
-    settingsPage.classList.remove('closing');
-    settingsPage.hidden = false;
+  // Full pages (store, library, settings) open and close the same way.
+  function openPage(page) {
+    clearTimeout(page.closeTimer);
+    page.classList.remove('closing');
+    page.hidden = false;
     sfx.open();
   }
-  function closeSettings() {
-    if (settingsPage.hidden) return;
-    settingsPage.classList.add('closing');
+  function closePage(page) {
+    if (page.hidden) return;
+    page.classList.add('closing');
     sfx.back();
-    setTimeout(function () { settingsPage.hidden = true; }, 260);
+    page.closeTimer = setTimeout(function () { page.hidden = true; }, 260);
   }
+
+  function openSettings() {
+    showSection(SECTIONS[0].id);
+    openPage(settingsPage);
+  }
+  function closeSettings() { closePage(settingsPage); }
+
+  // --------------------------------------------------------------- Store ----
+  // The catalog, then one page per app. "Installing" plays a short progress
+  // animation and puts the app on the shelf; nothing is downloaded.
+
+  var storePage = $('store');
+  var storeContent = $('store-content');
+  var storeDetail = null;              // id of the app shown, or null for the list
+  var installing = {};                 // app id -> progress 0..100
+
+  function appIcon(app, cls) {
+    return '<span class="app-icon ' + (cls || '') + '" style="background:' + gradient(app) + '">' +
+      '<span class="tile-icon">' + app.icon + '</span></span>';
+  }
+
+  // The button that installs or opens an app; several can show the same app.
+  function getButtonInner(app) {
+    if (installing[app.id] != null) {
+      return '<span class="get-fill" style="width:' + installing[app.id] + '%"></span>' +
+        '<span class="get-label">' + installing[app.id] + ' %</span>';
+    }
+    return '<span class="get-label">' + (isInstalled(app.id) ? 'Ouvrir' : 'Installer') + '</span>';
+  }
+  function getButtonClass(app, extra) {
+    var state = installing[app.id] != null ? ' busy' : isInstalled(app.id) ? ' open' : '';
+    return 'get-btn' + state + (extra ? ' ' + extra : '');
+  }
+  function getButton(app, extra) {
+    return '<button class="' + getButtonClass(app, extra) + '" data-get="' + app.id + '" data-extra="' + (extra || '') + '">' +
+      getButtonInner(app) + '</button>';
+  }
+  function refreshApp(app) {
+    var btns = storePage.querySelectorAll('[data-get="' + app.id + '"]');
+    for (var i = 0; i < btns.length; i++) {
+      btns[i].className = getButtonClass(app, btns[i].getAttribute('data-extra'));
+      btns[i].innerHTML = getButtonInner(app);
+    }
+    var un = storePage.querySelector('[data-uninstall="' + app.id + '"]');
+    if (un) un.hidden = !isInstalled(app.id);
+  }
+
+  function installApp(app) {
+    if (isInstalled(app.id) || installing[app.id] != null) return;
+    sfx.select();
+    haptic(10);
+    var start = Date.now();
+    var duration = 2600 + Math.random() * 1200;
+    installing[app.id] = 0;
+    refreshApp(app);
+    (function step() {
+      var t = Math.min(1, (Date.now() - start) / duration);
+      installing[app.id] = Math.round(100 * (1 - Math.pow(1 - t, 2.2)));
+      refreshApp(app);
+      if (t < 1) { setTimeout(step, 50); return; }
+      delete installing[app.id];
+      installed.push(app.id);
+      saveInstalled();
+      renderShelf();
+      refreshApp(app);
+      sfx.installed();
+      haptic(25);
+      showToast('<span><b>' + app.name + '</b> est installé</span>');
+    })();
+  }
+
+  function uninstallApp(app) {
+    installed = installed.filter(function (id) { return id !== app.id; });
+    saveInstalled();
+    renderShelf();
+    refreshApp(app);
+    sfx.back();
+    haptic(15);
+    showToast('<span><b>' + app.name + '</b> a été désinstallé</span>');
+  }
+
+  function renderStore() {
+    var app = storeDetail && appById(storeDetail);
+    if (!app) {
+      storeDetail = null;
+      storeContent.innerHTML = '<h2 class="section-title">Toutes les applications</h2>' +
+        '<div class="store-grid">' + CATALOG.map(function (a) {
+          return '<div class="store-card" data-detail="' + a.id + '">' + appIcon(a) +
+            '<strong>' + a.name + '</strong>' +
+            '<small>' + (a.category || 'Application') + '</small>' +
+            getButton(a) + '</div>';
+        }).join('') + '</div>';
+    } else {
+      storeContent.innerHTML = '<div class="store-detail">' + appIcon(app, 'big') +
+        '<div class="detail-info">' +
+          '<small class="detail-cat">' + (app.category || 'Application') + '</small>' +
+          '<h2 class="detail-name">' + app.name + '</h2>' +
+          '<p class="detail-desc">' + (app.description || '') + '</p>' +
+          '<div class="detail-meta"><span>Taille<b>' + (app.size || '—') + '</b></span>' +
+            '<span>Catégorie<b>' + (app.category || 'Application') + '</b></span></div>' +
+          '<div class="detail-actions">' + getButton(app, 'wide') +
+            '<button class="pill-btn" data-uninstall="' + app.id + '"' + (isInstalled(app.id) ? '' : ' hidden') + '>Désinstaller</button>' +
+          '</div>' +
+        '</div></div>';
+    }
+    storeContent.scrollTop = 0;
+  }
+
+  storeContent.addEventListener('click', function (e) {
+    var get = e.target.closest('[data-get]');
+    if (get) {
+      var app = appById(get.getAttribute('data-get'));
+      if (isInstalled(app.id)) openApp(app, get);
+      else installApp(app);
+      return;
+    }
+    var un = e.target.closest('[data-uninstall]');
+    if (un) { uninstallApp(appById(un.getAttribute('data-uninstall'))); return; }
+    var card = e.target.closest('[data-detail]');
+    if (card) {
+      sfx.select();
+      haptic(10);
+      storeDetail = card.getAttribute('data-detail');
+      renderStore();
+    }
+  });
+
+  function openStore() {
+    storeDetail = null;
+    renderStore();
+    openPage(storePage);
+  }
+  function storeBack() {
+    if (storeDetail) { storeDetail = null; sfx.back(); renderStore(); return; }
+    closePage(storePage);
+  }
+  $('store-back').innerHTML = ICONS.back;
+  $('store-back').addEventListener('click', storeBack);
+
+  // ------------------------------------------------------------- Library ----
+
+  var libraryPage = $('library');
+  var libraryContent = $('library-content');
+
+  function renderLibrary() {
+    var apps = installedApps();
+    if (!apps.length) {
+      libraryContent.innerHTML = '<div class="empty-state"><strong>Aucune application</strong>' +
+        'Installe des applications depuis le Store.' +
+        '<button class="pill-btn" id="library-to-store">Ouvrir le Store</button></div>';
+      $('library-to-store').addEventListener('click', function () {
+        libraryPage.hidden = true;
+        openStore();
+      });
+      return;
+    }
+    libraryContent.innerHTML = '<h2 class="section-title">' + apps.length +
+      (apps.length > 1 ? ' applications' : ' application') + '</h2>' +
+      '<div class="library-grid">' + apps.map(function (a) {
+        return '<button class="library-item" data-open="' + a.id + '">' + appIcon(a) +
+          '<span>' + a.name + '</span></button>';
+      }).join('') + '</div>';
+  }
+  libraryContent.addEventListener('click', function (e) {
+    var item = e.target.closest('[data-open]');
+    if (item) openApp(appById(item.getAttribute('data-open')), item.querySelector('.app-icon'));
+  });
+
+  function openLibrary() {
+    renderLibrary();
+    openPage(libraryPage);
+  }
+  $('library-back').innerHTML = ICONS.back;
+  $('library-back').addEventListener('click', function () { closePage(libraryPage); });
 
   // ---------------------------------------------------------------- Dock ----
 
   var DOCK = [
+    { id: 'store', label: 'Store', icon: ICONS.store, action: openStore },
+    { id: 'library', label: 'Bibliothèque', icon: ICONS.library, action: openLibrary },
     { id: 'settings', label: 'Réglages', icon: ICONS.settings, action: openSettings },
     { id: 'sleep', label: 'Veille', icon: ICONS.sleep, action: function () {
       $('sleep').hidden = false;
@@ -345,8 +554,10 @@
   // Android back button (sent by the shell): close what's open, never leave maOS.
   window.maosBack = function () {
     if (!$('sleep').hidden) { $('sleep').click(); return; }
+    if (!appView.hidden) { closeApp(); return; }
+    if (!storePage.hidden) { storeBack(); return; }
+    if (!libraryPage.hidden) { closePage(libraryPage); return; }
     if (!settingsPage.hidden) { closeSettings(); return; }
-    closeApp();
   };
 
   setTimeout(function () {

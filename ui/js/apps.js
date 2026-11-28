@@ -1,12 +1,20 @@
-// apps.js: the apps shown on the maOS home shelf, in order.
+// apps.js: the maOS Store catalog.
+//
+// Every app listed here appears in the Store. "Installing" one only adds it to
+// the home shelf and the library (remembered on the console): nothing is
+// downloaded, the app already ships with maOS.
 //
 // Each app:
-//   id        unique identifier
-//   name      shown above the shelf when the tile is selected
-//   colors    two colors for the tile gradient
-//   icon      inline SVG drawn in white on the tile
-//   open      'url'   -> opens `url` full screen
-//             'soon'  -> placeholder screen
+//   id           unique identifier
+//   name         shown above the shelf and in the Store
+//   category     short label in the Store ("Robot", "Jeu"...)
+//   size         size shown in the Store (for show)
+//   description  one or two sentences for the Store page
+//   colors       two colors for the tile gradient
+//   icon         inline SVG drawn in white on the tile
+//   open         'url'   -> opens `url` full screen
+//                'soon'  -> placeholder screen
+//   preinstalled true -> already installed on a new console
 //
 // Apps are configured here only (nothing is set up on the console): add or
 // change an app, then publish a new maOS version and every console gets it.
@@ -15,6 +23,10 @@ window.MAOS_APPS = [
   {
     id: 'visior',
     name: 'Visior',
+    category: 'Robot',
+    size: '8 Mo',
+    description: 'Le robot de Noël caché dans une bouteille de Visior. Change son visage, fais-lui jouer des mélodies et découvre-le en 3D.',
+    preinstalled: true,
     colors: ['#ff8a8a', '#ff5d73'],
     // The Visior server runs on the home PC (Yhaourt/visior, website/serve.ps1).
     // Until its address is known, the tile shows a placeholder.
@@ -29,5 +41,5 @@ window.MAOS_APPS = [
   },
 ];
 
-// Empty slots shown after the apps, so the shelf keeps its shape.
+// Empty slots shown after the installed apps, so the shelf keeps its shape.
 window.MAOS_EMPTY_SLOTS = 4;
