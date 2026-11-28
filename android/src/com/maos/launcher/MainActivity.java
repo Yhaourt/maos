@@ -1,4 +1,4 @@
-package com.maos.launcher;
+﻿package com.maos.launcher;
 
 import android.app.Activity;
 import android.content.BroadcastReceiver;
@@ -37,7 +37,7 @@ import java.io.File;
  */
 public class MainActivity extends Activity {
 
-    static final String SHELL_VERSION = "0.4.0";
+    static final String SHELL_VERSION = "0.4.1";
     static final long UPDATE_INTERVAL_MS = 6 * 60 * 60 * 1000L;   // check every 6 hours
     static final long FIRST_CHECK_DELAY_MS = 20 * 1000L;          // let Wi-Fi connect first
 
