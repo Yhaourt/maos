@@ -34,7 +34,7 @@ window.MAOS_APPS = [
     open: 'soon',
     url: '',
     icon: `<svg viewBox="10 10 44 44" fill="none">
-      <rect x="12" y="10" width="40" height="44" rx="14" fill="white" opacity=".95"/>
+      <rect x="10" y="10" width="44" height="44" rx="14" fill="white" opacity=".95"/>
       <rect x="20" y="22" width="8" height="9" rx="3" fill="#ff5d73"/>
       <rect x="36" y="22" width="8" height="9" rx="3" fill="#ff5d73"/>
       <path d="M22 40c3 4 7 6 10 6s7-2 10-6" stroke="#ff5d73" stroke-width="4" stroke-linecap="round"/>
