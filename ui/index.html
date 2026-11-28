@@ -46,11 +46,16 @@
     </button>
   </div>
 
-  <!-- Bottom sheet (settings) -->
-  <div id="sheet-backdrop" class="sheet-backdrop" hidden></div>
-  <section id="sheet" class="sheet" hidden aria-modal="true" role="dialog">
-    <div class="sheet-handle"></div>
-    <div id="sheet-content"></div>
+  <!-- Settings: a full page, sections on the left, content on the right -->
+  <section id="settings" class="page" hidden aria-label="Réglages">
+    <header class="page-bar">
+      <button class="back-btn" id="settings-back" aria-label="Retour"></button>
+      <h1>Réglages</h1>
+    </header>
+    <div class="page-body">
+      <nav class="page-menu" id="settings-menu"></nav>
+      <div class="page-content" id="settings-content"></div>
+    </div>
   </section>
 
   <!-- Update notice -->

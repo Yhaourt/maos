@@ -13,30 +13,20 @@
   --line-strong: rgba(29, 32, 40, 0.14);
   --accent: #36b9e8;
   --tile-shadow: 0 14px 28px -14px rgba(29, 32, 40, 0.30), 0 2px 5px rgba(29, 32, 40, 0.05);
-  --sheet-shadow: 0 -10px 40px -12px rgba(29, 32, 40, 0.22);
 
   --m: 5.5vw;                         /* one margin for every edge */
   --tile: min(44vh, 26vw);
   --radius-tile: calc(var(--tile) * 0.22);
   --radius-pill: 999px;
   --ease: cubic-bezier(.22, 1, .36, 1);
-  --font: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
-}
-
-[data-theme='dark'] {
-  --bg: #15171c;
-  --surface: #20232a;
-  --surface-2: #2a2e37;
-  --text: #f1f2f5;
-  --text-2: #a9aebb;
-  --text-3: #6d7280;
-  --line: rgba(255, 255, 255, 0.08);
-  --line-strong: rgba(255, 255, 255, 0.14);
-  --tile-shadow: 0 14px 28px -14px rgba(0, 0, 0, 0.7), 0 2px 5px rgba(0, 0, 0, 0.3);
-  --sheet-shadow: 0 -10px 40px -12px rgba(0, 0, 0, 0.7);
+  --font: Roboto, system-ui, -apple-system, 'Segoe UI', 'Helvetica Neue', sans-serif;
 }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+/* The phone's WebView draws an orange outline on touched buttons: remove it. */
+*:focus, *:focus-visible { outline: none; }
+button::-moz-focus-inner { border: 0; }
 
 /* Elements with a display rule must still disappear when [hidden]. */
 [hidden] { display: none !important; }
@@ -73,12 +63,12 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   display: flex;
   align-items: center;
   font-size: 9vh;
-  font-weight: 600;
+  font-weight: 500;
   letter-spacing: -0.03em;
   animation: boot-in 1.1s var(--ease) both;
 }
 .boot-logo > * + * { margin-left: 0.3em; }
-.boot-word b { font-weight: 600; color: var(--accent); }
+.boot-word b { font-weight: 500; color: var(--accent); }
 .boot-dot {
   width: 0.42em;
   height: 0.42em;
@@ -105,13 +95,13 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 }
 .home.ready { opacity: 1; }
 
-/* Top bar: avatar on the left margin, status on the right margin, a hairline below. */
+/* Top bar: avatar on the left margin, status on the right margin, and a
+   hairline below that runs from edge to edge. */
 .topbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin: 0 var(--m);
-  padding-bottom: 2.6vh;
+  padding: 0 var(--m) 2.6vh;
   border-bottom: 1px solid var(--line);
 }
 .avatar {
@@ -122,8 +112,8 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   border-radius: 50%;
   background: linear-gradient(135deg, #ffb06b, #ff7d97);
   color: #fff;
-  font-size: 2.9vh;
-  font-weight: 600;
+  font-size: 2.8vh;
+  font-weight: 500;
 }
 .status {
   display: flex;
@@ -191,9 +181,9 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 }
 .shelf-title {
   margin: 0 var(--m) 0.6vh;
-  font-size: 3.4vh;
-  font-weight: 600;
-  letter-spacing: -0.01em;
+  font-size: 3.7vh;
+  font-weight: 500;
+  letter-spacing: -0.02em;
   color: var(--text);
   transition: opacity 0.25s var(--ease);
 }
@@ -291,7 +281,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   color: var(--text-3);
   font-size: 2.8vh;
 }
-.app-placeholder strong { margin-bottom: 1vh; color: var(--text); font-size: 4.4vh; font-weight: 600; }
+.app-placeholder strong { margin-bottom: 1vh; color: var(--text); font-size: 4.4vh; font-weight: 500; }
 .home-pill {
   position: absolute;
   top: max(3vh, env(safe-area-inset-top));
@@ -311,76 +301,6 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 }
 .home-pill > * + * { margin-left: 0.9vw; }
 .home-pill-dot { width: 1.3vh; height: 1.3vh; border-radius: 50%; background: var(--accent); }
-
-/* ---------------------------------------------------------------- Sheet ---- */
-
-.sheet-backdrop {
-  position: fixed;
-  top: 0; right: 0; bottom: 0; left: 0;
-  z-index: 30;
-  background: rgba(15, 17, 22, 0.25);
-  animation: fade-in 0.3s var(--ease) both;
-}
-.sheet {
-  position: fixed;
-  z-index: 31;
-  left: 50%;
-  bottom: 0;
-  width: min(80vw, 760px);
-  max-height: 86vh;
-  overflow-y: auto;
-  transform: translateX(-50%);
-  padding: 1.6vh 3.6vw 4vh;
-  border-radius: 4.5vh 4.5vh 0 0;
-  background: var(--surface);
-  box-shadow: var(--sheet-shadow);
-  animation: sheet-up 0.45s var(--ease) both;
-}
-.sheet-handle { width: 7vh; height: 0.7vh; margin: 0 auto 2.6vh; border-radius: 1vh; background: var(--line-strong); }
-.sheet h2 { margin: 0 0 1.6vh; font-size: 4vh; font-weight: 600; letter-spacing: -0.01em; }
-.sheet-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  min-height: 8vh;
-  border-bottom: 1px solid var(--line);
-  font-size: 2.7vh;
-}
-.sheet-row > * + * { margin-left: 2vw; }
-.sheet-row span:last-child { color: var(--text-2); }
-.sheet-row input {
-  flex: 1;
-  min-width: 0;
-  padding: 1vh 0;
-  border: 0;
-  background: transparent;
-  color: var(--text-2);
-  font: inherit;
-  text-align: right;
-  outline: none;
-  user-select: text;
-  -webkit-user-select: text;
-}
-.sheet-row input:focus { color: var(--text); }
-.sheet-btn {
-  width: 100%;
-  margin-top: 2.4vh;
-  padding: 2vh;
-  border-radius: var(--radius-pill);
-  background: var(--text);
-  color: var(--bg);
-  font-size: 2.7vh;
-  font-weight: 600;
-}
-.sheet-btn.ghost {
-  margin-top: 1.4vh;
-  background: transparent;
-  border: 1px solid var(--line-strong);
-  color: var(--text-2);
-  font-weight: 500;
-}
-@keyframes sheet-up { from { transform: translate(-50%, 100%); } }
-@keyframes fade-in { from { opacity: 0; } }
 
 /* ---------------------------------------------------------------- Toast ---- */
 
@@ -423,3 +343,149 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
+
+/* ------------------------------------------------------------- Settings ---- */
+/* Full page like the Switch: a bar with the title, sections on the left,
+   content on the right. Hairlines run from edge to edge. */
+
+.page {
+  position: fixed;
+  top: 0; right: 0; bottom: 0; left: 0;
+  z-index: 25;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  animation: page-in 0.35s var(--ease) both;
+}
+.page.closing { animation: page-out 0.26s var(--ease) both; }
+@keyframes page-in { from { opacity: 0; transform: translateY(2.5vh); } }
+@keyframes page-out { to { opacity: 0; transform: translateY(2.5vh); } }
+
+.page-bar {
+  display: flex;
+  align-items: center;
+  flex: none;
+  padding: max(3.4vh, env(safe-area-inset-top)) var(--m) 2.6vh;
+  border-bottom: 1px solid var(--line);
+}
+.page-bar h1 {
+  margin: 0 0 0 1.6vw;
+  font-size: 3.6vh;
+  font-weight: 500;
+  letter-spacing: -0.015em;
+}
+.back-btn {
+  width: 7vh;
+  height: 7vh;
+  min-width: 34px;
+  min-height: 34px;
+  border-radius: 50%;
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  color: var(--text-2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.back-btn svg { width: 42%; height: 42%; }
+.back-btn:active { background: var(--surface-2); }
+
+.page-body {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
+.page-menu {
+  flex: none;
+  width: 30vw;
+  padding: 2.4vh 2vw 2.4vh var(--m);
+  border-right: 1px solid var(--line);
+  overflow-y: auto;
+}
+.menu-item {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 8vh;
+  padding: 0 1.6vw;
+  border-radius: 2.2vh;
+  color: var(--text-2);
+  font-size: 2.7vh;
+  text-align: left;
+  transition: background 0.2s var(--ease), color 0.2s var(--ease);
+}
+.menu-item + .menu-item { margin-top: 0.6vh; }
+.menu-item.active {
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 500;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.menu-item.active::before {
+  content: '';
+  width: 0.5vh;
+  height: 3vh;
+  margin-right: 1.2vw;
+  border-radius: 1vh;
+  background: var(--accent);
+}
+.page-content {
+  flex: 1;
+  min-width: 0;
+  padding: 3.4vh 0 3.4vh 4vw;           /* rows draw their lines up to the right edge */
+  overflow-y: auto;
+}
+.page-content h2 {
+  margin: 0 0 1.4vh;
+  color: var(--text-3);
+  font-size: 2.2vh;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 8.6vh;
+  padding-right: var(--m);
+  border-bottom: 1px solid var(--line);
+  font-size: 2.8vh;
+}
+.row > * + * { margin-left: 2vw; }
+.row-value { color: var(--text-2); text-align: right; }
+.pill-btn {
+  margin-top: 3vh;
+  padding: 1.9vh 3vw;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 2.6vh;
+  font-weight: 500;
+}
+.pill-btn:active { background: var(--surface-2); }
+
+/* On/off switch */
+.switch {
+  position: relative;
+  flex: none;
+  width: 9vh;
+  height: 5.2vh;
+  border-radius: var(--radius-pill);
+  background: var(--line-strong);
+  transition: background 0.25s var(--ease);
+}
+.switch span {
+  position: absolute;
+  top: 0.5vh;
+  left: 0.5vh;
+  width: 4.2vh;
+  height: 4.2vh;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(29, 32, 40, 0.25);
+  transition: transform 0.25s var(--ease);
+}
+.switch.on { background: var(--accent); }
+.switch.on span { transform: translateX(3.8vh); }

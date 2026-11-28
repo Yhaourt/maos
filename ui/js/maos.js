@@ -3,6 +3,9 @@
 // Runs inside the maOS Android shell (WebView). The shell exposes a
 // `window.MaOS` bridge for hardware info; without it (in a desktop browser),
 // maOS falls back to web APIs so the UI can be previewed anywhere.
+//
+// Apps and their configuration come with maOS updates (js/apps.js): nothing
+// is configured on the console itself.
 
 (function () {
   'use strict';
@@ -14,7 +17,7 @@
   // ------------------------------------------------------------ Settings ----
   // Stored in the WebView's local storage, so they survive reboots and updates.
 
-  var DEFAULTS = { theme: 'light', sound: true, visiorUrl: 'http://192.168.1.10:8080' };
+  var DEFAULTS = { sound: true };
   function getSetting(key) {
     try {
       var v = localStorage.getItem('maos.' + key);
@@ -41,32 +44,31 @@
       osc.frequency.setValueAtTime(freq, t);
       if (glideTo) osc.frequency.exponentialRampToValueAtTime(glideTo, t + ms / 1000);
       gain.gain.setValueAtTime(0.0001, t);
-      gain.gain.exponentialRampToValueAtTime(volume || 0.06, t + 0.01);
+      gain.gain.exponentialRampToValueAtTime(volume || 0.05, t + 0.01);
       gain.gain.exponentialRampToValueAtTime(0.0001, t + ms / 1000);
-      osc.connect(gain).connect(audio.destination);
+      osc.connect(gain);
+      gain.connect(audio.destination);
       osc.start(t);
       osc.stop(t + ms / 1000 + 0.02);
     } catch (e) { /* audio unavailable */ }
   }
   var sfx = {
-    select: function () { tone(1046, 70, 'sine', 0.05); },
-    open: function () { tone(523, 220, 'sine', 0.07, 1046); },
-    back: function () { tone(880, 160, 'sine', 0.05, 440); },
-    toggle: function () { tone(784, 60, 'triangle', 0.05); setTimeout(function () { tone(1175, 80, 'triangle', 0.05); }, 70); },
+    select: function () { tone(1046, 60, 'sine', 0.04); },
+    open: function () { tone(523, 200, 'sine', 0.06, 1046); },
+    back: function () { tone(880, 150, 'sine', 0.04, 440); },
+    toggle: function () { tone(784, 50, 'triangle', 0.04); setTimeout(function () { tone(1175, 70, 'triangle', 0.04); }, 60); },
   };
   function haptic(ms) { if (bridge && bridge.vibrate) bridge.vibrate(ms || 12); }
 
   // ---------------------------------------------------------------- Icons ----
 
   var ICONS = {
-    settings: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
-    theme: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M20.5 14.6A8.5 8.5 0 0 1 9.4 3.5a8.5 8.5 0 1 0 11.1 11.1z"/></svg>',
-    sound: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>',
-    sleep: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M12 3v8"/><path d="M6.3 6.8a7.5 7.5 0 1 0 11.4 0"/></svg>',
-    empty: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 7v10M7 12h10"/></svg>',
+    settings: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
+    sleep: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 3v8"/><path d="M6.3 6.8a7.5 7.5 0 1 0 11.4 0"/></svg>',
+    back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',
     wifi: function (level) {
       var c = function (i) { return i <= level ? 'currentColor' : 'rgba(127,127,127,.3)'; };
-      return '<svg viewBox="0 0 24 24" fill="none" stroke-width="2.4" stroke-linecap="round">' +
+      return '<svg viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round">' +
         '<path d="M2.5 9a14 14 0 0 1 19 0" stroke="' + c(3) + '"/>' +
         '<path d="M5.5 12.5a9.5 9.5 0 0 1 13 0" stroke="' + c(2) + '"/>' +
         '<path d="M8.6 16a5 5 0 0 1 6.8 0" stroke="' + c(1) + '"/>' +
@@ -123,11 +125,10 @@
     var r = tile.getBoundingClientRect();
     appView.style.setProperty('--ox', (r.left + r.width / 2) + 'px');
     appView.style.setProperty('--oy', (r.top + r.height / 2) + 'px');
-    var url = app.open === 'url' ? (app.urlSetting ? getSetting(app.urlSetting) : app.url) : null;
-    if (url) {
+    if (app.open === 'url' && app.url) {
       placeholder.hidden = true;
       appFrame.hidden = false;
-      appFrame.src = url;
+      appFrame.src = app.url;
     } else {
       appFrame.hidden = true;
       placeholder.hidden = false;
@@ -146,50 +147,9 @@
     setTimeout(function () {
       appView.hidden = true;
       appFrame.src = 'about:blank';
-    }, 330);
+    }, 320);
   }
   $('home-pill').addEventListener('click', closeApp);
-
-  // --------------------------------------------------------------- Sheet ----
-
-  var sheet = $('sheet');
-  var backdrop = $('sheet-backdrop');
-
-  function openSheet(html, onReady) {
-    $('sheet-content').innerHTML = html;
-    sheet.hidden = false;
-    backdrop.hidden = false;
-    if (onReady) onReady($('sheet-content'));
-  }
-  function closeSheet() { sheet.hidden = true; backdrop.hidden = true; }
-  backdrop.addEventListener('click', closeSheet);
-
-  function openSettings() {
-    var bat = readBattery();
-    openSheet(
-      '<h2>Réglages</h2>' +
-      '<div class="sheet-row"><span>Version de maOS</span><span>' + VERSION + '</span></div>' +
-      (bridge && bridge.checkForUpdate
-        ? '<div class="sheet-row"><span>Mises à jour</span><span id="set-update">' + updateLabel(lastUpdate) + '</span></div>' +
-          '<button class="sheet-btn ghost" id="set-check">Rechercher une mise à jour</button>'
-        : '') +
-      '<div class="sheet-row"><span>Batterie</span><span>' + (bat ? bat.level + ' %' + (bat.charging ? ' · en charge' : '') : '—') + '</span></div>' +
-      '<div class="sheet-row"><span>Adresse de Visior</span><input id="set-visior" inputmode="url" value="' + getSetting('visiorUrl') + '"></div>' +
-      '<button class="sheet-btn" id="set-save">Enregistrer</button>' +
-      (bridge && bridge.openAndroidSettings ? '<button class="sheet-btn ghost" id="set-android">Paramètres Android</button>' : ''),
-      function (root) {
-        root.querySelector('#set-save').addEventListener('click', function () {
-          setSetting('visiorUrl', root.querySelector('#set-visior').value.trim());
-          sfx.toggle();
-          closeSheet();
-        });
-        var a = root.querySelector('#set-android');
-        if (a) a.addEventListener('click', function () { bridge.openAndroidSettings(); });
-        var c = root.querySelector('#set-check');
-        if (c) c.addEventListener('click', function () { sfx.select(); bridge.checkForUpdate(); });
-      }
-    );
-  }
 
   // ------------------------------------------------------------- Updates ----
   // The shell downloads new maOS versions from GitHub and reports progress
@@ -203,7 +163,7 @@
   function updateLabel(u) {
     switch (u.state) {
       case 'checking': return 'Recherche…';
-      case 'downloading': return 'Téléchargement de ' + u.version + '…';
+      case 'downloading': return 'Téléchargement de la version ' + u.version + '…';
       case 'ready': return 'Version ' + u.version + ' prête';
       case 'up-to-date': return 'À jour';
       case 'no-token': return 'Clé GitHub manquante';
@@ -223,7 +183,7 @@
 
   window.maosUpdateEvent = function (json) {
     try { lastUpdate = JSON.parse(json); } catch (e) { return; }
-    var label = $('set-update');
+    var label = $('update-state');
     if (label) label.textContent = updateLabel(lastUpdate);
     if (lastUpdate.state === 'ready' && lastUpdate.version !== VERSION) {
       sfx.toggle();
@@ -233,24 +193,76 @@
     }
   };
 
-  // ---------------------------------------------------------------- Dock ----
+  // ------------------------------------------------------- Settings page ----
+  // A full page, like the Switch: sections on the left, content on the right.
 
-  function applyTheme() {
-    document.documentElement.setAttribute('data-theme', getSetting('theme'));
+  var settingsPage = $('settings');
+  var SECTIONS = [
+    { id: 'updates', label: 'Mises à jour', render: function () {
+      return '<div class="row"><span>Version</span><span class="row-value">' + VERSION + '</span></div>' +
+        (bridge && bridge.checkForUpdate
+          ? '<div class="row"><span>État</span><span class="row-value" id="update-state">' + updateLabel(lastUpdate) + '</span></div>' +
+            '<button class="pill-btn" id="update-check">Rechercher une mise à jour</button>'
+          : '');
+    }, bind: function (root) {
+      var b = root.querySelector('#update-check');
+      if (b) b.addEventListener('click', function () { sfx.select(); haptic(10); bridge.checkForUpdate(); });
+    } },
+    { id: 'sound', label: 'Son', render: function () {
+      return '<div class="row"><span>Sons de l\'interface</span>' +
+        '<button class="switch' + (getSetting('sound') ? ' on' : '') + '" id="sound-switch" role="switch" aria-checked="' + getSetting('sound') + '"><span></span></button></div>';
+    }, bind: function (root) {
+      var s = root.querySelector('#sound-switch');
+      s.addEventListener('click', function () {
+        setSetting('sound', !getSetting('sound'));
+        s.classList.toggle('on', getSetting('sound'));
+        s.setAttribute('aria-checked', getSetting('sound'));
+        haptic(10);
+        sfx.toggle();
+      });
+    } },
+  ];
+
+  function showSection(id) {
+    var section = SECTIONS.filter(function (s) { return s.id === id; })[0];
+    var items = settingsPage.querySelectorAll('.menu-item');
+    for (var i = 0; i < items.length; i++) items[i].classList.toggle('active', items[i].getAttribute('data-id') === id);
+    var content = $('settings-content');
+    content.innerHTML = '<h2>' + section.label + '</h2>' + section.render();
+    section.bind(content);
   }
+
+  function renderSettingsMenu() {
+    var menu = $('settings-menu');
+    SECTIONS.forEach(function (s) {
+      var b = document.createElement('button');
+      b.className = 'menu-item';
+      b.setAttribute('data-id', s.id);
+      b.textContent = s.label;
+      b.addEventListener('click', function () { sfx.select(); showSection(s.id); });
+      menu.appendChild(b);
+    });
+    $('settings-back').innerHTML = ICONS.back;
+    $('settings-back').addEventListener('click', closeSettings);
+  }
+
+  function openSettings() {
+    showSection(SECTIONS[0].id);
+    settingsPage.classList.remove('closing');
+    settingsPage.hidden = false;
+    sfx.open();
+  }
+  function closeSettings() {
+    if (settingsPage.hidden) return;
+    settingsPage.classList.add('closing');
+    sfx.back();
+    setTimeout(function () { settingsPage.hidden = true; }, 260);
+  }
+
+  // ---------------------------------------------------------------- Dock ----
 
   var DOCK = [
     { id: 'settings', label: 'Réglages', icon: ICONS.settings, action: openSettings },
-    { id: 'theme', label: 'Thème', icon: ICONS.theme, action: function () {
-      setSetting('theme', getSetting('theme') === 'dark' ? 'light' : 'dark');
-      applyTheme();
-      sfx.toggle();
-    } },
-    { id: 'sound', label: 'Son', icon: ICONS.sound, action: function () {
-      setSetting('sound', !getSetting('sound'));
-      updateSoundButton();
-      sfx.toggle();
-    } },
     { id: 'sleep', label: 'Veille', icon: ICONS.sleep, action: function () {
       $('sleep').hidden = false;
       if (bridge && bridge.setBrightness) bridge.setBrightness(0.02);
@@ -268,11 +280,6 @@
       b.addEventListener('click', function () { haptic(10); item.action(); });
       dock.appendChild(b);
     });
-    updateSoundButton();
-  }
-  function updateSoundButton() {
-    var b = $('dock-sound');
-    if (b) b.classList.toggle('off', !getSetting('sound'));
   }
 
   $('sleep').addEventListener('click', function () {
@@ -319,9 +326,10 @@
 
   // ---------------------------------------------------------------- Boot ----
 
-  applyTheme();
+  try { localStorage.removeItem('maos.theme'); localStorage.removeItem('maos.visiorUrl'); } catch (e) { /* ignore */ }
   renderShelf();
   renderDock();
+  renderSettingsMenu();
   updateClock();
   updateStatus();
   setInterval(updateClock, 10000);
@@ -330,7 +338,7 @@
   // Android back button (sent by the shell): close what's open, never leave maOS.
   window.maosBack = function () {
     if (!$('sleep').hidden) { $('sleep').click(); return; }
-    if (!sheet.hidden) { closeSheet(); return; }
+    if (!settingsPage.hidden) { closeSettings(); return; }
     closeApp();
   };
 
