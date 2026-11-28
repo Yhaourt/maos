@@ -21,7 +21,8 @@
     switch (u.state) {
       case 'checking': return 'Recherche…';
       case 'downloading': return 'Téléchargement de la version ' + u.version + '…';
-      case 'ready': return 'Version ' + u.version + ' installée';
+      case 'ready':                  // downloaded: running once maOS restarts
+        return u.version === M.VERSION ? 'À jour' : 'Version ' + u.version + ' installée';
       case 'up-to-date': return 'À jour';
       case 'no-token': return 'Clé GitHub manquante';
       case 'error': return 'Erreur : ' + (u.message || 'inconnue');
