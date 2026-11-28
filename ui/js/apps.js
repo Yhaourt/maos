@@ -10,7 +10,8 @@
 //   category     short label in the Store ("Compagnon", "Jeu"...)
 //   size         size shown in the Store (for show)
 //   colors       two colors for the tile gradient
-//   icon         inline SVG drawn in white on the tile
+//   icon         inline SVG drawn in white on the tile; its viewBox is the
+//                smallest square around the drawing, so every icon looks the same size
 //   open         'url'   -> opens `url` full screen
 //                'soon'  -> placeholder screen
 //                'store' -> opens the Store page
@@ -32,7 +33,7 @@ window.MAOS_APPS = [
     // Until its address is known, the tile shows a placeholder.
     open: 'soon',
     url: '',
-    icon: `<svg viewBox="0 0 64 64" fill="none">
+    icon: `<svg viewBox="10 10 44 44" fill="none">
       <rect x="12" y="10" width="40" height="44" rx="14" fill="white" opacity=".95"/>
       <rect x="20" y="22" width="8" height="9" rx="3" fill="#ff5d73"/>
       <rect x="36" y="22" width="8" height="9" rx="3" fill="#ff5d73"/>
@@ -46,7 +47,7 @@ window.MAOS_APPS = [
     system: true,
     open: 'store',
     colors: ['#5ccbf2', '#2f8fe0'],
-    icon: `<svg viewBox="0 0 64 64" fill="none">
+    icon: `<svg viewBox="10.375 9.75 43.25 43.25" fill="none">
       <path d="M14 22h36l-2.6 26.4A5 5 0 0 1 42.4 53H21.6a5 5 0 0 1-5-4.6z" fill="white" opacity=".95"/>
       <path d="M24 29v-9a8 8 0 0 1 16 0v9" stroke="white" stroke-width="4.5" stroke-linecap="round"/>
       <circle cx="24" cy="29" r="2.6" fill="#2f8fe0"/>

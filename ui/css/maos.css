@@ -246,7 +246,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   box-shadow: var(--tile-shadow);
   transition: transform 0.35s var(--ease), box-shadow 0.35s var(--ease);
 }
-.tile-icon { width: 42%; height: 42%; }
+.tile-icon { width: 30%; height: 30%; }   /* icons fill their viewBox square */
 .tile-icon svg { width: 100%; height: 100%; }
 .tile:active { transform: scale(0.97); }
 /* Selection: a crisp ring, separated from the tile by a thin gap. */
@@ -423,7 +423,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   border-radius: 22%;
   box-shadow: var(--tile-shadow);
 }
-.lock-app-icon svg { width: 60%; height: 60%; }
+.lock-app-icon svg { width: 44%; height: 44%; }
 .lock-app-text { display: flex; flex-direction: column; margin-left: 1.4vw; color: var(--text); font-size: 4vh; font-weight: 500; line-height: 1.15; }
 .lock-app-text small { color: var(--text-3); font-size: 2.8vh; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
 .lock-time {
