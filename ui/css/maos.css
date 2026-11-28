@@ -2,8 +2,12 @@
    of heavy shadows. Written for the phone's WebView 83: no `inset`, no
    flexbox `gap`, a fallback before every `color-mix`. */
 
-:root {
-  --bg: #f4f5f8;
+/* Inter (SIL Open Font License, see fonts/LICENSE-Inter.txt), shipped with maOS. */
+@font-face { font-family: 'Inter'; src: url('../fonts/Inter-Regular.woff2') format('woff2'); font-weight: 400; font-style: normal; font-display: block; }
+@font-face { font-family: 'Inter'; src: url('../fonts/Inter-Medium.woff2') format('woff2'); font-weight: 500; font-style: normal; font-display: block; }
+@font-face { font-family: 'Inter'; src: url('../fonts/Inter-SemiBold.woff2') format('woff2'); font-weight: 600; font-style: normal; font-display: block; }
+
+:root {  --bg: #f4f5f8;
   --surface: #ffffff;
   --surface-2: #eef0f4;
   --text: #1d2028;
@@ -19,7 +23,7 @@
   --radius-tile: calc(var(--tile) * 0.22);
   --radius-pill: 999px;
   --ease: cubic-bezier(.22, 1, .36, 1);
-  --font: Roboto, system-ui, -apple-system, 'Segoe UI', 'Helvetica Neue', sans-serif;
+  --font: 'Inter', Roboto, system-ui, -apple-system, 'Segoe UI', sans-serif;
 }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -39,6 +43,8 @@ html, body {
   color: var(--text);
   font-family: var(--font);
   -webkit-font-smoothing: antialiased;
+  font-feature-settings: 'cv11', 'ss01', 'calt';   /* Inter: single-storey a (softer), open digits */
+  letter-spacing: -0.011em;
   user-select: none;
   -webkit-user-select: none;
   transition: background 0.5s var(--ease), color 0.5s var(--ease);
