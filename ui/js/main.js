@@ -71,8 +71,8 @@
     var lockApp = $('lock-app');
     lockApp.hidden = !app;
     if (app) {
-      lockApp.innerHTML = '<span class="lock-app-icon" style="background:' + M.gradient(app) + '">' + app.icon + '</span>' +
-        '<span class="lock-app-text"><small>En cours</small>' + M.esc(app.name) + '</span>';
+      lockApp.style.background = M.gradient(app);
+      lockApp.innerHTML = '<span class="tile-icon">' + app.icon + '</span>';
     }
     setTaps(0);
     lockEl.hidden = false;

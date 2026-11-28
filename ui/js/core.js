@@ -81,7 +81,12 @@
   function profileKey(key) { return 'maos.p.' + currentId + '.' + key; }
   function saveProfiles() { store('maos.profiles', profiles); }
 
-  M.profiles = function () { return profiles.slice(); };
+  // Most recently used first (lastUsed: time of the last switch to it).
+  M.profiles = function () {
+    return profiles.map(function (p, i) { return { p: p, i: i }; }).sort(function (a, b) {
+      return (b.p.lastUsed || 0) - (a.p.lastUsed || 0) || a.i - b.i;   // stable for never-used ones
+    }).map(function (x) { return x.p; });
+  };
   M.profileById = function (id) { return profiles.filter(function (p) { return p.id === id; })[0]; };
   M.currentProfile = function () { return M.profileById(currentId); };
   M.profileGradient = function (p) {
@@ -121,6 +126,8 @@
   M.switchProfile = function (id) {
     if (!M.profileById(id)) return;
     currentId = id;
+    M.profileById(id).lastUsed = Date.now();
+    saveProfiles();
     store('maos.profile', id);
     installed = loadInstalled();
     profileChanged();
