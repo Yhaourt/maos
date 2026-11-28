@@ -72,12 +72,13 @@
         '<button class="switch' + (on ? ' on' : '') + '" data-action="toggle-sound" role="switch" aria-checked="' + on + '"><span></span></button></div>';
     } },
     { id: 'updates', label: 'Système', render: function () {
-      // The Version row is also the secret way into maintenance (7 taps).
-      return '<div class="row" data-action="version-tap"><span>Version</span><span class="row-value">' + M.VERSION + '</span></div>' +
+      return '<div class="row"><span>Version</span><span class="row-value">' + M.VERSION + '</span></div>' +
         (kioskPaused()
           ? '<div class="row"><span>Mode borne</span><span class="row-value">En pause</span></div>' +
             '<button class="pill-btn" data-action="resume-kiosk">Réactiver le mode borne</button>'
-          : '') +
+          : kioskAvailable() && M.currentProfile().admin
+            ? '<button class="pill-btn" data-action="maintenance">Mode maintenance</button>'
+            : '') +
         (bridge && bridge.checkForUpdate
           ? '<div class="row"><span>État</span><span class="row-value" id="update-state">' + M.esc(updateLabel(lastUpdate)) + '</span></div>' +
             '<button class="pill-btn" data-action="check-update">Rechercher une mise à jour</button>'
@@ -106,13 +107,13 @@
   };
 
   // ------------------------------------------------------- Kiosk mode ----
-  // When the shell locks the phone on maOS, 7 quick taps on "Version" unlock it
-  // for maintenance (Android settings open); "Réactiver" locks it again.
+  // The shell locks the phone on maOS. Only the admin profile gets the
+  // "Mode maintenance" button, which unlocks it and opens the Android
+  // settings; "Réactiver" locks it again. Forgot the code: unlock from the PC
+  // over USB (adb shell dpm remove-active-admin com.maos.launcher/.AdminReceiver).
 
   function kioskAvailable() { return !!(bridge && bridge.isKioskAvailable && bridge.isKioskAvailable()); }
   function kioskPaused() { return kioskAvailable() && bridge.isKioskPaused(); }
-  var versionTaps = 0;
-  var versionTimer = null;
 
   var ACTIONS = {
     'edit-profile': function (row) {
@@ -123,12 +124,8 @@
       M.sfx.select();
       M.editProfile(null);
     },
-    'version-tap': function () {
-      if (!kioskAvailable() || kioskPaused()) return;
-      clearTimeout(versionTimer);
-      versionTimer = setTimeout(function () { versionTaps = 0; }, 2500);
-      if (++versionTaps < 7) return;
-      versionTaps = 0;
+    'maintenance': function () {
+      if (!kioskAvailable() || kioskPaused() || !M.currentProfile().admin) return;
       M.sfx.toggle();
       M.showToast('<span>Mode <b>maintenance</b></span>');
       bridge.pauseKiosk();
