@@ -29,10 +29,11 @@ window.MAOS_APPS = [
     category: 'Compagnon',
     size: '8 Mo',
     colors: ['#ff8a8a', '#ff5d73'],
-    // The Elon server runs on the home PC (Yhaourt/elon, website/serve.ps1).
-    // Until its address is known, the tile shows a placeholder.
-    open: 'soon',
-    url: '',
+    // Served by the home server (old PC, Yhaourt/elon website/server.py, systemd
+    // service "elon"), which drives the robot over USB. Its address comes from
+    // the box's DHCP: reserve it there so it never changes.
+    open: 'url',
+    url: 'http://192.168.1.36:8080/console/',
     icon: `<svg viewBox="10 10 44 44" fill="none">
       <rect x="10" y="10" width="44" height="44" rx="14" fill="white" opacity=".95"/>
       <rect x="20" y="22" width="8" height="9" rx="3" fill="#ff5d73"/>
