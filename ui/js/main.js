@@ -30,18 +30,72 @@
   }
 
   // --------------------------------------------------------------- Sleep ----
-  // Black screen, lowest brightness; a tap wakes maOS up.
+  // Black screen, lowest brightness. Like the Switch, a tap shows the lock
+  // screen, then three quick taps unlock maOS. Left alone, it goes dark again.
 
   var sleepEl = $('sleep');
+  var lockEl = $('lock');
+  var dots = $('lock-dots').children;
+  var taps = 0;
+  var tapTimer = null;               // taps must follow each other quickly
+  var idleTimer = null;              // lock screen left alone: back to black
+
+  var DAYS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+  var MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet',
+    'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+
+  function setTaps(n) {
+    taps = n;
+    for (var i = 0; i < dots.length; i++) dots[i].classList.toggle('on', i < n);
+  }
+
   function sleep() {
+    clearTimeout(idleTimer);
+    clearTimeout(tapTimer);
+    setTaps(0);
+    lockEl.hidden = true;
+    sleepEl.classList.remove('unlocking');
     sleepEl.hidden = false;
     if (bridge && bridge.setBrightness) bridge.setBrightness(0.02);
   }
-  function wake() {
-    sleepEl.hidden = true;
+
+  function showLock() {
+    var d = new Date();
+    $('lock-time').textContent = $('clock').textContent;
+    $('lock-date').textContent = DAYS[d.getDay()] + ' ' + d.getDate() + ' ' + MONTHS[d.getMonth()];
+    setTaps(0);
+    lockEl.hidden = false;
     M.applyBrightness();             // back to the brightness chosen in Settings
+    M.haptic(10);
   }
-  sleepEl.addEventListener('click', wake);
+
+  function unlock() {
+    clearTimeout(idleTimer);
+    clearTimeout(tapTimer);
+    M.sfx.open();
+    M.haptic(18);
+    sleepEl.classList.add('unlocking');
+    setTimeout(function () {
+      sleepEl.hidden = true;
+      sleepEl.classList.remove('unlocking');
+      lockEl.hidden = true;
+      setTaps(0);
+    }, 350);
+  }
+
+  function sleepTap() {
+    if (sleepEl.classList.contains('unlocking')) return;
+    clearTimeout(idleTimer);
+    idleTimer = setTimeout(sleep, 10000);
+    if (lockEl.hidden) { showLock(); return; }
+    clearTimeout(tapTimer);
+    setTaps(taps + 1);
+    if (taps >= 3) { unlock(); return; }
+    M.sfx.select();
+    M.haptic(8);
+    tapTimer = setTimeout(function () { setTaps(0); }, 1200);
+  }
+  sleepEl.addEventListener('click', sleepTap);
 
   // ---------------------------------------------------------- Status bar ----
 
@@ -100,7 +154,7 @@
 
   // Android back button (sent by the shell): close what's on top, never leave maOS.
   window.maosBack = function () {
-    if (!sleepEl.hidden) { wake(); return; }
+    if (!sleepEl.hidden) { sleepTap(); return; }   // counts as a tap on the lock screen
     if (M.isAppOpen()) { M.closeApp(); return; }
     if (M.isProfilesOpen()) { M.profilesBack(); return; }
     if (M.isStoreOpen()) { M.storeBack(); return; }

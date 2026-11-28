@@ -93,7 +93,16 @@
   <div id="toast" class="toast" hidden role="status"></div>
 
   <!-- Sleep screen: black, touch to wake -->
-  <div id="sleep" class="sleep" hidden></div>
+  <div id="sleep" class="sleep" hidden>
+    <div id="lock" class="lock" hidden>
+      <span class="lock-time" id="lock-time">--:--</span>
+      <span class="lock-date" id="lock-date"></span>
+      <div class="lock-hint">
+        <span class="lock-dots" id="lock-dots"><i></i><i></i><i></i></span>
+        <span>Touche trois fois l'écran pour déverrouiller</span>
+      </div>
+    </div>
+  </div>
 
   <script src="version.js"></script>
   <script src="js/apps.js"></script>

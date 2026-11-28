@@ -379,6 +379,56 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   animation: fade-in 0.6s var(--ease) both;
 }
 @keyframes fade-in { from { opacity: 0; } }
+.sleep.unlocking { animation: fade-out 0.35s var(--ease) both; }
+@keyframes fade-out { to { opacity: 0; } }
+
+/* Lock screen shown on the first tap: time, date and three dots to fill. */
+.lock {
+  position: absolute;
+  top: 0; right: 0; bottom: 0; left: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg);
+  animation: fade-in 0.4s var(--ease) both;
+}
+.lock-time {
+  color: var(--text);
+  font-size: 22vh;
+  font-weight: 300;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+.lock-date {
+  margin-top: 2vh;
+  color: var(--text-2);
+  font-size: 4.6vh;
+  font-weight: 500;
+}
+.lock-date::first-letter { text-transform: uppercase; }
+.lock-hint {
+  position: absolute;
+  bottom: 9vh;
+  left: 0; right: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  color: var(--text-3);
+  font-size: 3.6vh;
+  font-weight: 500;
+}
+.lock-dots { display: flex; margin-bottom: 2.4vh; }
+.lock-dots i {
+  width: 2.6vh;
+  height: 2.6vh;
+  border-radius: 50%;
+  border: 2px solid var(--text-3);
+  transition: background 0.15s var(--ease), border-color 0.15s var(--ease), transform 0.15s var(--ease);
+}
+.lock-dots i + i { margin-left: 2.4vh; }
+.lock-dots i.on { background: var(--accent); border-color: var(--accent); transform: scale(1.15); }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
@@ -508,6 +558,8 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 }
 .pill-btn:active { background: var(--surface-2); }
 .pill-btn + .pill-btn { margin-left: 1.6vw; }
+/* Settings: a button under the rows sits on the right. */
+#settings-content > .pill-btn { display: block; margin-left: auto; margin-right: var(--m); }
 
 /* On/off switch */
 .switch {
@@ -748,7 +800,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .profile-form { flex: 1; min-width: 0; margin-left: 5vw; }
 .field-label {
   display: block;
-  margin: 0 0 1.2vh;
+  margin: 0 0 2.2vh;
   color: var(--text-3);
   font-size: 3vh;
   font-weight: 500;
@@ -760,7 +812,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   width: 100%;
   max-width: 80vh;
   height: 10vh;
-  margin-bottom: 3.4vh;
+  margin-bottom: 5vh;
   padding: 0 2.4vw;
   border-radius: 2.8vh;
   border: 1.5px solid var(--line-strong);
@@ -775,14 +827,14 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 }
 .text-field:focus { border-color: var(--accent); }
 .text-field::placeholder { color: var(--text-3); }
-.swatches { display: flex; margin-bottom: 4vh; }
+.swatches { display: flex; margin-bottom: 6.4vh; padding: 1.8vh 0 0 6px; }   /* padding: room for the ring */
 .swatch {
   width: 8vh;
   height: 8vh;
   border-radius: 50%;
   transition: transform 0.2s var(--ease), box-shadow 0.2s var(--ease);
 }
-.swatch + .swatch { margin-left: 1.8vw; }
+.swatch + .swatch { margin-left: 2.6vw; }
 .swatch:active { transform: scale(0.9); }
 .swatch.selected { box-shadow: 0 0 0 3px var(--bg), 0 0 0 6px var(--text); }
 
