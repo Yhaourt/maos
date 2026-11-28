@@ -596,6 +596,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 #settings-content { padding-right: 4vw; }
 #settings-content .row { padding-right: 0; }
 #settings-content > .pill-btn { display: block; margin-left: auto; }
+#settings-content .row-actions { display: flex; justify-content: flex-end; }   /* several buttons on one line */
 
 /* On/off switch */
 .switch {

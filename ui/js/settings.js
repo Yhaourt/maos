@@ -72,17 +72,18 @@
         '<button class="switch' + (on ? ' on' : '') + '" data-action="toggle-sound" role="switch" aria-checked="' + on + '"><span></span></button></div>';
     } },
     { id: 'updates', label: 'Système', render: function () {
+      // The rows first, then every button together on one line.
+      var updates = !!(bridge && bridge.checkForUpdate);
+      var kioskBtn = kioskPaused()
+        ? '<button class="pill-btn" data-action="resume-kiosk">Réactiver le mode borne</button>'
+        : kioskAvailable() && M.currentProfile().admin
+          ? '<button class="pill-btn" data-action="maintenance">Mode maintenance</button>'
+          : '';
+      var updateBtn = updates ? '<button class="pill-btn" data-action="check-update">Rechercher une mise à jour</button>' : '';
       return '<div class="row"><span>Version</span><span class="row-value">' + M.VERSION + '</span></div>' +
-        (kioskPaused()
-          ? '<div class="row"><span>Mode borne</span><span class="row-value">En pause</span></div>' +
-            '<button class="pill-btn" data-action="resume-kiosk">Réactiver le mode borne</button>'
-          : kioskAvailable() && M.currentProfile().admin
-            ? '<button class="pill-btn" data-action="maintenance">Mode maintenance</button>'
-            : '') +
-        (bridge && bridge.checkForUpdate
-          ? '<div class="row"><span>État</span><span class="row-value" id="update-state">' + M.esc(updateLabel(lastUpdate)) + '</span></div>' +
-            '<button class="pill-btn" data-action="check-update">Rechercher une mise à jour</button>'
-          : '');
+        (updates ? '<div class="row"><span>État</span><span class="row-value" id="update-state">' + M.esc(updateLabel(lastUpdate)) + '</span></div>' : '') +
+        (kioskPaused() ? '<div class="row"><span>Mode borne</span><span class="row-value">En pause</span></div>' : '') +
+        (kioskBtn || updateBtn ? '<div class="row-actions">' + kioskBtn + updateBtn + '</div>' : '');
     } },
   ];
 
