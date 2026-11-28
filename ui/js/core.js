@@ -166,6 +166,29 @@
     if (M.bridge && M.bridge.setBrightness) M.bridge.setBrightness(v === null ? -1 : v);
   };
 
+  // ------------------------------------------------------------ Wi-Fi ----
+  // Last Wi-Fi status from the shell (updated by its events, see settings.js).
+  // In a browser (preview), the connection is the browser's.
+
+  var wifi = null;
+  M.wifiStatus = function () {
+    if (!wifi) {
+      try { wifi = JSON.parse(M.bridge.getWifiStatus()); } catch (e) { wifi = { connected: navigator.onLine, ssid: '' }; }
+    }
+    return wifi;
+  };
+  M.setWifiStatus = function (s) { wifi = s; };
+  M.wifiConnected = function () { return !!M.wifiStatus().connected; };
+
+  // Apps that need the network: without Wi-Fi, say so and offer the settings.
+  M.needsWifi = function () {
+    if (M.wifiConnected()) return false;
+    M.haptic(30);
+    M.showToast('<span>Connecte maOS au <b>Wi-Fi</b></span><button class="toast-btn" id="toast-wifi">Wi-Fi</button>');
+    M.$('toast-wifi').addEventListener('click', function () { M.hideToast(); M.openSettings('wifi'); });
+    return true;
+  };
+
   // --------------------------------------------------------- Auto sleep ----
   // Minutes without a touch before maOS goes to sleep (0 = never), kept for
   // the whole console. main.js counts the time.
@@ -243,6 +266,7 @@
     clearTimeout(toastTimer);
     if (!sticky) toastTimer = setTimeout(function () { t.hidden = true; }, 4000);
   };
+  M.hideToast = function () { clearTimeout(toastTimer); M.$('toast').hidden = true; };
 
   // ---------------------------------------------------------------- Pages ----
   // Full pages (store, library, settings) open and close the same way.

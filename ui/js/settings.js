@@ -59,6 +59,7 @@
       }).join('') +
         (M.currentProfile().admin ? '<button class="pill-btn" data-action="add-profile">Ajouter un profil</button>' : '');   // only the admin adds profiles
     } },
+    { id: 'wifi', label: 'Wi-Fi', render: function () { return renderWifi(); } },
     { id: 'screen', label: 'Écran', render: function () {
       var b = M.getBrightness();
       var pct = Math.round((b === null ? 0.7 : b) * 100);   // the phone's own level is unknown: start at 70 %
@@ -144,6 +145,78 @@
     },
   };
 
+  // ------------------------------------------------------------ Wi-Fi ----
+  // The shell scans and joins networks (device owner only). The list
+  // refreshes itself; picking a protected network asks for its password.
+
+  var wifiNetworks = [];
+  var wifiJoin = null;                 // { ssid } while its password is typed
+  function wifiAvailable() { return !!(bridge && bridge.isWifiAvailable && bridge.isWifiAvailable()); }
+
+  var LOCK_SMALL = '<svg class="wifi-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2.6"/><path d="M8.5 11V8a3.5 3.5 0 0 1 7 0v3"/></svg>';
+
+  function renderWifi() {
+    if (!wifiAvailable()) {
+      return '<div class="row"><span>Wi-Fi</span><span class="row-value">Indisponible</span></div>';
+    }
+    var s = M.wifiStatus();
+    if (wifiJoin) {
+      return '<div class="wifi-join">' +
+        '<label class="field-label" for="wifi-password">Mot de passe de « ' + M.esc(wifiJoin.ssid) + ' »</label>' +
+        '<input class="text-field" id="wifi-password" type="password" autocomplete="off" spellcheck="false" placeholder="Mot de passe">' +
+        '<div class="detail-actions">' +
+          '<button class="get-btn wide" data-action="wifi-connect"><span class="get-label">Se connecter</span></button>' +
+          '<button class="pill-btn" data-action="wifi-cancel">Annuler</button>' +
+        '</div></div>';
+    }
+    var state = s.connected ? M.esc(s.ssid) : s.connecting ? 'Connexion à ' + M.esc(s.connecting) + '…' : 'Non connecté';
+    return '<div class="row"><span>Réseau</span><span class="row-value" id="wifi-state">' + state + '</span></div>' +
+      wifiNetworks.map(function (n) {
+        var current = s.connected && n.ssid === s.ssid;
+        return '<div class="row row-button" data-action="wifi-pick" data-ssid="' + M.esc(n.ssid) + '" data-secure="' + n.secure + '">' +
+          '<span class="wifi-name">' + M.esc(n.ssid) + '</span>' +
+          '<span class="row-value wifi-meta">' + (current ? 'Connecté' : '') + (n.secure ? LOCK_SMALL : '') +
+            '<span class="wifi-bars">' + M.ICONS.wifi(Math.min(3, n.level)) + '</span></span></div>';
+      }).join('') +
+      (wifiNetworks.length ? '' : '<div class="row"><span class="row-value">Recherche des réseaux…</span></div>');
+  }
+
+  function scanWifi() {
+    try { wifiNetworks = JSON.parse(bridge.scanWifi()).networks || []; } catch (e) { wifiNetworks = []; }
+  }
+
+  function connectWifi(ssid, password) {
+    if (!bridge.connectWifi(ssid, password || '')) {
+      M.showToast('<span>Impossible de rejoindre <b>' + M.esc(ssid) + '</b></span>');
+      return;
+    }
+    wifiJoin = null;
+    document.activeElement && document.activeElement.blur();   // hide the keyboard
+    M.sfx.select();
+    showSection('wifi');
+  }
+
+  // Events from the shell: fresh scan results, connection changes.
+  window.maosWifiEvent = function (json) {
+    var e;
+    try { e = JSON.parse(json); } catch (err) { return; }
+    var shown = !page.hidden && currentSection === 'wifi' && !wifiJoin;
+    if (e.type === 'scan') {
+      wifiNetworks = e.networks || [];
+      if (shown) showSection('wifi');
+      return;
+    }
+    var was = M.wifiStatus();
+    M.setWifiStatus(e);
+    if (e.error === 'wrong-password') {
+      M.showToast('<span>Mot de passe <b>incorrect</b></span>');
+    } else if (e.connected && !was.connected) {
+      M.sfx.installed();
+      M.showToast('<span>Connecté à <b>' + M.esc(e.ssid) + '</b></span>');
+    }
+    if (shown) showSection('wifi');
+  };
+
   // ------------------------------------------------------- Kiosk mode ----
   // The shell locks the phone on maOS. Only the admin profile gets the
   // "Mode maintenance" button, which unlocks it and opens the Android
@@ -188,6 +261,35 @@
       M.sfx.toggle();
       setTimeout(function () { showSection('sound'); }, 220);   // show or hide the volume, after the switch animates
     },
+    'wifi-pick': function (row) {
+      var ssid = row.getAttribute('data-ssid');
+      var s = M.wifiStatus();
+      if (s.connected && s.ssid === ssid) return;            // already on it
+      M.sfx.select();
+      if (row.getAttribute('data-secure') === 'true') {
+        wifiJoin = { ssid: ssid };
+        showSection('wifi');
+        var input = $('wifi-password');
+        input.focus();
+        input.addEventListener('keydown', function (e) { if (e.key === 'Enter') ACTIONS['wifi-connect'](); });
+      } else {
+        connectWifi(ssid, '');
+      }
+    },
+    'wifi-connect': function () {
+      var pw = $('wifi-password').value;
+      if (pw.length < 8) {
+        M.showToast('<span>Le mot de passe fait au moins <b>8 caractères</b></span>');
+        return;
+      }
+      connectWifi(wifiJoin.ssid, pw);
+    },
+    'wifi-cancel': function () {
+      wifiJoin = null;
+      document.activeElement && document.activeElement.blur();
+      M.sfx.back();
+      showSection('wifi');
+    },
     'auto-sleep': function (btn) {
       M.setAutoSleep(Number(btn.getAttribute('data-min')));
       var all = btn.parentNode.querySelectorAll('.seg');
@@ -221,7 +323,11 @@
   }
   menu.addEventListener('click', function (e) {
     var item = e.target.closest('[data-section]');
-    if (item) { M.sfx.select(); showSection(item.getAttribute('data-section')); }
+    if (!item) return;
+    M.sfx.select();
+    wifiJoin = null;
+    if (item.getAttribute('data-section') === 'wifi' && wifiAvailable()) scanWifi();
+    showSection(item.getAttribute('data-section'));
   });
   content.addEventListener('click', function (e) {
     var btn = e.target.closest('[data-action]');
@@ -240,9 +346,11 @@
     showSection(currentSection);   // falls back to the first section if this one is no longer allowed
   });
 
-  M.openSettings = function () {
+  M.openSettings = function (sectionId) {
     renderMenu();
-    showSection(SECTIONS[0].id);
+    wifiJoin = null;
+    if (sectionId === 'wifi' && wifiAvailable()) scanWifi();
+    showSection(sectionId || SECTIONS[0].id);
     M.openPage(page);
   };
   M.isSettingsOpen = function () { return !page.hidden; };

@@ -82,24 +82,34 @@
 
   // A short pause first, so the third dot is seen filling (like the Switch).
   var unlocking = false;
+  // The admin profile also types its code; giving up shows the lock again.
   function unlock() {
     clearTimeout(idleTimer);
     clearTimeout(tapTimer);
     unlocking = true;
     M.sfx.select();
     M.haptic(8);
+    if (M.currentProfile().admin && M.hasAdminCode()) {
+      setTimeout(function () {
+        M.askAdminUnlock(function () { reveal(0); }, function () { unlocking = false; lockNow(); });
+      }, 300);
+      return;
+    }
+    reveal(400);
+  }
+  function reveal(delay) {
     setTimeout(function () {
       M.sfx.open();
       M.haptic(18);
       sleepEl.classList.add('unlocking');
-    }, 400);
+    }, delay);
     setTimeout(function () {
       sleepEl.hidden = true;
       sleepEl.classList.remove('unlocking');
       lockEl.hidden = true;
       setTaps(0);
       unlocking = false;
-    }, 750);
+    }, delay + 350);
   }
 
   function sleepTap() {
@@ -200,6 +210,7 @@
 
   // Android back button (sent by the shell): close what's on top, never leave maOS.
   window.maosBack = function () {
+    if (M.isUnlockPadOpen()) { M.profilesBack(); return; }   // admin code over the lock: give up
     if (!sleepEl.hidden) { sleepTap(); return; }   // counts as a tap on the lock screen
     if (M.isAppOpen()) { M.closeApp(); return; }
     if (M.isProfilesOpen()) { M.profilesBack(); return; }

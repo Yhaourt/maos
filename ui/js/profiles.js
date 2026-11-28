@@ -318,6 +318,21 @@
     edit(p, 'settings');
     M.openPage(page);
   };
+  // Unlocking the console while in the admin profile: the code pad opens
+  // above the lock screen.
+  M.askAdminUnlock = function (onDone, onCancel) {
+    page.classList.add('over-lock');
+    function leave(then) {
+      return function () {
+        M.closePage(page, true);
+        setTimeout(function () { page.classList.remove('over-lock'); }, 280);
+        then();
+      };
+    }
+    openPad('enter', leave(onDone), leave(onCancel));
+    M.openPage(page);
+  };
+  M.isUnlockPadOpen = function () { return !page.hidden && page.classList.contains('over-lock'); };
   M.isProfilesOpen = function () { return !page.hidden; };
   M.profilesBack = function () {
     if (pad) { cancelPad(); return; }

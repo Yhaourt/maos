@@ -134,6 +134,7 @@
 
   // Opened from the shelf or the Library: the Library steps aside at once.
   M.openStore = function () {
+    if (M.needsWifi()) return;          // the Boutique needs Wi-Fi
     var library = $('library');
     if (!library.hidden) { clearTimeout(library.closeTimer); library.hidden = true; }
     detailId = null;

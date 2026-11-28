@@ -478,6 +478,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   animation: page-in 0.35s var(--ease) both;
 }
 .page.closing { animation: page-out 0.26s var(--ease) both; }
+.page.over-lock { z-index: 45; }   /* admin code asked over the lock screen (z 40) */
 @keyframes page-in { from { opacity: 0; transform: translateY(2.5vh); } }
 @keyframes page-out { to { opacity: 0; transform: translateY(2.5vh); } }
 
@@ -592,6 +593,14 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .row > * + * { margin-left: 2vw; }
 .row-value { color: var(--text-2); text-align: right; }
 .row .pill-btn.row-btn { flex: none; margin-top: 0; padding: 1.6vh 3vw; }   /* a button inside a row */
+/* Wi-Fi: network rows (name, lock, signal) and the password form. */
+.wifi-name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.wifi-meta { display: flex; align-items: center; flex: none; }
+.wifi-lock { width: 3.6vh; height: 3.6vh; margin-left: 1.6vw; }
+.wifi-bars { display: flex; margin-left: 1.6vw; color: var(--text); }
+.wifi-bars svg { width: 4.4vh; height: 4.4vh; }
+.wifi-join { padding: 2vh var(--m) 0 0; }
+.wifi-join .text-field { max-width: none; }
 /* A choice of a few values on one row (auto sleep). */
 .segmented {
   display: flex;

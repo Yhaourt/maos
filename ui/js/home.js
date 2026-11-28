@@ -59,6 +59,7 @@
 
   M.openApp = function (app, fromEl) {
     if (app.open === 'store') { M.haptic(18); M.openStore(); return; }
+    if (app.open === 'url' && M.needsWifi()) return;   // web apps (Elon) need Wi-Fi
     var r = fromEl.getBoundingClientRect();
     appView.style.setProperty('--ox', (r.left + r.width / 2) + 'px');
     appView.style.setProperty('--oy', (r.top + r.height / 2) + 'px');
