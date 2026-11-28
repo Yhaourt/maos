@@ -103,10 +103,9 @@
         return '<div class="row"><span>Mode borne</span><span class="row-value">Indisponible</span></div>';
       }
       var paused = kioskPaused();
+      // Basculer: leave the kiosk for maintenance, or lock it again.
       return '<div class="row"><span>Mode borne</span><span class="row-value">' + (paused ? 'En pause' : 'Actif') + '</span></div>' +
-        (paused
-          ? '<button class="pill-btn" data-action="resume-kiosk">Réactiver le mode borne</button>'
-          : '<button class="pill-btn" data-action="maintenance">Mode maintenance</button>');
+        '<div class="row"><span>Maintenance</span><button class="pill-btn row-btn" data-action="' + (paused ? 'resume-kiosk' : 'maintenance') + '">Basculer</button></div>';
     } },
   ];
   // Sections this profile may open (Maintenance is for the admin only).
@@ -171,6 +170,9 @@
     }
     var state = s.connected ? M.esc(s.ssid) : s.connecting ? 'Connexion à ' + M.esc(s.connecting) + '…' : 'Non connecté';
     return '<div class="row"><span>Réseau</span><span class="row-value" id="wifi-state">' + state + '</span></div>' +
+      (s.connected && bridge.disconnectWifi
+        ? '<div class="row"><span>Connexion</span><button class="pill-btn row-btn" data-action="wifi-disconnect">Se déconnecter</button></div>'
+        : '') +
       wifiNetworks.map(function (n) {
         var current = s.connected && n.ssid === s.ssid;
         return '<div class="row row-button" data-action="wifi-pick" data-ssid="' + M.esc(n.ssid) + '" data-secure="' + n.secure + '">' +
@@ -219,8 +221,8 @@
 
   // ------------------------------------------------------- Kiosk mode ----
   // The shell locks the phone on maOS. Only the admin profile gets the
-  // "Mode maintenance" button, which unlocks it and opens the Android
-  // settings; "Réactiver" locks it again. Forgot the code: unlock from the PC
+  // Maintenance "Basculer" button, which unlocks it and opens the Android
+  // settings; "Basculer" again locks it. Forgot the code: unlock from the PC
   // over USB (adb shell dpm remove-active-admin com.maos.launcher/.AdminReceiver).
 
   function kioskAvailable() { return !!(bridge && bridge.isKioskAvailable && bridge.isKioskAvailable()); }
@@ -283,6 +285,14 @@
         return;
       }
       connectWifi(wifiJoin.ssid, pw);
+    },
+    'wifi-disconnect': function () {
+      var ssid = M.wifiStatus().ssid;
+      if (!bridge.disconnectWifi()) return;
+      M.setWifiStatus({ connected: false, ssid: '', connecting: '' });
+      M.sfx.back();
+      M.showToast('<span>Déconnecté de <b>' + M.esc(ssid) + '</b></span>');
+      showSection('wifi');
     },
     'wifi-cancel': function () {
       wifiJoin = null;

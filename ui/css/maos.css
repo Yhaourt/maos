@@ -517,20 +517,6 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   display: flex;
   min-height: 0;
 }
-/* Settings: the maOS logo and name at the bottom of the menu column. */
-.settings-brand {
-  position: absolute;
-  left: var(--m);
-  bottom: 5vh;
-  display: flex;
-  align-items: center;
-  color: var(--text);
-  font-size: 4.6vh;
-  font-weight: 500;
-  letter-spacing: -0.03em;
-}
-.settings-brand .maos-logo { width: 5vh; height: 5vh; margin-right: 1.4vw; }
-.settings-brand b { font-weight: 500; color: var(--accent); }
 .page-menu {
   flex: none;
   width: 33vw;
