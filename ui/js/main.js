@@ -39,7 +39,7 @@
   }
   function wake() {
     sleepEl.hidden = true;
-    if (bridge && bridge.setBrightness) bridge.setBrightness(-1);
+    M.applyBrightness();             // back to the brightness chosen in Settings
   }
   sleepEl.addEventListener('click', wake);
 
@@ -91,6 +91,7 @@
   }, true);
 
   M.renderShelf();
+  M.applyBrightness();
   renderDock();
   updateClock();
   updateStatus();

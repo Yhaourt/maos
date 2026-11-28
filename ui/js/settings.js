@@ -55,6 +55,16 @@
       }).join('') +
         '<button class="pill-btn" data-action="add-profile">Ajouter un profil</button>';
     } },
+    { id: 'screen', label: 'Écran', render: function () {
+      var b = M.getBrightness();
+      var pct = Math.round((b === null ? 0.7 : b) * 100);   // the phone's own level is unknown: start at 70 %
+      return '<div class="row slider-row"><span>Luminosité</span>' +
+        '<span class="slider-wrap">' + SUN.small +
+          '<input class="slider" type="range" data-input="brightness" min="' + Math.round(M.BRIGHTNESS_MIN * 100) + '" max="100" step="1" ' +
+            'value="' + pct + '" style="--fill:' + fillOf(pct) + '%" aria-label="Luminosité">' +
+          SUN.big + '<span class="slider-value" id="brightness-value">' + pct + ' %</span>' +
+        '</span></div>';
+    } },
     { id: 'updates', label: 'Mises à jour', render: function () {
       // The Version row is also the secret way into maintenance (7 taps).
       return '<div class="row" data-action="version-tap"><span>Version</span><span class="row-value">' + M.VERSION + '</span></div>' +
@@ -73,6 +83,26 @@
         '<button class="switch' + (on ? ' on' : '') + '" data-action="toggle-sound" role="switch" aria-checked="' + on + '"><span></span></button></div>';
     } },
   ];
+
+  // ------------------------------------------------------- Brightness ----
+
+  var SUN = {
+    small: '<svg class="slider-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3.5"/><path d="M12 5v1.5M12 17.5V19M5 12h1.5M17.5 12H19"/></svg>',
+    big: '<svg class="slider-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>',
+  };
+  // Where the blue part of the track ends, for a value between min and 100.
+  function fillOf(pct) {
+    var min = M.BRIGHTNESS_MIN * 100;
+    return Math.round((pct - min) / (100 - min) * 100);
+  }
+  var INPUTS = {
+    brightness: function (input) {
+      var pct = Number(input.value);
+      input.style.setProperty('--fill', fillOf(pct) + '%');
+      $('brightness-value').textContent = pct + ' %';
+      M.setBrightness(pct / 100);
+    },
+  };
 
   // ------------------------------------------------------- Kiosk mode ----
   // When the shell locks the phone on maOS, 7 quick taps on "Version" unlock it
@@ -148,6 +178,11 @@
   content.addEventListener('click', function (e) {
     var btn = e.target.closest('[data-action]');
     if (btn) ACTIONS[btn.getAttribute('data-action')](btn);
+  });
+  // Sliders: live while the finger moves.
+  content.addEventListener('input', function (e) {
+    var name = e.target.getAttribute('data-input');
+    if (name && INPUTS[name]) INPUTS[name](e.target);
   });
 
   // Profiles and their settings change: redraw what is shown.

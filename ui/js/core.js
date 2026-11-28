@@ -118,6 +118,26 @@
   M.getSetting = function (key) { return load(profileKey(key), DEFAULTS[key]); };
   M.setSetting = function (key, value) { store(profileKey(key), value); };
 
+  // Console-wide (same for every profile).
+  M.getGlobal = function (key, fallback) { return load('maos.' + key, fallback); };
+  M.setGlobal = function (key, value) { store('maos.' + key, value); };
+
+  // --------------------------------------------------------- Brightness ----
+  // Screen brightness for maOS, 0.05 to 1, kept for the whole console. Until
+  // it is set, the phone's own brightness is used.
+
+  M.BRIGHTNESS_MIN = 0.05;
+  M.getBrightness = function () { return M.getGlobal('brightness', null); };
+  M.setBrightness = function (value) {
+    var v = Math.max(M.BRIGHTNESS_MIN, Math.min(1, value));
+    M.setGlobal('brightness', v);
+    M.applyBrightness();
+  };
+  M.applyBrightness = function () {
+    var v = M.getBrightness();
+    if (M.bridge && M.bridge.setBrightness) M.bridge.setBrightness(v === null ? -1 : v);
+  };
+
   // --------------------------------------------------------------- Sounds ----
   // Soft UI sounds made with the Web Audio API (no audio files to ship).
 

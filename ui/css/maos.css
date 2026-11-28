@@ -791,3 +791,42 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .row-button:active { background: var(--surface-2); }
 .row-profile { display: flex; align-items: center; }
 .row-profile .avatar { margin-right: 1.8vw; }
+
+/* --------------------------------------------------------------- Slider ---- */
+/* A thick rounded track, blue up to the value (--fill), and a white knob. */
+
+.slider-row > span:first-child { flex: none; }
+.slider-wrap { flex: 1; display: flex; align-items: center; margin-left: 4vw; color: var(--text-3); }
+.slider-icon { flex: none; width: 4.4vh; height: 4.4vh; }
+.slider-value {
+  flex: none;
+  width: 11vh;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.slider {
+  -webkit-appearance: none;
+  appearance: none;
+  flex: 1;
+  min-width: 0;
+  height: 8vh;
+  margin: 0 2vw;
+  background: transparent;
+}
+.slider::-webkit-slider-runnable-track {
+  height: 1.8vh;
+  border-radius: 1vh;
+  background: var(--line-strong);
+  background: linear-gradient(to right, var(--accent) var(--fill, 50%), var(--line-strong) var(--fill, 50%));
+}
+.slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 6.6vh;
+  height: 6.6vh;
+  margin-top: -2.4vh;               /* (track - knob) / 2: the knob sits on the track's centre */
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 2px 6px rgba(29, 32, 40, 0.25), 0 0 0 1px var(--line);
+}
+.slider:active::-webkit-slider-thumb { transform: scale(1.08); }
