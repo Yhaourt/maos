@@ -28,8 +28,10 @@
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 
-/* The phone's WebView draws an orange outline on touched buttons: remove it. */
-*:focus, *:focus-visible { outline: none; }
+/* The phone's WebView draws an orange outline on touched buttons: remove it.
+   One selector per rule: WebView 83 drops a whole rule it cannot parse. */
+*:focus { outline: none !important; }
+button:focus { outline: 0 !important; }
 button::-moz-focus-inner { border: 0; }
 
 /* Elements with a display rule must still disappear when [hidden]. */
@@ -111,20 +113,20 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   border-bottom: 1px solid var(--line);
 }
 .avatar {
-  width: 7vh;
-  height: 7vh;
+  width: 9vh;
+  height: 9vh;
   min-width: 34px;
   min-height: 34px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #ffb06b, #ff7d97);
+  background: linear-gradient(135deg, #5ccbf2, #2f8fe0);
   color: #fff;
-  font-size: 2.8vh;
+  font-size: 3.8vh;
   font-weight: 500;
 }
 .status {
   display: flex;
   align-items: center;
-  height: 4.4vh;
+  height: 6vh;
   color: var(--text-2);
 }
 .status > * {
@@ -137,19 +139,19 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .status > * + * { border-left: 1px solid var(--line-strong); }
 .clock {
   color: var(--text);
-  font-size: 3.2vh;
+  font-size: 4.6vh;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.01em;
 }
-.status-icon svg { width: 3vh; height: 3vh; }
-.battery { font-size: 2.5vh; font-weight: 500; font-variant-numeric: tabular-nums; }
+.status-icon svg { width: 4.2vh; height: 4.2vh; }
+.battery { font-size: 3.8vh; font-weight: 500; font-variant-numeric: tabular-nums; }
 .battery > * + * { margin-left: 0.7vw; }
 .battery-body {
   position: relative;
-  width: 4.8vh;
-  height: 2.5vh;
-  border-radius: 0.8vh;
+  width: 5.6vh;
+  height: 3vh;
+  border-radius: 0.9vh;
   border: 1.5px solid currentColor;
   padding: 0.3vh;
   opacity: 0.85;
@@ -187,7 +189,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 }
 .shelf-title {
   margin: 0 var(--m) 0.6vh;
-  font-size: 3.7vh;
+  font-size: 5.2vh;
   font-weight: 500;
   letter-spacing: -0.02em;
   color: var(--text);
@@ -244,8 +246,8 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 }
 .dock > * + * { margin-left: 2.6vw; }
 .dock-btn {
-  width: 9.6vh;
-  height: 9.6vh;
+  width: 11vh;
+  height: 11vh;
   min-width: 44px;
   min-height: 44px;
   border-radius: 50%;
@@ -285,9 +287,9 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   align-items: center;
   justify-content: center;
   color: var(--text-3);
-  font-size: 2.8vh;
+  font-size: 4vh;
 }
-.app-placeholder strong { margin-bottom: 1vh; color: var(--text); font-size: 4.4vh; font-weight: 500; }
+.app-placeholder strong { margin-bottom: 1vh; color: var(--text); font-size: 6vh; font-weight: 500; }
 .home-pill {
   position: absolute;
   top: max(3vh, env(safe-area-inset-top));
@@ -302,7 +304,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
   color: var(--text);
-  font-size: 2.5vh;
+  font-size: 3.8vh;
   font-weight: 500;
 }
 .home-pill > * + * { margin-left: 0.9vw; }
@@ -321,7 +323,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   border-radius: var(--radius-pill);
   border: 1px solid var(--line-strong);
   background: var(--surface);
-  font-size: 2.6vh;
+  font-size: 3.9vh;
   transform: translateX(-50%);
   animation: toast-up 0.45s var(--ease) both;
 }
@@ -375,14 +377,14 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   border-bottom: 1px solid var(--line);
 }
 .page-bar h1 {
-  margin: 0 0 0 1.6vw;
-  font-size: 3.6vh;
+  margin: 0 0 0 1.8vw;
+  font-size: 5.4vh;
   font-weight: 500;
   letter-spacing: -0.015em;
 }
 .back-btn {
-  width: 7vh;
-  height: 7vh;
+  width: 9vh;
+  height: 9vh;
   min-width: 34px;
   min-height: 34px;
   border-radius: 50%;
@@ -403,8 +405,8 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 }
 .page-menu {
   flex: none;
-  width: 30vw;
-  padding: 2.4vh 2vw 2.4vh var(--m);
+  width: 33vw;
+  padding: 2.6vh 2vw 2.6vh var(--m);
   border-right: 1px solid var(--line);
   overflow-y: auto;
 }
@@ -412,11 +414,11 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   display: flex;
   align-items: center;
   width: 100%;
-  height: 8vh;
-  padding: 0 1.6vw;
-  border-radius: 2.2vh;
+  height: 11vh;
+  padding: 0 1.8vw;
+  border-radius: 2.8vh;
   color: var(--text-2);
-  font-size: 2.7vh;
+  font-size: 4.1vh;
   text-align: left;
   transition: background 0.2s var(--ease), color 0.2s var(--ease);
 }
@@ -429,9 +431,9 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 }
 .menu-item.active::before {
   content: '';
-  width: 0.5vh;
-  height: 3vh;
-  margin-right: 1.2vw;
+  width: 0.6vh;
+  height: 4vh;
+  margin-right: 1.4vw;
   border-radius: 1vh;
   background: var(--accent);
 }
@@ -444,7 +446,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .page-content h2 {
   margin: 0 0 1.4vh;
   color: var(--text-3);
-  font-size: 2.2vh;
+  font-size: 3.1vh;
   font-weight: 500;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -453,21 +455,21 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  min-height: 8.6vh;
+  min-height: 11.5vh;
   padding-right: var(--m);
   border-bottom: 1px solid var(--line);
-  font-size: 2.8vh;
+  font-size: 4.2vh;
 }
 .row > * + * { margin-left: 2vw; }
 .row-value { color: var(--text-2); text-align: right; }
 .pill-btn {
-  margin-top: 3vh;
-  padding: 1.9vh 3vw;
+  margin-top: 3.4vh;
+  padding: 2.4vh 3.4vw;
   border-radius: var(--radius-pill);
   border: 1px solid var(--line-strong);
   background: var(--surface);
   color: var(--text);
-  font-size: 2.6vh;
+  font-size: 3.9vh;
   font-weight: 500;
 }
 .pill-btn:active { background: var(--surface-2); }
@@ -476,22 +478,22 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .switch {
   position: relative;
   flex: none;
-  width: 9vh;
-  height: 5.2vh;
+  width: 11vh;
+  height: 6.4vh;
   border-radius: var(--radius-pill);
   background: var(--line-strong);
   transition: background 0.25s var(--ease);
 }
 .switch span {
   position: absolute;
-  top: 0.5vh;
-  left: 0.5vh;
-  width: 4.2vh;
-  height: 4.2vh;
+  top: 0.6vh;
+  left: 0.6vh;
+  width: 5.2vh;
+  height: 5.2vh;
   border-radius: 50%;
   background: #fff;
   box-shadow: 0 1px 3px rgba(29, 32, 40, 0.25);
   transition: transform 0.25s var(--ease);
 }
 .switch.on { background: var(--accent); }
-.switch.on span { transform: translateX(3.8vh); }
+.switch.on span { transform: translateX(4.6vh); }

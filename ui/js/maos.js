@@ -327,6 +327,13 @@
   // ---------------------------------------------------------------- Boot ----
 
   try { localStorage.removeItem('maos.theme'); localStorage.removeItem('maos.visiorUrl'); } catch (e) { /* ignore */ }
+
+  // Never keep a button focused after a tap: the old WebView would draw its
+  // orange focus outline around it.
+  document.addEventListener('click', function (e) {
+    var b = e.target && e.target.closest ? e.target.closest('button') : null;
+    if (b) b.blur();
+  }, true);
   renderShelf();
   renderDock();
   renderSettingsMenu();
