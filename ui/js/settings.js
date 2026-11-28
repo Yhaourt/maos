@@ -67,18 +67,34 @@
           '<input class="slider" type="range" data-input="brightness" min="' + Math.round(M.BRIGHTNESS_MIN * 100) + '" max="100" step="1" ' +
             'value="' + pct + '" style="--fill:' + fillOf(pct) + '%" aria-label="Luminosité">' +
           SUN.big + '<span class="slider-value" id="brightness-value">' + pct + ' %</span>' +
+        '</span></div>' +
+        // Auto sleep: the screen goes dark after this long without a touch.
+        '<div class="row"><span>Veille automatique</span><span class="segmented">' +
+          M.AUTO_SLEEP_CHOICES.map(function (min) {
+            return '<button class="seg' + (min === M.getAutoSleep() ? ' on' : '') + '" data-action="auto-sleep" data-min="' + min + '">' +
+              (min ? min + ' min' : 'Jamais') + '</button>';
+          }).join('') +
         '</span></div>';
     } },
     { id: 'sound', label: 'Son', render: function () {
       var on = M.getSetting('sound');
+      var vol = M.getSetting('volume');
       return '<div class="row"><span>Sons de l\'interface</span>' +
-        '<button class="switch' + (on ? ' on' : '') + '" data-action="toggle-sound" role="switch" aria-checked="' + on + '"><span></span></button></div>';
+        '<button class="switch' + (on ? ' on' : '') + '" data-action="toggle-sound" role="switch" aria-checked="' + on + '"><span></span></button></div>' +
+        (on
+          ? '<div class="row slider-row"><span>Volume</span>' +
+              '<span class="slider-wrap">' + SPEAKER.small +
+                '<input class="slider" type="range" data-input="volume" min="10" max="100" step="1" ' +
+                  'value="' + vol + '" style="--fill:' + fillFrom(vol, 10) + '%" aria-label="Volume">' +
+                SPEAKER.big + '<span class="slider-value" id="volume-value">' + vol + ' %</span>' +
+              '</span></div>'
+          : '');
     } },
     { id: 'updates', label: 'Système', render: function () {
       return '<div class="row"><span>Version</span><span class="row-value">' + M.VERSION + '</span></div>' +
         (bridge && bridge.checkForUpdate
           ? '<div class="row"><span>État</span><span class="row-value" id="update-state">' + M.esc(updateLabel(lastUpdate)) + '</span></div>' +
-            '<button class="pill-btn" data-action="check-update">Rechercher une mise à jour</button>'
+            '<div class="row"><span>Mise à jour</span><button class="pill-btn row-btn" data-action="check-update">Vérifier</button></div>'
           : '');
     } },
     { id: 'maintenance', label: 'Maintenance', admin: true, render: function () {
@@ -104,17 +120,27 @@
     small: '<svg class="slider-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3.5"/><path d="M12 5v1.5M12 17.5V19M5 12h1.5M17.5 12H19"/></svg>',
     big: '<svg class="slider-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>',
   };
+  var SPEAKER = {
+    small: '<svg class="slider-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9.5h3l4-3.5v12l-4-3.5H5z"/></svg>',
+    big: '<svg class="slider-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9.5h3l4-3.5v12l-4-3.5H3z"/><path d="M14.5 9a4 4 0 0 1 0 6M17.5 6.5a8 8 0 0 1 0 11"/></svg>',
+  };
   // Where the blue part of the track ends, for a value between min and 100.
-  function fillOf(pct) {
-    var min = M.BRIGHTNESS_MIN * 100;
-    return Math.round((pct - min) / (100 - min) * 100);
-  }
+  function fillFrom(pct, min) { return Math.round((pct - min) / (100 - min) * 100); }
+  function fillOf(pct) { return fillFrom(pct, M.BRIGHTNESS_MIN * 100); }
+  var lastVolumePreview = 0;
   var INPUTS = {
     brightness: function (input) {
       var pct = Number(input.value);
       input.style.setProperty('--fill', fillOf(pct) + '%');
       $('brightness-value').textContent = pct + ' %';
       M.setBrightness(pct / 100);
+    },
+    volume: function (input) {
+      var pct = Number(input.value);
+      input.style.setProperty('--fill', fillFrom(pct, 10) + '%');
+      $('volume-value').textContent = pct + ' %';
+      M.setSetting('volume', pct);
+      if (Date.now() - lastVolumePreview > 150) { lastVolumePreview = Date.now(); M.sfx.select(); }   // hear the level
     },
   };
 
@@ -160,6 +186,14 @@
       btn.setAttribute('aria-checked', on);
       M.haptic(10);
       M.sfx.toggle();
+      setTimeout(function () { showSection('sound'); }, 220);   // show or hide the volume, after the switch animates
+    },
+    'auto-sleep': function (btn) {
+      M.setAutoSleep(Number(btn.getAttribute('data-min')));
+      var all = btn.parentNode.querySelectorAll('.seg');
+      for (var i = 0; i < all.length; i++) all[i].classList.toggle('on', all[i] === btn);
+      M.sfx.select();
+      M.haptic(8);
     },
   };
 

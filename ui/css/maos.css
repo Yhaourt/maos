@@ -586,11 +586,28 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   justify-content: space-between;
   min-height: 11.5vh;
   padding-right: var(--m);
-  border-bottom: 1px solid var(--line);
   font-size: 4.2vh;
 }
+.row + .row { border-top: 1px solid var(--line); }   /* lines only between rows */
 .row > * + * { margin-left: 2vw; }
 .row-value { color: var(--text-2); text-align: right; }
+.row .pill-btn.row-btn { flex: none; margin-top: 0; padding: 1.6vh 3vw; }   /* a button inside a row */
+/* A choice of a few values on one row (auto sleep). */
+.segmented {
+  display: flex;
+  padding: 0.6vh;
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+}
+.seg {
+  padding: 1.4vh 2.2vw;
+  border-radius: var(--radius-pill);
+  color: var(--text-2);
+  font-size: 3.6vh;
+  font-weight: 500;
+  transition: background 0.2s var(--ease), color 0.2s var(--ease);
+}
+.seg.on { background: var(--surface); color: var(--text); box-shadow: 0 1px 4px rgba(29, 32, 40, 0.12); }
 .pill-btn {
   margin-top: 3.4vh;
   padding: 2.4vh 3.4vw;

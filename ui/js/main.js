@@ -127,6 +127,22 @@
   window.maosScreenOff = lockNow;
   window.maosScreenOn = lockNow;
 
+  // Auto sleep (Paramètres > Écran): after that long without a touch, sleep.
+  // Never over an open app: its touches stay inside its frame, unseen here.
+  var autoSleepTimer = null;
+  function resetAutoSleep() {
+    clearTimeout(autoSleepTimer);
+    var min = M.getAutoSleep();
+    if (!min) return;
+    autoSleepTimer = setTimeout(function () {
+      if (!sleepEl.hidden || M.isAppOpen()) { resetAutoSleep(); return; }
+      sleep();
+    }, min * 60000);
+  }
+  document.addEventListener('pointerdown', resetAutoSleep, true);
+  M.onAutoSleepChange = resetAutoSleep;
+  resetAutoSleep();
+
   // ---------------------------------------------------------- Status bar ----
 
   function updateClock() {

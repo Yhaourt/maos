@@ -142,7 +142,7 @@
   // ------------------------------------------------------------ Settings ----
   // Per profile.
 
-  var DEFAULTS = { sound: true };
+  var DEFAULTS = { sound: true, volume: 60 };   // volume: 10 to 100 %, 60 = the original level
   M.getSetting = function (key) { return load(profileKey(key), DEFAULTS[key]); };
   M.setSetting = function (key, value) { store(profileKey(key), value); };
 
@@ -166,6 +166,14 @@
     if (M.bridge && M.bridge.setBrightness) M.bridge.setBrightness(v === null ? -1 : v);
   };
 
+  // --------------------------------------------------------- Auto sleep ----
+  // Minutes without a touch before maOS goes to sleep (0 = never), kept for
+  // the whole console. main.js counts the time.
+
+  M.AUTO_SLEEP_CHOICES = [0, 2, 5, 10];
+  M.getAutoSleep = function () { return M.getGlobal('autoSleep', 0); };
+  M.setAutoSleep = function (min) { M.setGlobal('autoSleep', min); if (M.onAutoSleepChange) M.onAutoSleepChange(); };
+
   // --------------------------------------------------------------- Sounds ----
   // Soft UI sounds made with the Web Audio API (no audio files to ship).
 
@@ -182,7 +190,8 @@
       osc.frequency.setValueAtTime(freq, t);
       if (glideTo) osc.frequency.exponentialRampToValueAtTime(glideTo, t + ms / 1000);
       gain.gain.setValueAtTime(0.0001, t);
-      gain.gain.exponentialRampToValueAtTime(volume || 0.05, t + 0.01);
+      var level = (volume || 0.05) * M.getSetting('volume') / 60;   // the profile's volume
+      gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, level), t + 0.01);
       gain.gain.exponentialRampToValueAtTime(0.0001, t + ms / 1000);
       osc.connect(gain);
       gain.connect(audio.destination);
