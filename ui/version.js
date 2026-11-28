@@ -1,2 +1,2 @@
-// Version of the maOS UI. Written by release.ps1, do not edit by hand.
-window.MAOS_VERSION = '0.1.0';
+﻿// Version of the maOS UI. Written by release.ps1, do not edit by hand.
+window.MAOS_VERSION = '0.1.1';
