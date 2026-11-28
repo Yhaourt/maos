@@ -72,20 +72,28 @@
         '<button class="switch' + (on ? ' on' : '') + '" data-action="toggle-sound" role="switch" aria-checked="' + on + '"><span></span></button></div>';
     } },
     { id: 'updates', label: 'Système', render: function () {
-      // The rows first, then every button together on one line.
-      var updates = !!(bridge && bridge.checkForUpdate);
-      var kioskBtn = kioskPaused()
-        ? '<button class="pill-btn" data-action="resume-kiosk">Réactiver le mode borne</button>'
-        : kioskAvailable() && M.currentProfile().admin
-          ? '<button class="pill-btn" data-action="maintenance">Mode maintenance</button>'
-          : '';
-      var updateBtn = updates ? '<button class="pill-btn" data-action="check-update">Rechercher une mise à jour</button>' : '';
       return '<div class="row"><span>Version</span><span class="row-value">' + M.VERSION + '</span></div>' +
-        (updates ? '<div class="row"><span>État</span><span class="row-value" id="update-state">' + M.esc(updateLabel(lastUpdate)) + '</span></div>' : '') +
-        (kioskPaused() ? '<div class="row"><span>Mode borne</span><span class="row-value">En pause</span></div>' : '') +
-        (kioskBtn || updateBtn ? '<div class="row-actions">' + kioskBtn + updateBtn + '</div>' : '');
+        (bridge && bridge.checkForUpdate
+          ? '<div class="row"><span>État</span><span class="row-value" id="update-state">' + M.esc(updateLabel(lastUpdate)) + '</span></div>' +
+            '<button class="pill-btn" data-action="check-update">Rechercher une mise à jour</button>'
+          : '');
+    } },
+    { id: 'maintenance', label: 'Maintenance', admin: true, render: function () {
+      if (!kioskAvailable()) {
+        return '<div class="row"><span>Mode borne</span><span class="row-value">Indisponible</span></div>';
+      }
+      var paused = kioskPaused();
+      return '<div class="row"><span>Mode borne</span><span class="row-value">' + (paused ? 'En pause' : 'Actif') + '</span></div>' +
+        (paused
+          ? '<button class="pill-btn" data-action="resume-kiosk">Réactiver le mode borne</button>'
+          : '<button class="pill-btn" data-action="maintenance">Mode maintenance</button>');
     } },
   ];
+  // Sections this profile may open (Maintenance is for the admin only).
+  function visibleSections() {
+    var admin = M.currentProfile().admin;
+    return SECTIONS.filter(function (s) { return !s.admin || admin; });
+  }
 
   // ------------------------------------------------------- Brightness ----
 
@@ -135,7 +143,7 @@
       M.sfx.toggle();
       M.haptic(15);
       bridge.resumeKiosk();
-      setTimeout(function () { showSection('updates'); }, 300);   // the shell switches on its UI thread
+      setTimeout(function () { showSection('maintenance'); }, 300);   // the shell switches on its UI thread
     },
     'check-update': function () {
       M.sfx.select();
@@ -160,16 +168,20 @@
 
   var currentSection = null;
   function showSection(id) {
-    currentSection = id;
-    var section = SECTIONS.filter(function (s) { return s.id === id; })[0];
+    var sections = visibleSections();
+    var section = sections.filter(function (s) { return s.id === id; })[0] || sections[0];
+    currentSection = section.id;
     var items = menu.querySelectorAll('.menu-item');
-    for (var i = 0; i < items.length; i++) items[i].classList.toggle('active', items[i].getAttribute('data-section') === id);
+    for (var i = 0; i < items.length; i++) items[i].classList.toggle('active', items[i].getAttribute('data-section') === section.id);
     content.innerHTML = '<h2 class="section-title">' + section.label + '</h2>' + section.render();
   }
 
-  menu.innerHTML = SECTIONS.map(function (s) {
-    return '<button class="menu-item" data-section="' + s.id + '">' + s.label + '</button>';
-  }).join('');
+  // The menu depends on the profile (admin or not): drawn on each opening.
+  function renderMenu() {
+    menu.innerHTML = visibleSections().map(function (s) {
+      return '<button class="menu-item" data-section="' + s.id + '">' + s.label + '</button>';
+    }).join('');
+  }
   menu.addEventListener('click', function (e) {
     var item = e.target.closest('[data-section]');
     if (item) { M.sfx.select(); showSection(item.getAttribute('data-section')); }
@@ -185,9 +197,14 @@
   });
 
   // Profiles and their settings change: redraw what is shown.
-  M.onProfileChange(function () { if (!page.hidden && currentSection) showSection(currentSection); });
+  M.onProfileChange(function () {
+    if (page.hidden || !currentSection) return;
+    renderMenu();
+    showSection(currentSection);   // falls back to the first section if this one is no longer allowed
+  });
 
   M.openSettings = function () {
+    renderMenu();
     showSection(SECTIONS[0].id);
     M.openPage(page);
   };

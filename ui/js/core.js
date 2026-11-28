@@ -51,6 +51,8 @@
     green: ['#7fe0a6', '#2fb879'],
     purple: ['#b9a2ff', '#7a5cf0'],
     red: ['#ff9a8a', '#ef5a5a'],
+    teal: ['#7ce8dc', '#16b3a3'],
+    black: ['#5b606e', '#1d2028'],
   };
 
   var profiles = load('maos.profiles', null);
