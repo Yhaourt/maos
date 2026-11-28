@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- maOS asks for no admin policy: being device owner is enough for kiosk mode. -->
+<device-admin>
+    <uses-policies />
+</device-admin>

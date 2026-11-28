@@ -2,8 +2,8 @@
 <!-- maOS shell: a home-screen (launcher) app that shows the maOS web UI full screen. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.maos.launcher"
-    android:versionCode="3"
-    android:versionName="0.2.1">
+    android:versionCode="4"
+    android:versionName="0.3.0">
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
@@ -15,7 +15,23 @@
         android:icon="@drawable/ic_launcher"
         android:theme="@style/MaosTheme"
         android:allowBackup="false"
+        android:testOnly="true"
         android:usesCleartextTraffic="true">
+        <!-- testOnly: lets the PC remove maOS as device owner with adb
+             (dpm remove-active-admin); installs need "adb install -t". -->
+
+        <!-- Device admin: maOS becomes device owner for kiosk mode (build.ps1 -Kiosk). -->
+        <receiver
+            android:name=".AdminReceiver"
+            android:exported="true"
+            android:permission="android.permission.BIND_DEVICE_ADMIN">
+            <meta-data
+                android:name="android.app.device_admin"
+                android:resource="@xml/device_admin" />
+            <intent-filter>
+                <action android:name="android.app.action.DEVICE_ADMIN_ENABLED" />
+            </intent-filter>
+        </receiver>
 
         <!-- HOME + DEFAULT: Android can use maOS as its home screen. -->
         <activity

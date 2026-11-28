@@ -1,0 +1,76 @@
+package com.maos.launcher;
+
+import android.app.Activity;
+import android.app.ActivityManager;
+import android.app.admin.DevicePolicyManager;
+import android.content.ComponentName;
+import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
+
+/**
+ * Kiosk mode: when maOS is the device owner, the phone stays locked on maOS.
+ * No status bar or notifications, no Home or Recents, no lock screen; the
+ * power menu still works so the console can be turned off.
+ *
+ * Maintenance: pause() leaves the lock until resume() or the next start of
+ * maOS. From the PC, adb always works (see README to remove the device owner).
+ */
+class Kiosk {
+
+    private final Activity activity;
+    private final DevicePolicyManager dpm;
+    private final ComponentName admin;
+    private boolean paused;
+
+    Kiosk(Activity activity) {
+        this.activity = activity;
+        this.dpm = (DevicePolicyManager) activity.getSystemService(Context.DEVICE_POLICY_SERVICE);
+        this.admin = new ComponentName(activity, AdminReceiver.class);
+    }
+
+    /** True when maOS was made device owner (build.ps1 -Kiosk). */
+    boolean isOwner() {
+        return dpm != null && dpm.isDeviceOwnerApp(activity.getPackageName());
+    }
+
+    boolean isPaused() {
+        return paused;
+    }
+
+    boolean isLocked() {
+        ActivityManager am = (ActivityManager) activity.getSystemService(Context.ACTIVITY_SERVICE);
+        return am != null && am.getLockTaskModeState() != ActivityManager.LOCK_TASK_MODE_NONE;
+    }
+
+    /** Called whenever maOS comes to the front. */
+    void apply() {
+        if (!isOwner() || paused) return;
+        String pkg = activity.getPackageName();
+        dpm.setLockTaskPackages(admin, new String[] { pkg });
+        dpm.setLockTaskFeatures(admin, DevicePolicyManager.LOCK_TASK_FEATURE_GLOBAL_ACTIONS);
+        dpm.setKeyguardDisabled(admin, true);
+        dpm.setStatusBarDisabled(admin, true);
+
+        // maOS stays the home screen, whatever is installed later.
+        IntentFilter home = new IntentFilter(Intent.ACTION_MAIN);
+        home.addCategory(Intent.CATEGORY_HOME);
+        home.addCategory(Intent.CATEGORY_DEFAULT);
+        dpm.addPersistentPreferredActivity(admin, home, new ComponentName(activity, MainActivity.class));
+
+        if (!isLocked()) activity.startLockTask();
+    }
+
+    /** Maintenance: unlock until resume() or the next start of maOS. */
+    void pause() {
+        paused = true;
+        if (!isOwner()) return;
+        dpm.setStatusBarDisabled(admin, false);
+        if (isLocked()) activity.stopLockTask();
+    }
+
+    void resume() {
+        paused = false;
+        apply();
+    }
+}

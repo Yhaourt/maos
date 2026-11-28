@@ -3,12 +3,17 @@
 #
 #   powershell -ExecutionPolicy Bypass -File build.ps1            # build only
 #   powershell -ExecutionPolicy Bypass -File build.ps1 -Install   # build + install + set as home
+#   powershell -ExecutionPolicy Bypass -File build.ps1 -Install -Kiosk   # + lock the phone on maOS
 #
 # Output: build\maos.apk
 # Signing key: android\keystore\ (created on first build, never commit it:
 # every future version of the shell must be signed with the same key).
+#
+# -Kiosk makes maOS the device owner, which Android only accepts on a phone
+# with no account (Google, Xiaomi...). Undo from the PC:
+#   adb shell dpm remove-active-admin com.maos.launcher/.AdminReceiver
 
-param([switch]$Install)
+param([switch]$Install, [switch]$Kiosk)
 
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
@@ -89,9 +94,19 @@ Write-Host "Built $out\maos.apk ($size KB)" -ForegroundColor Green
 
 if ($Install) {
   Step 'Installing on the phone'
-  Run 'adb' @('install', '-r', "$out\maos.apk")
+  Run 'adb' @('install', '-r', '-t', "$out\maos.apk")   # -t: the shell is testOnly (see manifest)
   Step 'Setting maOS as the home screen'
   Run 'adb' @('shell', 'cmd', 'package', 'set-home-activity', "$pkg/.MainActivity")
+  if ($Kiosk) {
+    Step 'Kiosk mode: making maOS the device owner'
+    $owners = & adb shell dumpsys device_policy | Select-String 'Device Owner'
+    if ($owners -and ($owners -join ' ') -match $pkg) {
+      Write-Host '   maOS is already the device owner.'
+    } else {
+      # Fails while the phone still has an account (Google, Xiaomi...).
+      Run 'adb' @('shell', 'dpm', 'set-device-owner', "$pkg/.AdminReceiver")
+    }
+  }
   # Read-only GitHub key used by the console to download maOS updates from the
   # private repo. Kept next to the signing key, never committed.
   $tokenFile = "$root\android\keystore\github-token.txt"

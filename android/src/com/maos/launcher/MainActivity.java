@@ -36,12 +36,13 @@ import java.io.File;
  */
 public class MainActivity extends Activity {
 
-    static final String SHELL_VERSION = "0.2.1";
+    static final String SHELL_VERSION = "0.3.0";
     static final long UPDATE_INTERVAL_MS = 6 * 60 * 60 * 1000L;   // check every 6 hours
     static final long FIRST_CHECK_DELAY_MS = 20 * 1000L;          // let Wi-Fi connect first
 
     private WebView web;
     private Updater updater;
+    private Kiosk kiosk;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable periodicCheck = new Runnable() {
         @Override
@@ -73,6 +74,7 @@ public class MainActivity extends Activity {
         updater = new Updater(this, json -> runOnUiThread(() -> web.evaluateJavascript(
                 "window.maosUpdateEvent && window.maosUpdateEvent(" + JSONObject.quote(json) + ")", null)));
         readToken(getIntent());
+        kiosk = new Kiosk(this);
 
         web.loadUrl(uiUrl());
         hideSystemUi();
@@ -113,6 +115,12 @@ public class MainActivity extends Activity {
                         | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
                         | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
                         | View.SYSTEM_UI_FLAG_FULLSCREEN);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        kiosk.apply();
     }
 
     @Override
@@ -224,6 +232,33 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void openAndroidSettings() {
             startActivity(new Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        }
+
+        // ------------------------------------------------------- Kiosk ----
+
+        /** True when maOS can lock the phone (it is the device owner). */
+        @JavascriptInterface
+        public boolean isKioskAvailable() {
+            return kiosk.isOwner();
+        }
+
+        @JavascriptInterface
+        public boolean isKioskPaused() {
+            return kiosk.isPaused();
+        }
+
+        /** Maintenance: unlock the phone and open the Android settings. */
+        @JavascriptInterface
+        public void pauseKiosk() {
+            runOnUiThread(() -> {
+                kiosk.pause();
+                openAndroidSettings();
+            });
+        }
+
+        @JavascriptInterface
+        public void resumeKiosk() {
+            runOnUiThread(() -> kiosk.resume());
         }
     }
 }
