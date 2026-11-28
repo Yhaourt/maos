@@ -109,7 +109,7 @@
     } else {
       detailId = null;
       content.innerHTML = '<h2 class="section-title">Toutes les applications</h2>' +
-        '<div class="store-grid">' + M.CATALOG.map(card).join('') + '</div>';
+        '<div class="store-grid">' + M.CATALOG.filter(function (a) { return !a.system; }).map(card).join('') + '</div>';
     }
     content.scrollTop = 0;
   }
@@ -134,7 +134,10 @@
     }
   });
 
+  // Opened from the shelf or the Library: the Library steps aside at once.
   M.openStore = function () {
+    var library = $('library');
+    if (!library.hidden) { clearTimeout(library.closeTimer); library.hidden = true; }
     detailId = null;
     render();
     M.openPage(page);

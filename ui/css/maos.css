@@ -626,6 +626,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 
 /* Manage mode: icons shrink a little and wear a remove badge. */
 .library-grid.managing .app-icon { transform: scale(0.92); }
+.library-item.locked { opacity: 0.45; }               /* part of maOS: cannot be removed */
 .library-grid.managing .library-item:active .app-icon { transform: scale(0.86); }
 .remove-badge {
   position: absolute;

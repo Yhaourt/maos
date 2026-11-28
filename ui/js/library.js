@@ -26,9 +26,10 @@
         '<button class="text-btn" data-action="manage">' + (managing ? 'Terminé' : 'Gérer') + '</button>' +
       '</div>' +
       '<div class="library-grid' + (managing ? ' managing' : '') + '">' + apps.map(function (a) {
-        return '<button class="library-item" data-app="' + a.id + '"' +
-          (managing ? ' aria-label="Désinstaller ' + M.esc(a.name) + '"' : '') + '>' +
-          M.appIcon(a) + (managing ? '<span class="remove-badge" aria-hidden="true"></span>' : '') +
+        var removable = managing && !a.system;
+        return '<button class="library-item' + (managing && a.system ? ' locked' : '') + '" data-app="' + a.id + '"' +
+          (removable ? ' aria-label="Désinstaller ' + M.esc(a.name) + '"' : '') + '>' +
+          M.appIcon(a) + (removable ? '<span class="remove-badge" aria-hidden="true"></span>' : '') +
           '<span class="library-name">' + M.esc(a.name) + '</span></button>';
       }).join('') + '</div>';
   }
@@ -37,8 +38,9 @@
     var item = e.target.closest('[data-app]');
     if (item) {
       var app = M.appById(item.getAttribute('data-app'));
-      if (managing) { M.uninstallApp(app); render(); }
-      else M.openApp(app, item.querySelector('.app-icon'));
+      if (!managing) M.openApp(app, item.querySelector('.app-icon'));
+      else if (app.system) M.showToast('<span><b>' + M.esc(app.name) + '</b> fait partie de maOS</span>');
+      else { M.uninstallApp(app); render(); }
       return;
     }
     var action = e.target.closest('[data-action]');
@@ -49,7 +51,6 @@
       M.haptic(10);
       render();
     } else if (action.getAttribute('data-action') === 'store') {
-      M.closePage(page, true);
       M.openStore();
     }
   });

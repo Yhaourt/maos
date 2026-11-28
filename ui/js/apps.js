@@ -14,7 +14,10 @@
 //   icon         inline SVG drawn in white on the tile
 //   open         'url'   -> opens `url` full screen
 //                'soon'  -> placeholder screen
+//                'store' -> opens the Store page
 //   preinstalled true -> already installed on a new console
+//   system       true -> always installed, cannot be uninstalled, not listed
+//                in the Store, shown after the other apps
 //
 // Apps are configured here only (nothing is set up on the console): add or
 // change an app, then publish a new maOS version and every console gets it.
@@ -37,6 +40,20 @@ window.MAOS_APPS = [
       <rect x="20" y="22" width="8" height="9" rx="3" fill="#ff5d73"/>
       <rect x="36" y="22" width="8" height="9" rx="3" fill="#ff5d73"/>
       <path d="M22 40c3 4 7 6 10 6s7-2 10-6" stroke="#ff5d73" stroke-width="4" stroke-linecap="round"/>
+    </svg>`,
+  },
+  {
+    id: 'store',
+    name: 'Store',
+    category: 'Système',
+    system: true,
+    open: 'store',
+    colors: ['#5ccbf2', '#2f8fe0'],
+    icon: `<svg viewBox="0 0 64 64" fill="none">
+      <path d="M14 22h36l-2.6 26.4A5 5 0 0 1 42.4 53H21.6a5 5 0 0 1-5-4.6z" fill="white" opacity=".95"/>
+      <path d="M24 29v-9a8 8 0 0 1 16 0v9" stroke="white" stroke-width="4.5" stroke-linecap="round"/>
+      <circle cx="24" cy="29" r="2.6" fill="#2f8fe0"/>
+      <circle cx="40" cy="29" r="2.6" fill="#2f8fe0"/>
     </svg>`,
   },
 ];

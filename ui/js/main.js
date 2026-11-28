@@ -11,7 +11,6 @@
   // ---------------------------------------------------------------- Dock ----
 
   var DOCK = [
-    { id: 'store', label: 'Store', icon: M.ICONS.store, action: M.openStore },
     { id: 'library', label: 'Bibliothèque', icon: M.ICONS.library, action: M.openLibrary },
     { id: 'settings', label: 'Réglages', icon: M.ICONS.settings, action: M.openSettings },
     { id: 'sleep', label: 'Veille', icon: M.ICONS.sleep, action: sleep },
