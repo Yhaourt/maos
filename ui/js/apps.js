@@ -14,7 +14,7 @@
 //   open         'url'   -> opens `url` full screen
 //                'soon'  -> placeholder screen
 //                'store' -> opens the Store page
-//   preinstalled true -> already installed on a new console
+//   preinstalled true -> already installed on a new console (none for now)
 //   system       true -> always installed, cannot be uninstalled, not listed
 //                in the Store, shown after the other apps
 //
@@ -23,13 +23,12 @@
 
 window.MAOS_APPS = [
   {
-    id: 'visior',
-    name: 'Visior',
+    id: 'elon',
+    name: 'Elon',
     category: 'Compagnon',
     size: '8 Mo',
-    preinstalled: true,
     colors: ['#ff8a8a', '#ff5d73'],
-    // The Visior server runs on the home PC (Yhaourt/visior, website/serve.ps1).
+    // The Elon server runs on the home PC (Yhaourt/elon, website/serve.ps1).
     // Until its address is known, the tile shows a placeholder.
     open: 'soon',
     url: '',

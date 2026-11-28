@@ -242,11 +242,13 @@
   function isUserApp(id) { var a = M.appById(id); return !!a && !a.system; }
   var systemApps = M.CATALOG.filter(function (a) { return a.system; });
 
+  var RENAMED = { visior: 'elon' };   // old app ids, kept in saved installs
   function loadInstalled() {       // user apps only, in install order
     var ids = load(profileKey('installed'), null);
     if (!Array.isArray(ids)) {
       ids = M.CATALOG.filter(function (a) { return a.preinstalled; }).map(function (a) { return a.id; });
     }
+    ids = ids.map(function (id) { return RENAMED[id] || id; });
     return ids.filter(isUserApp);  // forget apps removed from the catalog
   }
   var installed = loadInstalled();
