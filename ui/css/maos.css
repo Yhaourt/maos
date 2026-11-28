@@ -555,7 +555,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .page-content {
   flex: 1;
   min-width: 0;
-  padding: 3.4vh 0 3.4vh 4vw;           /* rows draw their lines up to the right edge */
+  padding: 3.4vh 0 3.4vh 4vw;
   overflow-y: auto;
 }
 /* Small uppercase title above a list (settings, store, library). */
@@ -592,7 +592,10 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .pill-btn:active { background: var(--surface-2); }
 .pill-btn + .pill-btn { margin-left: 1.6vw; }
 /* Settings: a button under the rows sits on the right. */
-#settings-content > .pill-btn { display: block; margin-left: auto; margin-right: var(--m); }
+/* Settings: the lines stop as far from the right edge as from the menu. */
+#settings-content { padding-right: 4vw; }
+#settings-content .row { padding-right: 0; }
+#settings-content > .pill-btn { display: block; margin-left: auto; }
 
 /* On/off switch */
 .switch {
