@@ -172,26 +172,31 @@
     return null;
   }
 
+  // Every 30 s; the DOM is touched only when something changed.
+  var lastBattery = '', lastWifi = -1;
   function updateStatus() {
     var bat = readBattery();
-    var el = $('battery');
-    if (bat) {
-      el.hidden = false;
-      $('battery-fill').style.width = Math.max(6, bat.level) + '%';
-      $('battery-text').textContent = bat.level + '%';
-      el.classList.toggle('low', bat.level <= 15 && !bat.charging);
-      el.classList.toggle('charging', !!bat.charging);
-    } else {
-      el.hidden = true;
+    var key = bat ? bat.level + '/' + !!bat.charging : 'none';
+    if (key !== lastBattery) {
+      lastBattery = key;
+      var el = $('battery');
+      el.hidden = !bat;
+      if (bat) {
+        $('battery-fill').style.width = Math.max(6, bat.level) + '%';
+        $('battery-text').textContent = bat.level + '%';
+        el.classList.toggle('low', bat.level <= 15 && !bat.charging);
+        el.classList.toggle('charging', !!bat.charging);
+      }
     }
     var level = bridge && bridge.getWifiLevel ? bridge.getWifiLevel() : (navigator.onLine ? 3 : 0);
-    $('wifi').innerHTML = M.ICONS.wifi(level);
+    if (level !== lastWifi) {
+      lastWifi = level;
+      $('wifi').innerHTML = M.ICONS.wifi(level);
+    }
   }
 
   // ---------------------------------------------------------------- Boot ----
 
-  // Settings from older maOS versions that no longer exist.
-  try { localStorage.removeItem('maos.theme'); localStorage.removeItem('maos.visiorUrl'); } catch (e) { /* ignore */ }
 
   // Never keep a button focused after a tap: the old WebView would draw its
   // orange focus outline around it.
@@ -221,6 +226,7 @@
 
   setTimeout(function () {
     $('boot').classList.add('done');
+    setTimeout(function () { $('boot').hidden = true; }, 700);   // gone: its pulse stops for good
     $('home').classList.add('ready');
   }, 1400);
 })();

@@ -43,6 +43,17 @@
     var un = page.querySelector('[data-uninstall="' + app.id + '"]');
     if (un) un.hidden = !M.isInstalled(app.id);
   }
+  // During the install, only the fill and the percentage change (no rebuild).
+  function progress(app) {
+    var p = installing[app.id];
+    var btns = page.querySelectorAll('[data-get="' + app.id + '"]');
+    for (var i = 0; i < btns.length; i++) {
+      var fill = btns[i].querySelector('.get-fill');
+      if (!fill) { refresh(app); return; }   // a button drawn since (page changed)
+      fill.style.width = p + '%';
+      btns[i].querySelector('.get-label').textContent = p + ' %';
+    }
+  }
 
   // -------------------------------------------------- Install / uninstall ----
 
@@ -50,6 +61,7 @@
     if (M.isInstalled(app.id) || installing[app.id] != null) return;
     M.sfx.select();
     M.haptic(10);
+    var profileId = M.currentProfile().id;   // installs for whoever tapped, even after a switch
     var start = Date.now();
     var duration = 2600 + Math.random() * 1200;
     installing[app.id] = 0;
@@ -57,10 +69,10 @@
     (function step() {
       var t = Math.min(1, (Date.now() - start) / duration);
       installing[app.id] = Math.round(100 * (1 - Math.pow(1 - t, 2.2)));   // fast, then slows down
-      refresh(app);
-      if (t < 1) { setTimeout(step, 50); return; }
+      progress(app);
+      if (t < 1) { setTimeout(step, 80); return; }
       delete installing[app.id];
-      M.setInstalled(app.id, true);
+      M.setInstalled(app.id, true, profileId);
       M.renderShelf();
       refresh(app);
       M.sfx.installed();

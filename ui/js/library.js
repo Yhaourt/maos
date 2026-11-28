@@ -13,13 +13,6 @@
 
   function render() {
     var apps = M.installedApps();
-    if (!apps.length) {
-      managing = false;
-      content.innerHTML = '<div class="empty-state"><strong>Aucune application</strong>' +
-        'Installe des applications depuis la Boutique.' +
-        '<button class="pill-btn" data-action="store">Ouvrir la Boutique</button></div>';
-      return;
-    }
     content.innerHTML =
       '<div class="section-head">' +
         '<h2 class="section-title">' + apps.length + (apps.length > 1 ? ' applications' : ' application') + '</h2>' +
@@ -50,8 +43,6 @@
       M.sfx.select();
       M.haptic(10);
       render();
-    } else if (action.getAttribute('data-action') === 'store') {
-      M.openStore();
     }
   });
 

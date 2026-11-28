@@ -1,6 +1,6 @@
 /* maOS: console home screen. Minimal, airy, very rounded; hairlines instead
    of heavy shadows. Written for the phone's WebView 83: no `inset`, no
-   flexbox `gap`, a fallback before every `color-mix`. */
+   flexbox `gap`, no `:focus-visible`. */
 
 /* Inter (SIL Open Font License, see fonts/LICENSE-Inter.txt), shipped with maOS. */
 @font-face { font-family: 'Inter'; src: url('../fonts/Inter-Regular.woff2') format('woff2'); font-weight: 400; font-style: normal; font-display: block; }
@@ -294,8 +294,8 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 }
 .app-view.closing { animation: app-close 0.32s var(--ease) both; }
 @keyframes app-open {
-  from { opacity: 0; transform: scale(0.35); border-radius: 60px; }
-  to { opacity: 1; transform: none; border-radius: 0; }
+  from { opacity: 0; transform: scale(0.35); }   /* transform and opacity only: no repaint */
+  to { opacity: 1; transform: none; }
 }
 @keyframes app-close { to { opacity: 0; transform: scale(0.9); } }
 .app-view iframe { width: 100%; height: 100%; border: 0; background: #fff; }
@@ -319,9 +319,6 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   border-radius: var(--radius-pill);
   border: 1px solid var(--line-strong);
   background: var(--surface);
-  background: color-mix(in srgb, var(--surface) 88%, transparent);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
   color: var(--text);
   font-size: 3.8vh;
   font-weight: 500;
@@ -421,7 +418,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .lock-time {
   color: var(--text);
   font-size: 22vh;
-  font-weight: 300;
+  font-weight: 400;                   /* Inter ships in 400, 500, 600 */
   line-height: 1;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.02em;
@@ -577,7 +574,8 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 /* Wi-Fi: network rows (name, lock, signal) and the password form. */
 .wifi-name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .wifi-meta { display: flex; align-items: center; flex: none; }
-.wifi-lock { width: 3.6vh; height: 3.6vh; margin-left: 1.6vw; }
+.wifi-lock { display: flex; margin-left: 1.6vw; }
+.wifi-lock svg { width: 3.6vh; height: 3.6vh; }
 .wifi-bars { display: flex; margin-left: 1.6vw; color: var(--text); }
 .wifi-bars svg { width: 4.4vh; height: 4.4vh; }
 .wifi-join { padding: 2vh var(--m) 0 0; }
@@ -610,8 +608,8 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 }
 .pill-btn:active { background: var(--surface-2); }
 .pill-btn + .pill-btn { margin-left: 1.6vw; }
-/* Settings: a button under the rows sits on the right. */
-/* Settings: the lines stop as far from the right edge as from the menu. */
+/* Settings: the lines stop as far from the right edge as from the menu; a
+   button under the rows sits on the right. */
 #settings-content { padding-right: 4vw; }
 #settings-content .row { padding-right: 0; }
 #settings-content > .pill-btn { display: block; margin-left: auto; }
@@ -685,7 +683,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   position: absolute;
   top: 0; bottom: 0; left: 0;
   background: rgba(54, 185, 232, 0.28);
-  transition: width 0.1s linear;
+  transition: width 0.08s linear;   /* one install step */
 }
 .get-label { position: relative; }
 
@@ -774,8 +772,8 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   align-items: center;
   font-size: 3.9vh;
   font-weight: 500;
+  position: relative;
 }
-.library-item { position: relative; }
 .library-item .app-icon { width: 30vh; height: 30vh; transition: transform 0.25s var(--ease); }
 .library-item:active .app-icon { transform: scale(0.96); }
 .library-name { margin-top: 1.8vh; }
@@ -812,16 +810,6 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .section-head .section-title { margin: 0; }
 .section-head .pill-btn { margin-top: 0; }
 
-.empty-state {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  min-height: 100%;
-  color: var(--text-2);
-  font-size: 3.9vh;
-}
-.empty-state strong { margin-bottom: 1vh; color: var(--text); font-size: 5.4vh; font-weight: 600; }
 
 /* ------------------------------------------------------------- Profiles ---- */
 
@@ -867,7 +855,6 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .code-pad { display: flex; align-items: center; justify-content: center; min-height: 100%; }
 .code-info { flex: 1; min-width: 0; max-width: 70vh; }
 .code-title { margin: 0 0 4.4vh; font-size: 6.4vh; font-weight: 600; letter-spacing: -0.02em; }
-.code-hint { margin: -3vh 0 4.4vh; color: var(--text-2); font-size: 3.9vh; }
 .code-dots { display: flex; }
 .code-dots i {
   width: 3.6vh;

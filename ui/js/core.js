@@ -6,7 +6,7 @@
 //
 // The phone's WebView 83 cannot load ES modules from files, so the scripts
 // share one object, `window.maos`, and are loaded in order by index.html:
-// core, home, store, library, settings, main.
+// version, apps, core, home, store, library, profiles, settings, main.
 
 (function () {
   'use strict';
@@ -25,17 +25,25 @@
 
   // -------------------------------------------------------------- Storage ----
   // The WebView's local storage survives reboots and updates. Never throws.
+  // Values are kept in memory once read: settings are read on every tap
+  // (sounds, auto sleep), and only maOS writes them.
 
+  var cache = {};
   function load(key, fallback) {
-    try {
-      var v = localStorage.getItem(key);
-      return v === null ? fallback : JSON.parse(v);
-    } catch (e) { return fallback; }
+    if (!(key in cache)) {
+      try {
+        var v = localStorage.getItem(key);
+        cache[key] = v === null ? undefined : JSON.parse(v);
+      } catch (e) { cache[key] = undefined; }
+    }
+    return cache[key] === undefined ? fallback : cache[key];
   }
   function store(key, value) {
+    cache[key] = value;
     try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { /* ignore */ }
   }
   function forget(key) {
+    cache[key] = undefined;
     try { localStorage.removeItem(key); } catch (e) { /* ignore */ }
   }
 
@@ -57,15 +65,7 @@
 
   var profiles = load('maos.profiles', null);
   if (!Array.isArray(profiles) || !profiles.length) {
-    // First start with profiles: the console's current apps and settings
-    // become the first profile's.
-    profiles = [{ id: 'p' + Date.now().toString(36), name: 'Joueur 1', color: 'blue' }];
-    var oldInstalled = load('maos.installed', null);
-    var oldSound = load('maos.sound', null);
-    if (oldInstalled !== null) store('maos.p.' + profiles[0].id + '.installed', oldInstalled);
-    if (oldSound !== null) store('maos.p.' + profiles[0].id + '.sound', oldSound);
-    forget('maos.installed');
-    forget('maos.sound');
+    profiles = [{ id: 'p' + Date.now().toString(36), name: 'Joueur 1', color: 'blue' }];   // a new console
     store('maos.profiles', profiles);
   }
   // The admin profile (the console owner's) is built in: always there, never
@@ -94,6 +94,11 @@
     return 'linear-gradient(135deg, ' + c[0] + ', ' + c[1] + ')';
   };
   M.profileInitial = function (p) { return (p.name.trim().charAt(0) || '?').toUpperCase(); };
+  // A profile's round avatar (its initial on its colour); cls: small, big, huge.
+  M.avatar = function (p, cls) {
+    return '<span class="avatar ' + (cls || '') + '" style="background:' + M.profileGradient(p) + '">' +
+      M.esc(M.profileInitial(p)) + '</span>';
+  };
 
   // Parts of maOS that show profile data redraw on this event.
   var listeners = [];
@@ -118,7 +123,7 @@
     var players = profiles.filter(function (p) { return !p.admin; });
     if (players.length < 2) return;                                // keep at least one player
     profiles = profiles.filter(function (p) { return p.id !== id; });
-    ['installed', 'sound'].forEach(function (k) { forget('maos.p.' + id + '.' + k); });
+    ['installed'].concat(Object.keys(DEFAULTS)).forEach(function (k) { forget('maos.p.' + id + '.' + k); });
     saveProfiles();
     if (id === currentId) M.switchProfile(profiles.filter(function (p) { return !p.admin; })[0].id);   // never into admin without the code
     else profileChanged();
@@ -129,7 +134,7 @@
     M.profileById(id).lastUsed = Date.now();
     saveProfiles();
     store('maos.profile', id);
-    installed = loadInstalled();
+    installed = loadInstalled(id);
     profileChanged();
   };
 
@@ -144,7 +149,10 @@
 
   var DEFAULTS = { sound: true, volume: 60 };   // volume: 10 to 100 %, 60 = the original level
   M.getSetting = function (key) { return load(profileKey(key), DEFAULTS[key]); };
-  M.setSetting = function (key, value) { store(profileKey(key), value); };
+  // keep: false while a slider moves (used right away, saved on release).
+  M.setSetting = function (key, value, keep) {
+    if (keep === false) cache[profileKey(key)] = value; else store(profileKey(key), value);
+  };
 
   // Console-wide (same for every profile).
   M.getGlobal = function (key, fallback) { return load('maos.' + key, fallback); };
@@ -156,10 +164,11 @@
 
   M.BRIGHTNESS_MIN = 0.05;
   M.getBrightness = function () { return M.getGlobal('brightness', null); };
-  M.setBrightness = function (value) {
+  // keep: false while the slider moves (shown, not saved yet).
+  M.setBrightness = function (value, keep) {
     var v = Math.max(M.BRIGHTNESS_MIN, Math.min(1, value));
-    M.setGlobal('brightness', v);
-    M.applyBrightness();
+    if (keep !== false) M.setGlobal('brightness', v);
+    if (M.bridge && M.bridge.setBrightness) M.bridge.setBrightness(v);
   };
   M.applyBrightness = function () {
     var v = M.getBrightness();
@@ -269,7 +278,7 @@
   M.hideToast = function () { clearTimeout(toastTimer); M.$('toast').hidden = true; };
 
   // ---------------------------------------------------------------- Pages ----
-  // Full pages (store, library, settings) open and close the same way.
+  // Full pages (Boutique, library, settings, profiles) open and close the same way.
 
   M.openPage = function (page) {
     clearTimeout(page.closeTimer);
@@ -300,29 +309,30 @@
   function isUserApp(id) { var a = M.appById(id); return !!a && !a.system; }
   var systemApps = M.CATALOG.filter(function (a) { return a.system; });
 
-  var RENAMED = { visior: 'elon' };   // old app ids, kept in saved installs
-  function loadInstalled() {       // user apps only, in install order
-    var ids = load(profileKey('installed'), null);
+  function loadInstalled(profileId) {   // user apps only, in install order
+    var ids = load('maos.p.' + profileId + '.installed', null);
     if (!Array.isArray(ids)) {
       ids = M.CATALOG.filter(function (a) { return a.preinstalled; }).map(function (a) { return a.id; });
     }
-    ids = ids.map(function (id) { return RENAMED[id] || id; });
-    return ids.filter(isUserApp);  // forget apps removed from the catalog
+    return ids.filter(isUserApp);       // forget apps removed from the catalog
   }
-  var installed = loadInstalled();
-  function saveInstalled() { store(profileKey('installed'), installed); }
+  var installed = loadInstalled(currentId);
   M.isInstalled = function (id) {
     var a = M.appById(id);
     return !!a && (a.system || installed.indexOf(id) !== -1);
   };
   M.installedApps = function () { return installed.map(M.appById).concat(systemApps); };
-  M.setInstalled = function (id, yes) {
+  // profileId: the profile that asked (an install ends seconds later, maybe
+  // after a profile switch); the current one by default.
+  M.setInstalled = function (id, yes, profileId) {
     if (!isUserApp(id)) return;
-    installed = installed.filter(function (x) { return x !== id; });
-    if (yes) installed.push(id);
-    saveInstalled();
+    var pid = profileId || currentId;
+    var list = (pid === currentId ? installed : loadInstalled(pid)).filter(function (x) { return x !== id; });
+    if (yes) list.push(id);
+    store('maos.p.' + pid + '.installed', list);
+    if (pid === currentId) installed = list;
   };
-  // Uninstalling is the same from the Store and the Library.
+  // Uninstalling is the same from the Boutique and the Library.
   M.uninstallApp = function (app) {
     if (app.system) return;
     M.setInstalled(app.id, false);

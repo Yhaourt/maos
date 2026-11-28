@@ -53,8 +53,7 @@
         // A player edits only their own profile; the admin edits every profile.
         var editable = admin || p.id === current;
         return '<div class="row' + (editable ? ' row-button" data-action="edit-profile" data-id="' + p.id + '"' : '"') + '>' +
-          '<span class="row-profile"><span class="avatar small" style="background:' + M.profileGradient(p) + '">' +
-            M.esc(M.profileInitial(p)) + '</span>' + M.esc(p.name) + '</span>' +
+          '<span class="row-profile">' + M.avatar(p, 'small') + M.esc(p.name) + '</span>' +
           '<span class="row-value">' + (p.id === current ? 'Profil actuel' : editable ? 'Modifier' : '') + '</span></div>';
       }).join('') +
         (M.currentProfile().admin ? '<button class="pill-btn" data-action="add-profile">Ajouter un profil</button>' : '');   // only the admin adds profiles
@@ -127,20 +126,27 @@
   // Where the blue part of the track ends, for a value between min and 100.
   function fillFrom(pct, min) { return Math.round((pct - min) / (100 - min) * 100); }
   function fillOf(pct) { return fillFrom(pct, M.BRIGHTNESS_MIN * 100); }
+  // While a slider moves ('input'), its value is used but not saved, and the
+  // screen brightness goes to the shell at most every 50 ms (each call
+  // relayouts the Android window). Releasing it ('change') saves the value.
+  var lastBrightnessCall = 0;
   var lastVolumePreview = 0;
   var INPUTS = {
-    brightness: function (input) {
+    brightness: function (input, done) {
       var pct = Number(input.value);
       input.style.setProperty('--fill', fillOf(pct) + '%');
       $('brightness-value').textContent = pct + ' %';
-      M.setBrightness(pct / 100);
+      if (done || Date.now() - lastBrightnessCall > 50) {
+        lastBrightnessCall = Date.now();
+        M.setBrightness(pct / 100, done);
+      }
     },
-    volume: function (input) {
+    volume: function (input, done) {
       var pct = Number(input.value);
       input.style.setProperty('--fill', fillFrom(pct, 10) + '%');
       $('volume-value').textContent = pct + ' %';
-      M.setSetting('volume', pct);
-      if (Date.now() - lastVolumePreview > 150) { lastVolumePreview = Date.now(); M.sfx.select(); }   // hear the level
+      M.setSetting('volume', pct, done);
+      if (!done && Date.now() - lastVolumePreview > 150) { lastVolumePreview = Date.now(); M.sfx.select(); }   // hear the level
     },
   };
 
@@ -152,7 +158,7 @@
   var wifiJoin = null;                 // { ssid } while its password is typed
   function wifiAvailable() { return !!(bridge && bridge.isWifiAvailable && bridge.isWifiAvailable()); }
 
-  var LOCK_SMALL = '<svg class="wifi-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2.6"/><path d="M8.5 11V8a3.5 3.5 0 0 1 7 0v3"/></svg>';
+  var LOCK_SMALL = '<span class="wifi-lock">' + M.ICONS.lock + '</span>';
 
   function renderWifi() {
     if (!wifiAvailable()) {
@@ -189,7 +195,7 @@
   }
 
   function connectWifi(ssid, password) {
-    if (!bridge.connectWifi(ssid, password || '')) {
+    if (!bridge.connectWifi(window.maosKey, ssid, password || '')) {
       M.showToast('<span>Impossible de rejoindre <b>' + M.esc(ssid) + '</b></span>');
       return;
     }
@@ -199,10 +205,14 @@
     showSection('wifi');
   }
 
-  // Events from the shell: fresh scan results, connection changes.
+  // Events from the shell: fresh scan results, connection changes. One
+  // connection sends many identical events: those are skipped (no redraw).
+  var lastWifiEvent = { scan: '', status: '' };
   window.maosWifiEvent = function (json) {
     var e;
     try { e = JSON.parse(json); } catch (err) { return; }
+    if (lastWifiEvent[e.type] === json) return;
+    lastWifiEvent[e.type] = json;
     var shown = !page.hidden && currentSection === 'wifi' && !wifiJoin;
     if (e.type === 'scan') {
       wifiNetworks = e.networks || [];
@@ -242,12 +252,12 @@
       if (!kioskAvailable() || kioskPaused() || !M.currentProfile().admin) return;
       M.sfx.toggle();
       M.showToast('<span>Mode <b>maintenance</b></span>');
-      bridge.pauseKiosk();
+      bridge.pauseKiosk(window.maosKey);
     },
     'resume-kiosk': function () {
       M.sfx.toggle();
       M.haptic(15);
-      bridge.resumeKiosk();
+      bridge.resumeKiosk(window.maosKey);
       setTimeout(function () { showSection('maintenance'); }, 300);   // the shell switches on its UI thread
     },
     'check-update': function () {
@@ -289,7 +299,7 @@
     },
     'wifi-disconnect': function () {
       var ssid = M.wifiStatus().ssid;
-      if (!bridge.disconnectWifi()) return;
+      if (!bridge.disconnectWifi(window.maosKey)) return;
       M.setWifiStatus({ connected: false, ssid: '', connecting: '' });
       M.sfx.back();
       M.showToast('<span>Déconnecté de <b>' + M.esc(ssid) + '</b></span>');
@@ -351,10 +361,14 @@
     var btn = e.target.closest('[data-action]');
     if (btn) ACTIONS[btn.getAttribute('data-action')](btn);
   });
-  // Sliders: live while the finger moves.
+  // Sliders: live while the finger moves, saved when it lifts.
   content.addEventListener('input', function (e) {
     var name = e.target.getAttribute('data-input');
-    if (name && INPUTS[name]) INPUTS[name](e.target);
+    if (name && INPUTS[name]) INPUTS[name](e.target, false);
+  });
+  content.addEventListener('change', function (e) {
+    var name = e.target.getAttribute('data-input');
+    if (name && INPUTS[name]) INPUTS[name](e.target, true);
   });
 
   // Profiles and their settings change: redraw what is shown.

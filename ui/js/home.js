@@ -16,10 +16,6 @@
     var apps = M.installedApps();
     tilesEl.innerHTML = '';
     selected = null;
-    if (!apps.length) {
-      titleEl.textContent = 'Aucune application';
-      titleEl.style.opacity = 1;
-    }
     apps.forEach(function (app, i) {
       var tile = document.createElement('button');
       tile.className = 'tile';
@@ -72,6 +68,7 @@
       placeholder.hidden = false;
       placeholder.innerHTML = '<strong>' + M.esc(app.name) + '</strong>Bientôt disponible';
     }
+    clearTimeout(closeTimer);           // reopened while closing: keep it open
     openedApp = app;
     appView.classList.remove('closing');
     appView.hidden = false;
@@ -80,13 +77,14 @@
   };
 
   var openedApp = null;
+  var closeTimer = null;
   M.isAppOpen = function () { return !appView.hidden; };
   M.currentApp = function () { return M.isAppOpen() ? openedApp : null; };
   M.closeApp = function () {
     if (appView.hidden) return;
     appView.classList.add('closing');
     M.sfx.back();
-    setTimeout(function () {
+    closeTimer = setTimeout(function () {
       appView.hidden = true;
       appFrame.src = 'about:blank';
     }, 320);

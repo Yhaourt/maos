@@ -20,10 +20,6 @@
   var pad = null;
   var CODE_LENGTH = 4;
 
-  function avatar(p, cls) {
-    return '<span class="avatar ' + (cls || '') + '" style="background:' + M.profileGradient(p) + '">' +
-      M.esc(M.profileInitial(p)) + '</span>';
-  }
   function adminUnlocked() { return M.currentProfile().admin; }   // already inside: no code
 
   // -------------------------------------------------------- Home chip ----
@@ -48,7 +44,7 @@
     var current = M.currentProfile().id;
     content.innerHTML = '<div class="profile-row">' + M.profiles().map(function (p) {
       return '<button class="profile-item' + (p.id === current ? ' current' : '') + '" data-pick="' + p.id + '">' +
-        '<span class="avatar-wrap">' + avatar(p, 'big') + (p.admin ? '<span class="admin-badge">' + M.ICONS.lock + '</span>' : '') + '</span>' +
+        '<span class="avatar-wrap">' + M.avatar(p, 'big') + (p.admin ? '<span class="admin-badge">' + M.ICONS.lock + '</span>' : '') + '</span>' +
         '<span class="profile-item-name">' + M.esc(p.name) + '</span></button>';
     }).join('') +
       (adminUnlocked() ? '<button class="profile-item add" data-action="add">' +
@@ -83,7 +79,7 @@
     title.textContent = isNew ? 'Nouveau profil' : 'Modifier le profil';
     var preview = { name: editing.name || '?', color: editing.color };
     content.innerHTML = '<div class="profile-editor">' +
-      '<div id="profile-preview">' + avatar(preview, 'huge') + '</div>' +
+      '<div id="profile-preview">' + M.avatar(preview, 'huge') + '</div>' +
       '<div class="profile-form">' +
         '<label class="field-label" for="profile-name-input">Prénom</label>' +
         '<input class="text-field" id="profile-name-input" type="text" maxlength="16" autocomplete="off" ' +
@@ -103,7 +99,7 @@
     var input = $('profile-name-input');
     input.addEventListener('input', function () {
       editing.name = input.value;
-      $('profile-preview').innerHTML = avatar({ name: editing.name || '?', color: editing.color }, 'huge');
+      $('profile-preview').innerHTML = M.avatar({ name: editing.name || '?', color: editing.color }, 'huge');
     });
     input.addEventListener('keydown', function (e) { if (e.key === 'Enter') save(); });
   }
@@ -143,15 +139,17 @@
     M.haptic(15);
     if (isNew && from === 'picker') {   // a new player plays right away: back home
       M.switchProfile(p.id);
-      done('settings');                 // closes the page
+      done(true);
       M.showToast('<span>Bonjour <b>' + M.esc(p.name) + '</b></span>');
       return;
     }
-    done(from);
+    done(from === 'settings');
   }
 
+  // Combining accents (U+0300 to U+036F), split off the letters by normalize('NFD').
+  var ACCENTS = new RegExp('[' + String.fromCharCode(0x300) + '-' + String.fromCharCode(0x36f) + ']', 'g');
   function sameName(name) {
-    return name.trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+    return name.trim().toLowerCase().normalize('NFD').replace(ACCENTS, '');
   }
 
   function remove() {
@@ -160,14 +158,14 @@
     M.deleteProfile(p.id);
     M.sfx.back();
     M.showToast('<span>Profil <b>' + M.esc(p.name) + '</b> supprimé</span>');
-    done(from);
+    done(from === 'settings');
   }
 
-  // Leave the editor: back to the picker ('picker'), or close the page.
-  function done(from) {
+  // Leave the editor: close the page, or go back to the picker.
+  function done(close) {
     document.activeElement && document.activeElement.blur();   // hide the keyboard
     editing = null;
-    if (from === 'settings') M.closePage(page, true);
+    if (close) M.closePage(page, true);
     else renderPicker();
   }
 
@@ -187,19 +185,18 @@
   }
 
   var PAD_TITLES = {
-    enter: ['Code', ''],
-    new: ['Choisir un code', ''],
-    confirm: ['Confirmer le code', ''],
+    enter: 'Code',
+    new: 'Choisir un code',
+    confirm: 'Confirmer le code',
   };
 
   function renderPad() {
-    var t = PAD_TITLES[pad.mode];
+
     title.textContent = 'Profil admin';
     var keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'del'];
     content.innerHTML = '<div class="code-pad">' +
       '<div class="code-info">' +
-        '<h2 class="code-title">' + t[0] + '</h2>' +
-        (t[1] ? '<p class="code-hint">' + t[1] + '</p>' : '') +
+        '<h2 class="code-title">' + PAD_TITLES[pad.mode] + '</h2>' +
         '<div class="code-dots" id="code-dots">' + dots() + '</div>' +
       '</div>' +
       '<div class="code-keys">' + keys.map(function (k) {
@@ -247,7 +244,7 @@
       padError('Les deux codes ne sont pas pareils');
       pad.mode = 'new';
       pad.first = null;
-      setTimeout(renderPad, 420);
+      setTimeout(function () { if (pad) renderPad(); }, 420);   // unless back was pressed meanwhile
     }
   }
 
@@ -288,7 +285,7 @@
       M.sfx.select();
       var all = content.querySelectorAll('.swatch');
       for (var i = 0; i < all.length; i++) all[i].classList.toggle('selected', all[i] === swatch);
-      $('profile-preview').innerHTML = avatar({ name: editing.name || '?', color: editing.color }, 'huge');
+      $('profile-preview').innerHTML = M.avatar({ name: editing.name || '?', color: editing.color }, 'huge');
       return;
     }
     var action = e.target.closest('[data-action]');
@@ -336,7 +333,7 @@
   M.isProfilesOpen = function () { return !page.hidden; };
   M.profilesBack = function () {
     if (pad) { cancelPad(); return; }
-    if (editing && editing.from === 'picker') { M.sfx.back(); done('picker'); return; }
+    if (editing && editing.from === 'picker') { M.sfx.back(); done(false); return; }
     editing = null;
     M.closePage(page);
   };

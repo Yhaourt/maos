@@ -1,23 +1,23 @@
-// apps.js: the maOS Store catalog.
+// apps.js: the maOS Boutique catalog.
 //
-// Every app listed here appears in the Store. "Installing" one only adds it to
+// Every app listed here appears in the Boutique. "Installing" one only adds it to
 // the home shelf and the library (remembered on the console): nothing is
 // downloaded, the app already ships with maOS.
 //
 // Each app:
 //   id           unique identifier
-//   name         shown above the shelf and in the Store
-//   category     short label in the Store ("Compagnon", "Jeu"...)
-//   size         size shown in the Store (for show)
+//   name         shown above the shelf and in the Boutique
+//   category     short label in the Boutique ("Compagnon", "Jeu"...)
+//   size         size shown in the Boutique (for show)
 //   colors       two colors for the tile gradient
 //   icon         inline SVG drawn in white on the tile; its viewBox is the
 //                smallest square around the drawing, so every icon looks the same size
 //   open         'url'   -> opens `url` full screen
 //                'soon'  -> placeholder screen
-//                'store' -> opens the Store page
+//                'store' -> opens the Boutique page
 //   preinstalled true -> already installed on a new console (none for now)
 //   system       true -> always installed, cannot be uninstalled, not listed
-//                in the Store, shown after the other apps
+//                in the Boutique, shown after the other apps
 //
 // Apps are configured here only (nothing is set up on the console): add or
 // change an app, then publish a new maOS version and every console gets it.
