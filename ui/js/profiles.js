@@ -51,8 +51,8 @@
         '<span class="avatar-wrap">' + avatar(p, 'big') + (p.admin ? '<span class="admin-badge">' + M.ICONS.lock + '</span>' : '') + '</span>' +
         '<span class="profile-item-name">' + M.esc(p.name) + '</span></button>';
     }).join('') +
-      '<button class="profile-item add" data-action="add">' +
-        '<span class="avatar big add-avatar"></span><span class="profile-item-name">Ajouter</span></button>' +
+      (adminUnlocked() ? '<button class="profile-item add" data-action="add">' +
+        '<span class="avatar big add-avatar"></span><span class="profile-item-name">Ajouter</span></button>' : '') +   // only the admin adds profiles
     '</div>';
   }
 
@@ -97,7 +97,7 @@
           '<button class="get-btn wide" data-action="save"><span class="get-label">' + (isNew ? 'Créer' : 'Enregistrer') + '</span></button>' +
           (editing.admin
             ? '<button class="pill-btn" data-action="change-code">Changer le code</button>'
-            : (!isNew && players > 1 ? '<button class="pill-btn" data-action="delete">Supprimer</button>' : '')) +
+            : (!isNew && players > 1 && adminUnlocked() ? '<button class="pill-btn" data-action="delete">Supprimer</button>' : '')) +   // only the admin deletes
         '</div>' +
       '</div></div>';
     var input = $('profile-name-input');

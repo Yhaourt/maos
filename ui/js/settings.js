@@ -54,7 +54,7 @@
             M.esc(M.profileInitial(p)) + '</span>' + M.esc(p.name) + '</span>' +
           '<span class="row-value">' + (p.id === current ? 'Profil actuel' : 'Modifier') + '</span></div>';
       }).join('') +
-        '<button class="pill-btn" data-action="add-profile">Ajouter un profil</button>';
+        (M.currentProfile().admin ? '<button class="pill-btn" data-action="add-profile">Ajouter un profil</button>' : '');   // only the admin adds profiles
     } },
     { id: 'screen', label: 'Écran', render: function () {
       var b = M.getBrightness();
