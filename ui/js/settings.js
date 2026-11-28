@@ -95,7 +95,7 @@
       return '<div class="row"><span>Version</span><span class="row-value">' + M.VERSION + '</span></div>' +
         (bridge && bridge.checkForUpdate
           ? '<div class="row"><span>État</span><span class="row-value" id="update-state">' + M.esc(updateLabel(lastUpdate)) + '</span></div>' +
-            '<div class="row"><span>Mise à jour</span><button class="pill-btn row-btn" data-action="check-update">Vérifier</button></div>'
+            '<div class="row row-button" data-action="check-update"><span>Mise à jour</span><span class="row-value">Vérifier</span></div>'
           : '');
     } },
     { id: 'maintenance', label: 'Maintenance', admin: true, render: function () {
@@ -105,7 +105,7 @@
       var paused = kioskPaused();
       // Basculer: leave the kiosk for maintenance, or lock it again.
       return '<div class="row"><span>Mode borne</span><span class="row-value">' + (paused ? 'En pause' : 'Actif') + '</span></div>' +
-        '<div class="row"><span>Maintenance</span><button class="pill-btn row-btn" data-action="' + (paused ? 'resume-kiosk' : 'maintenance') + '">Basculer</button></div>';
+        '<div class="row row-button" data-action="' + (paused ? 'resume-kiosk' : 'maintenance') + '"><span>Maintenance</span><span class="row-value">Basculer</span></div>';
     } },
   ];
   // Sections this profile may open (Maintenance is for the admin only).
@@ -172,7 +172,7 @@
     var state = s.connected ? M.esc(s.ssid) : s.connecting ? 'Connexion à ' + M.esc(s.connecting) + '…' : 'Non connecté';
     return '<div class="row"><span>Réseau</span><span class="row-value" id="wifi-state">' + state + '</span></div>' +
       (s.connected && bridge.disconnectWifi
-        ? '<div class="row"><span>Connexion</span><button class="pill-btn row-btn" data-action="wifi-disconnect">Se déconnecter</button></div>'
+        ? '<div class="row row-button" data-action="wifi-disconnect"><span>Connexion</span><span class="row-value">Déconnecter</span></div>'
         : '') +
       wifiNetworks.map(function (n) {
         var current = s.connected && n.ssid === s.ssid;
