@@ -46,7 +46,12 @@
 
   var SECTIONS = [
     { id: 'updates', label: 'Mises à jour', render: function () {
-      return '<div class="row"><span>Version</span><span class="row-value">' + M.VERSION + '</span></div>' +
+      // The Version row is also the secret way into maintenance (7 taps).
+      return '<div class="row" data-action="version-tap"><span>Version</span><span class="row-value">' + M.VERSION + '</span></div>' +
+        (kioskPaused()
+          ? '<div class="row"><span>Mode borne</span><span class="row-value">En pause</span></div>' +
+            '<button class="pill-btn" data-action="resume-kiosk">Réactiver le mode borne</button>'
+          : '') +
         (bridge && bridge.checkForUpdate
           ? '<div class="row"><span>État</span><span class="row-value" id="update-state">' + M.esc(updateLabel(lastUpdate)) + '</span></div>' +
             '<button class="pill-btn" data-action="check-update">Rechercher une mise à jour</button>'
@@ -59,7 +64,32 @@
     } },
   ];
 
+  // ------------------------------------------------------- Kiosk mode ----
+  // When the shell locks the phone on maOS, 7 quick taps on "Version" unlock it
+  // for maintenance (Android settings open); "Réactiver" locks it again.
+
+  function kioskAvailable() { return !!(bridge && bridge.isKioskAvailable && bridge.isKioskAvailable()); }
+  function kioskPaused() { return kioskAvailable() && bridge.isKioskPaused(); }
+  var versionTaps = 0;
+  var versionTimer = null;
+
   var ACTIONS = {
+    'version-tap': function () {
+      if (!kioskAvailable() || kioskPaused()) return;
+      clearTimeout(versionTimer);
+      versionTimer = setTimeout(function () { versionTaps = 0; }, 2500);
+      if (++versionTaps < 7) return;
+      versionTaps = 0;
+      M.sfx.toggle();
+      M.showToast('<span>Mode <b>maintenance</b></span>');
+      bridge.pauseKiosk();
+    },
+    'resume-kiosk': function () {
+      M.sfx.toggle();
+      M.haptic(15);
+      bridge.resumeKiosk();
+      setTimeout(function () { showSection('updates'); }, 300);   // the shell switches on its UI thread
+    },
     'check-update': function () {
       M.sfx.select();
       M.haptic(10);
