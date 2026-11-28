@@ -176,7 +176,7 @@
 
   var PAD_TITLES = {
     enter: ['Code', ''],
-    new: ['Choisis un code', CODE_LENGTH + ' chiffres, pour protéger le profil admin.'],
+    new: ['Choisir un code', ''],
     confirm: ['Confirme le code', 'Tape-le une seconde fois.'],
   };
 
