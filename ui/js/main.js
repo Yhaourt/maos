@@ -63,28 +63,40 @@
     var d = new Date();
     $('lock-time').textContent = $('clock').textContent;
     $('lock-date').textContent = DAYS[d.getDay()] + ' ' + d.getDate() + ' ' + MONTHS[d.getMonth()];
+    var p = M.currentProfile();
+    $('lock-avatar').style.background = M.profileGradient(p);
+    $('lock-avatar').textContent = M.profileInitial(p);
+    $('lock-user-name').textContent = p.name;
     setTaps(0);
     lockEl.hidden = false;
     M.applyBrightness();             // back to the brightness chosen in Settings
     M.haptic(10);
   }
 
+  // A short pause first, so the third dot is seen filling (like the Switch).
+  var unlocking = false;
   function unlock() {
     clearTimeout(idleTimer);
     clearTimeout(tapTimer);
-    M.sfx.open();
-    M.haptic(18);
-    sleepEl.classList.add('unlocking');
+    unlocking = true;
+    M.sfx.select();
+    M.haptic(8);
+    setTimeout(function () {
+      M.sfx.open();
+      M.haptic(18);
+      sleepEl.classList.add('unlocking');
+    }, 400);
     setTimeout(function () {
       sleepEl.hidden = true;
       sleepEl.classList.remove('unlocking');
       lockEl.hidden = true;
       setTaps(0);
-    }, 350);
+      unlocking = false;
+    }, 750);
   }
 
   function sleepTap() {
-    if (sleepEl.classList.contains('unlocking')) return;
+    if (unlocking) return;
     clearTimeout(idleTimer);
     idleTimer = setTimeout(sleep, 10000);
     if (lockEl.hidden) { showLock(); return; }

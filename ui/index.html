@@ -92,9 +92,10 @@
   <!-- Update notice -->
   <div id="toast" class="toast" hidden role="status"></div>
 
-  <!-- Sleep screen: black, touch to wake -->
+  <!-- Sleep screen: black; a touch shows the lock screen -->
   <div id="sleep" class="sleep" hidden>
     <div id="lock" class="lock" hidden>
+      <div class="lock-user"><span class="avatar" id="lock-avatar"></span><span class="lock-user-name" id="lock-user-name"></span></div>
       <span class="lock-time" id="lock-time">--:--</span>
       <span class="lock-date" id="lock-date"></span>
       <div class="lock-hint">

@@ -394,6 +394,17 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   background: var(--bg);
   animation: fade-in 0.4s var(--ease) both;
 }
+/* The profile signed in, top left like the chip on the home screen. */
+.lock-user {
+  position: absolute;
+  top: 3.4vh;
+  left: var(--m);
+  display: flex;
+  align-items: center;
+  padding: 0.8vh;                     /* same spot as the home chip */
+  border: 1px solid transparent;
+}
+.lock-user-name { margin-left: 1.4vw; color: var(--text); font-size: 4vh; font-weight: 500; }
 .lock-time {
   color: var(--text);
   font-size: 22vh;
