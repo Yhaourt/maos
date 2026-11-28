@@ -16,8 +16,8 @@
     if (!apps.length) {
       managing = false;
       content.innerHTML = '<div class="empty-state"><strong>Aucune application</strong>' +
-        'Installe des applications depuis le Store.' +
-        '<button class="pill-btn" data-action="store">Ouvrir le Store</button></div>';
+        'Installe des applications depuis la Boutique.' +
+        '<button class="pill-btn" data-action="store">Ouvrir la Boutique</button></div>';
       return;
     }
     content.innerHTML =

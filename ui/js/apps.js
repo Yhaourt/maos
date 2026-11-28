@@ -44,7 +44,7 @@ window.MAOS_APPS = [
   },
   {
     id: 'store',
-    name: 'Store',
+    name: 'Boutique',
     category: 'Système',
     system: true,
     open: 'store',
