@@ -12,7 +12,7 @@ new versions whenever you want; consoles download them by themselves.
 | `ui/`             | The maOS interface (HTML/CSS/JS): home, store, settings      |
 | `ui/js/apps.js`   | The Store catalog: every app maOS can "install"              |
 | `ui/js/*.js`      | One file per part: `core` (shared, profiles), `home`,        |
-|                   | `store`, `library`, `profiles`, `settings`, `main`           |
+|                   | `store`, `library`, `profiles`, `settings`, `keyboard`, `main` |
 | `android/`        | The Android shell: launcher app that hosts the UI            |
 | `build.ps1`       | Builds the shell APK, optionally installs it on the phone    |
 | `release.ps1`     | Publishes a new UI version as a GitHub Release               |
