@@ -90,7 +90,11 @@
   M.saveProfile = function (p) {
     var existing = M.profileById(p.id);
     if (existing) { existing.name = p.name; existing.color = p.color; }
-    else { p.id = p.id || 'p' + Date.now().toString(36); profiles.push(p); }
+    else {
+      p.id = p.id || 'p' + Date.now().toString(36);
+      profiles.push(p);
+      store('maos.p.' + p.id + '.installed', []);   // a new profile starts with no apps
+    }
     saveProfiles();
     profileChanged();
     return M.profileById(p.id);
@@ -229,8 +233,9 @@
 
   // ------------------------------------------------------- Installed apps ----
   // The catalog comes with maOS (js/apps.js). Each profile has its own
-  // installed apps; a new profile starts with the preinstalled ones.
-  // System apps (the Store) are always installed and come after the others.
+  // installed apps: the console's first profile starts with the preinstalled
+  // ones, profiles created later start empty.
+  // System apps (the Boutique) are always installed and come after the others.
 
   M.CATALOG = window.MAOS_APPS || [];
   M.appById = function (id) { return M.CATALOG.filter(function (a) { return a.id === id; })[0]; };
