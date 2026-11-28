@@ -18,7 +18,10 @@
   <!-- Home -->
   <main id="home" class="home">
     <header class="topbar">
-      <button class="avatar" id="avatar" aria-label="Profil">M</button>
+      <button class="profile-chip" id="profile-chip" aria-label="Changer de profil">
+        <span class="avatar" id="avatar"></span>
+        <span class="profile-chip-name" id="profile-chip-name"></span>
+      </button>
       <div class="status">
         <span class="clock" id="clock">--:--</span>
         <span class="status-icon" id="wifi" aria-label="Wi-Fi"></span>
@@ -76,6 +79,16 @@
     </div>
   </section>
 
+  <!-- Profiles: "Qui joue ?" picker, and the profile editor. After Settings so
+       it opens above it when a profile is edited from there. -->
+  <section id="profiles" class="page" hidden aria-label="Profils">
+    <header class="page-bar">
+      <button class="back-btn" id="profiles-back" aria-label="Retour"></button>
+      <h1 id="profiles-title">Qui joue ?</h1>
+    </header>
+    <div class="page-scroll" id="profiles-content"></div>
+  </section>
+
   <!-- Update notice -->
   <div id="toast" class="toast" hidden role="status"></div>
 
@@ -88,6 +101,7 @@
   <script src="js/home.js"></script>
   <script src="js/store.js"></script>
   <script src="js/library.js"></script>
+  <script src="js/profiles.js"></script>
   <script src="js/settings.js"></script>
   <script src="js/main.js"></script>
 </body>

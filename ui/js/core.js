@@ -23,19 +23,100 @@
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   };
 
+  // -------------------------------------------------------------- Storage ----
+  // The WebView's local storage survives reboots and updates. Never throws.
+
+  function load(key, fallback) {
+    try {
+      var v = localStorage.getItem(key);
+      return v === null ? fallback : JSON.parse(v);
+    } catch (e) { return fallback; }
+  }
+  function store(key, value) {
+    try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { /* ignore */ }
+  }
+  function forget(key) {
+    try { localStorage.removeItem(key); } catch (e) { /* ignore */ }
+  }
+
+  // ------------------------------------------------------------- Profiles ----
+  // Everyone has a profile: a first name and a colour. Installed apps and
+  // settings belong to the profile in use ("maos.p.<id>.<key>"). The list and
+  // the last profile used are kept on the console.
+
+  M.PROFILE_COLORS = {
+    blue: ['#5ccbf2', '#2f8fe0'],
+    pink: ['#ff9ac2', '#f0568f'],
+    orange: ['#ffc06b', '#ff8a3d'],
+    green: ['#7fe0a6', '#2fb879'],
+    purple: ['#b9a2ff', '#7a5cf0'],
+    red: ['#ff9a8a', '#ef5a5a'],
+  };
+
+  var profiles = load('maos.profiles', null);
+  if (!Array.isArray(profiles) || !profiles.length) {
+    // First start with profiles: the console's current apps and settings
+    // become the first profile's.
+    profiles = [{ id: 'p' + Date.now().toString(36), name: 'Joueur 1', color: 'blue' }];
+    var oldInstalled = load('maos.installed', null);
+    var oldSound = load('maos.sound', null);
+    if (oldInstalled !== null) store('maos.p.' + profiles[0].id + '.installed', oldInstalled);
+    if (oldSound !== null) store('maos.p.' + profiles[0].id + '.sound', oldSound);
+    forget('maos.installed');
+    forget('maos.sound');
+    store('maos.profiles', profiles);
+  }
+  var currentId = load('maos.profile', null);
+  if (!profiles.some(function (p) { return p.id === currentId; })) currentId = profiles[0].id;
+
+  function profileKey(key) { return 'maos.p.' + currentId + '.' + key; }
+  function saveProfiles() { store('maos.profiles', profiles); }
+
+  M.profiles = function () { return profiles.slice(); };
+  M.profileById = function (id) { return profiles.filter(function (p) { return p.id === id; })[0]; };
+  M.currentProfile = function () { return M.profileById(currentId); };
+  M.profileGradient = function (p) {
+    var c = M.PROFILE_COLORS[p.color] || M.PROFILE_COLORS.blue;
+    return 'linear-gradient(135deg, ' + c[0] + ', ' + c[1] + ')';
+  };
+  M.profileInitial = function (p) { return (p.name.trim().charAt(0) || '?').toUpperCase(); };
+
+  // Parts of maOS that show profile data redraw on this event.
+  var listeners = [];
+  M.onProfileChange = function (fn) { listeners.push(fn); };
+  function profileChanged() { listeners.forEach(function (fn) { fn(); }); }
+
+  // Adds the profile when its id is new, otherwise updates it. Returns it.
+  M.saveProfile = function (p) {
+    var existing = M.profileById(p.id);
+    if (existing) { existing.name = p.name; existing.color = p.color; }
+    else { p.id = p.id || 'p' + Date.now().toString(36); profiles.push(p); }
+    saveProfiles();
+    profileChanged();
+    return M.profileById(p.id);
+  };
+  M.deleteProfile = function (id) {
+    if (profiles.length < 2) return;
+    profiles = profiles.filter(function (p) { return p.id !== id; });
+    ['installed', 'sound'].forEach(function (k) { forget('maos.p.' + id + '.' + k); });
+    saveProfiles();
+    if (id === currentId) M.switchProfile(profiles[0].id);
+    else profileChanged();
+  };
+  M.switchProfile = function (id) {
+    if (!M.profileById(id)) return;
+    currentId = id;
+    store('maos.profile', id);
+    installed = loadInstalled();
+    profileChanged();
+  };
+
   // ------------------------------------------------------------ Settings ----
-  // Stored in the WebView's local storage, so they survive reboots and updates.
+  // Per profile.
 
   var DEFAULTS = { sound: true };
-  M.getSetting = function (key) {
-    try {
-      var v = localStorage.getItem('maos.' + key);
-      return v === null ? DEFAULTS[key] : JSON.parse(v);
-    } catch (e) { return DEFAULTS[key]; }
-  };
-  M.setSetting = function (key, value) {
-    try { localStorage.setItem('maos.' + key, JSON.stringify(value)); } catch (e) { /* ignore */ }
-  };
+  M.getSetting = function (key) { return load(profileKey(key), DEFAULTS[key]); };
+  M.setSetting = function (key, value) { store(profileKey(key), value); };
 
   // --------------------------------------------------------------- Sounds ----
   // Soft UI sounds made with the Web Audio API (no audio files to ship).
@@ -127,8 +208,8 @@
   };
 
   // ------------------------------------------------------- Installed apps ----
-  // The catalog comes with maOS (js/apps.js). Which apps are "installed" is
-  // remembered on the console; a new console starts with the preinstalled ones.
+  // The catalog comes with maOS (js/apps.js). Each profile has its own
+  // installed apps; a new profile starts with the preinstalled ones.
   // System apps (the Store) are always installed and come after the others.
 
   M.CATALOG = window.MAOS_APPS || [];
@@ -136,17 +217,15 @@
   function isUserApp(id) { var a = M.appById(id); return !!a && !a.system; }
   var systemApps = M.CATALOG.filter(function (a) { return a.system; });
 
-  var installed = (function () {   // user apps only, in install order
-    var ids = null;
-    try { ids = JSON.parse(localStorage.getItem('maos.installed')); } catch (e) { /* ignore */ }
+  function loadInstalled() {       // user apps only, in install order
+    var ids = load(profileKey('installed'), null);
     if (!Array.isArray(ids)) {
       ids = M.CATALOG.filter(function (a) { return a.preinstalled; }).map(function (a) { return a.id; });
     }
     return ids.filter(isUserApp);  // forget apps removed from the catalog
-  })();
-  function saveInstalled() {
-    try { localStorage.setItem('maos.installed', JSON.stringify(installed)); } catch (e) { /* ignore */ }
   }
+  var installed = loadInstalled();
+  function saveInstalled() { store(profileKey('installed'), installed); }
   M.isInstalled = function (id) {
     var a = M.appById(id);
     return !!a && (a.system || installed.indexOf(id) !== -1);

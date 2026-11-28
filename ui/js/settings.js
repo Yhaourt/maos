@@ -45,6 +45,16 @@
   // Each section renders its rows; buttons carry data-action, handled below.
 
   var SECTIONS = [
+    { id: 'profiles', label: 'Profils', render: function () {
+      var current = M.currentProfile().id;
+      return M.profiles().map(function (p) {
+        return '<div class="row row-button" data-action="edit-profile" data-id="' + p.id + '">' +
+          '<span class="row-profile"><span class="avatar small" style="background:' + M.profileGradient(p) + '">' +
+            M.esc(M.profileInitial(p)) + '</span>' + M.esc(p.name) + '</span>' +
+          '<span class="row-value">' + (p.id === current ? 'Profil actuel' : 'Modifier') + '</span></div>';
+      }).join('') +
+        '<button class="pill-btn" data-action="add-profile">Ajouter un profil</button>';
+    } },
     { id: 'updates', label: 'Mises à jour', render: function () {
       // The Version row is also the secret way into maintenance (7 taps).
       return '<div class="row" data-action="version-tap"><span>Version</span><span class="row-value">' + M.VERSION + '</span></div>' +
@@ -74,6 +84,14 @@
   var versionTimer = null;
 
   var ACTIONS = {
+    'edit-profile': function (row) {
+      M.sfx.select();
+      M.editProfile(row.getAttribute('data-id'));
+    },
+    'add-profile': function () {
+      M.sfx.select();
+      M.editProfile(null);
+    },
     'version-tap': function () {
       if (!kioskAvailable() || kioskPaused()) return;
       clearTimeout(versionTimer);
@@ -111,7 +129,9 @@
   var menu = $('settings-menu');
   var content = $('settings-content');
 
+  var currentSection = null;
   function showSection(id) {
+    currentSection = id;
     var section = SECTIONS.filter(function (s) { return s.id === id; })[0];
     var items = menu.querySelectorAll('.menu-item');
     for (var i = 0; i < items.length; i++) items[i].classList.toggle('active', items[i].getAttribute('data-section') === id);
@@ -129,6 +149,9 @@
     var btn = e.target.closest('[data-action]');
     if (btn) ACTIONS[btn.getAttribute('data-action')](btn);
   });
+
+  // Profiles and their settings change: redraw what is shown.
+  M.onProfileChange(function () { if (!page.hidden && currentSection) showSection(currentSection); });
 
   M.openSettings = function () {
     showSection(SECTIONS[0].id);

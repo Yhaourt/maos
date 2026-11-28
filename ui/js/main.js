@@ -101,6 +101,7 @@
   window.maosBack = function () {
     if (!sleepEl.hidden) { wake(); return; }
     if (M.isAppOpen()) { M.closeApp(); return; }
+    if (M.isProfilesOpen()) { M.profilesBack(); return; }
     if (M.isStoreOpen()) { M.storeBack(); return; }
     if (M.isLibraryOpen()) { M.closeLibrary(); return; }
     if (M.isSettingsOpen()) { M.closeSettings(); }
