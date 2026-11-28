@@ -97,6 +97,9 @@ if ($Install) {
   Run 'adb' @('install', '-r', '-t', "$out\maos.apk")   # -t: the shell is testOnly (see manifest)
   Step 'Setting maOS as the home screen'
   Run 'adb' @('shell', 'cmd', 'package', 'set-home-activity', "$pkg/.MainActivity")
+  # Wi-Fi in maOS: seeing network names needs the location permission and location on.
+  Run 'adb' @('shell', 'pm', 'grant', $pkg, 'android.permission.ACCESS_FINE_LOCATION')
+  Run 'adb' @('shell', 'settings', 'put', 'secure', 'location_mode', '3')
   if ($Kiosk) {
     Step 'Kiosk mode: making maOS the device owner'
     $owners = & adb shell dumpsys device_policy | Select-String 'Device Owner'

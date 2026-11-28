@@ -37,13 +37,14 @@ import java.io.File;
  */
 public class MainActivity extends Activity {
 
-    static final String SHELL_VERSION = "0.4.1";
+    static final String SHELL_VERSION = "0.4.2";
     static final long UPDATE_INTERVAL_MS = 6 * 60 * 60 * 1000L;   // check every 6 hours
     static final long FIRST_CHECK_DELAY_MS = 20 * 1000L;          // let Wi-Fi connect first
 
     private WebView web;
     private Updater updater;
     private Kiosk kiosk;
+    private Wifi wifi;
     // Power button: maOS shows its lock screen when the screen goes off, and
     // again when it comes back on (in case the page was paused in between).
     private final BroadcastReceiver screenReceiver = new BroadcastReceiver() {
@@ -85,6 +86,10 @@ public class MainActivity extends Activity {
                 "window.maosUpdateEvent && window.maosUpdateEvent(" + JSONObject.quote(json) + ")", null)));
         readToken(getIntent());
         kiosk = new Kiosk(this);
+        // Wi-Fi events are forwarded to the UI as window.maosWifiEvent(json).
+        wifi = new Wifi(this, json -> runOnUiThread(() -> web.evaluateJavascript(
+                "window.maosWifiEvent && window.maosWifiEvent(" + JSONObject.quote(json) + ")", null)));
+        wifi.prepare();
 
         web.loadUrl(uiUrl());
         hideSystemUi();
@@ -153,6 +158,7 @@ public class MainActivity extends Activity {
     protected void onDestroy() {
         handler.removeCallbacks(periodicCheck);
         unregisterReceiver(screenReceiver);
+        wifi.close();
         if (web != null) web.destroy();
         super.onDestroy();
     }
@@ -247,6 +253,32 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void openAndroidSettings() {
             startActivity(new Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        }
+
+        // -------------------------------------------------------- Wi-Fi ----
+
+        /** True when maOS can scan and join networks itself (device owner). */
+        @JavascriptInterface
+        public boolean isWifiAvailable() {
+            return wifi.isAvailable();
+        }
+
+        /** {"enabled","connected","ssid","level","connecting"} */
+        @JavascriptInterface
+        public String getWifiStatus() {
+            return wifi.status();
+        }
+
+        /** Start a scan; returns the last results, fresh ones come as a "scan" event. */
+        @JavascriptInterface
+        public String scanWifi() {
+            return wifi.scan();
+        }
+
+        /** Join a network; empty password for an open one. */
+        @JavascriptInterface
+        public boolean connectWifi(String ssid, String password) {
+            return wifi.connect(ssid, password);
         }
 
         // ------------------------------------------------------- Kiosk ----
