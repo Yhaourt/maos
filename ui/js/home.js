@@ -71,13 +71,16 @@
       placeholder.hidden = false;
       placeholder.innerHTML = '<strong>' + M.esc(app.name) + '</strong>Bientôt disponible';
     }
+    openedApp = app;
     appView.classList.remove('closing');
     appView.hidden = false;
     M.sfx.open();
     M.haptic(18);
   };
 
+  var openedApp = null;
   M.isAppOpen = function () { return !appView.hidden; };
+  M.currentApp = function () { return M.isAppOpen() ? openedApp : null; };
   M.closeApp = function () {
     if (appView.hidden) return;
     appView.classList.add('closing');

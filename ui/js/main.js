@@ -67,6 +67,13 @@
     $('lock-avatar').style.background = M.profileGradient(p);
     $('lock-avatar').textContent = M.profileInitial(p);
     $('lock-user-name').textContent = p.name;
+    var app = M.currentApp();          // locked while an app is open: show it too
+    var lockApp = $('lock-app');
+    lockApp.hidden = !app;
+    if (app) {
+      lockApp.innerHTML = '<span class="lock-app-icon" style="background:' + M.gradient(app) + '">' + app.icon + '</span>' +
+        '<span class="lock-app-text"><small>En cours</small>' + M.esc(app.name) + '</span>';
+    }
     setTaps(0);
     lockEl.hidden = false;
     M.applyBrightness();             // back to the brightness chosen in Settings
