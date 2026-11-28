@@ -1,0 +1,90 @@
+// home.js: the home shelf (installed apps) and the full-screen app view.
+
+(function () {
+  'use strict';
+
+  var M = window.maos;
+  var $ = M.$;
+
+  // -------------------------------------------------------------- Shelf ----
+
+  var tilesEl = $('tiles');
+  var titleEl = $('shelf-title');
+  var selected = null;
+
+  M.renderShelf = function () {
+    var apps = M.installedApps();
+    tilesEl.innerHTML = '';
+    selected = null;
+    if (!apps.length) {
+      titleEl.textContent = 'Aucune application';
+      titleEl.style.opacity = 1;
+    }
+    apps.forEach(function (app, i) {
+      var tile = document.createElement('button');
+      tile.className = 'tile';
+      tile.setAttribute('role', 'option');
+      tile.setAttribute('aria-label', app.name);
+      tile.style.background = M.gradient(app);
+      tile.innerHTML = '<span class="tile-icon">' + app.icon + '</span>';
+      tile.addEventListener('click', function () {
+        if (selected === tile) M.openApp(app, tile); else select(tile, app.name);
+      });
+      tilesEl.appendChild(tile);
+      if (i === 0) select(tile, app.name, true);
+    });
+    for (var k = 0; k < (window.MAOS_EMPTY_SLOTS || 0); k++) {
+      var empty = document.createElement('div');
+      empty.className = 'tile empty';
+      empty.setAttribute('aria-hidden', 'true');
+      tilesEl.appendChild(empty);
+    }
+  };
+
+  function select(tile, name, silent) {
+    if (selected) selected.classList.remove('selected');
+    selected = tile;
+    tile.classList.add('selected');
+    titleEl.style.opacity = 0;
+    setTimeout(function () { titleEl.textContent = name; titleEl.style.opacity = 1; }, 120);
+    if (!silent) { M.sfx.select(); M.haptic(10); }
+  }
+
+  // ------------------------------------------------------------ App view ----
+  // Opens above everything, growing from the element that was tapped.
+
+  var appView = $('app-view');
+  var appFrame = $('app-frame');
+  var placeholder = $('app-placeholder');
+
+  M.openApp = function (app, fromEl) {
+    var r = fromEl.getBoundingClientRect();
+    appView.style.setProperty('--ox', (r.left + r.width / 2) + 'px');
+    appView.style.setProperty('--oy', (r.top + r.height / 2) + 'px');
+    if (app.open === 'url' && app.url) {
+      placeholder.hidden = true;
+      appFrame.hidden = false;
+      appFrame.src = app.url;
+    } else {
+      appFrame.hidden = true;
+      placeholder.hidden = false;
+      placeholder.innerHTML = '<strong>' + M.esc(app.name) + '</strong>Bientôt disponible';
+    }
+    appView.classList.remove('closing');
+    appView.hidden = false;
+    M.sfx.open();
+    M.haptic(18);
+  };
+
+  M.isAppOpen = function () { return !appView.hidden; };
+  M.closeApp = function () {
+    if (appView.hidden) return;
+    appView.classList.add('closing');
+    M.sfx.back();
+    setTimeout(function () {
+      appView.hidden = true;
+      appFrame.src = 'about:blank';
+    }, 320);
+  };
+  $('home-pill').addEventListener('click', M.closeApp);
+})();

@@ -1,0 +1,157 @@
+// core.js: what every part of maOS shares. Loaded first.
+//
+// maOS runs inside the Android shell (WebView). The shell exposes a
+// `window.MaOS` bridge for hardware info; without it (in a desktop browser),
+// maOS falls back to web APIs so the UI can be previewed anywhere.
+//
+// The phone's WebView 83 cannot load ES modules from files, so the scripts
+// share one object, `window.maos`, and are loaded in order by index.html:
+// core, home, store, library, settings, main.
+
+(function () {
+  'use strict';
+
+  var M = window.maos = {};
+
+  M.VERSION = window.MAOS_VERSION || '0.0.0';
+  M.bridge = window.MaOS || null;
+  M.$ = function (id) { return document.getElementById(id); };
+
+  // Text placed in HTML built from strings.
+  M.esc = function (s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  };
+
+  // ------------------------------------------------------------ Settings ----
+  // Stored in the WebView's local storage, so they survive reboots and updates.
+
+  var DEFAULTS = { sound: true };
+  M.getSetting = function (key) {
+    try {
+      var v = localStorage.getItem('maos.' + key);
+      return v === null ? DEFAULTS[key] : JSON.parse(v);
+    } catch (e) { return DEFAULTS[key]; }
+  };
+  M.setSetting = function (key, value) {
+    try { localStorage.setItem('maos.' + key, JSON.stringify(value)); } catch (e) { /* ignore */ }
+  };
+
+  // --------------------------------------------------------------- Sounds ----
+  // Soft UI sounds made with the Web Audio API (no audio files to ship).
+
+  var audio = null;
+  function tone(freq, ms, type, volume, glideTo) {
+    if (!M.getSetting('sound')) return;
+    try {
+      audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+      if (audio.state === 'suspended') audio.resume();
+      var t = audio.currentTime;
+      var osc = audio.createOscillator();
+      var gain = audio.createGain();
+      osc.type = type || 'sine';
+      osc.frequency.setValueAtTime(freq, t);
+      if (glideTo) osc.frequency.exponentialRampToValueAtTime(glideTo, t + ms / 1000);
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.exponentialRampToValueAtTime(volume || 0.05, t + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + ms / 1000);
+      osc.connect(gain);
+      gain.connect(audio.destination);
+      osc.start(t);
+      osc.stop(t + ms / 1000 + 0.02);
+    } catch (e) { /* audio unavailable */ }
+  }
+  M.sfx = {
+    select: function () { tone(1046, 60, 'sine', 0.04); },
+    open: function () { tone(523, 200, 'sine', 0.06, 1046); },
+    back: function () { tone(880, 150, 'sine', 0.04, 440); },
+    toggle: function () { tone(784, 50, 'triangle', 0.04); setTimeout(function () { tone(1175, 70, 'triangle', 0.04); }, 60); },
+    installed: function () {
+      [784, 988, 1319].forEach(function (f, i) { setTimeout(function () { tone(f, 140, 'sine', 0.05); }, i * 90); });
+    },
+  };
+  M.haptic = function (ms) { if (M.bridge && M.bridge.vibrate) M.bridge.vibrate(ms || 12); };
+
+  // ---------------------------------------------------------------- Icons ----
+
+  M.ICONS = {
+    settings: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
+    sleep: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 3v8"/><path d="M6.3 6.8a7.5 7.5 0 1 0 11.4 0"/></svg>',
+    back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',
+    store: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8h14l-1.1 11.1a2 2 0 0 1-2 1.9H8.1a2 2 0 0 1-2-1.9z"/><path d="M9 10.5V7a3 3 0 0 1 6 0v3.5"/></svg>',
+    library: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="4" y="4" width="7" height="7" rx="2.2"/><rect x="13" y="4" width="7" height="7" rx="2.2"/><rect x="4" y="13" width="7" height="7" rx="2.2"/><rect x="13" y="13" width="7" height="7" rx="2.2"/></svg>',
+    wifi: function (level) {
+      var c = function (i) { return i <= level ? 'currentColor' : 'rgba(127,127,127,.3)'; };
+      return '<svg viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round">' +
+        '<path d="M2.5 9a14 14 0 0 1 19 0" stroke="' + c(3) + '"/>' +
+        '<path d="M5.5 12.5a9.5 9.5 0 0 1 13 0" stroke="' + c(2) + '"/>' +
+        '<path d="M8.6 16a5 5 0 0 1 6.8 0" stroke="' + c(1) + '"/>' +
+        '<circle cx="12" cy="19.4" r="1.4" fill="' + c(1) + '" stroke="none"/></svg>';
+    },
+  };
+
+  // ---------------------------------------------------------------- Toast ----
+
+  var toastTimer = null;
+  M.showToast = function (html, sticky) {
+    var t = M.$('toast');
+    t.innerHTML = html;
+    t.hidden = false;
+    clearTimeout(toastTimer);
+    if (!sticky) toastTimer = setTimeout(function () { t.hidden = true; }, 4000);
+  };
+
+  // ---------------------------------------------------------------- Pages ----
+  // Full pages (store, library, settings) open and close the same way.
+
+  M.openPage = function (page) {
+    clearTimeout(page.closeTimer);
+    page.classList.remove('closing');
+    page.hidden = false;
+    M.sfx.open();
+  };
+  M.closePage = function (page, silent) {
+    if (page.hidden) return;
+    page.classList.add('closing');
+    if (!silent) M.sfx.back();
+    page.closeTimer = setTimeout(function () { page.hidden = true; }, 260);
+  };
+  M.setupBackButton = function (id, action) {
+    var b = M.$(id);
+    b.innerHTML = M.ICONS.back;
+    b.addEventListener('click', action);
+  };
+
+  // ------------------------------------------------------- Installed apps ----
+  // The catalog comes with maOS (js/apps.js). Which apps are "installed" is
+  // remembered on the console; a new console starts with the preinstalled ones.
+
+  M.CATALOG = window.MAOS_APPS || [];
+  M.appById = function (id) { return M.CATALOG.filter(function (a) { return a.id === id; })[0]; };
+
+  var installed = (function () {
+    var ids = null;
+    try { ids = JSON.parse(localStorage.getItem('maos.installed')); } catch (e) { /* ignore */ }
+    if (!Array.isArray(ids)) {
+      ids = M.CATALOG.filter(function (a) { return a.preinstalled; }).map(function (a) { return a.id; });
+    }
+    return ids.filter(M.appById);     // forget apps removed from the catalog
+  })();
+  function saveInstalled() {
+    try { localStorage.setItem('maos.installed', JSON.stringify(installed)); } catch (e) { /* ignore */ }
+  }
+  M.isInstalled = function (id) { return installed.indexOf(id) !== -1; };
+  M.installedApps = function () { return installed.map(M.appById); };
+  M.setInstalled = function (id, yes) {
+    installed = installed.filter(function (x) { return x !== id; });
+    if (yes) installed.push(id);
+    saveInstalled();
+  };
+
+  // An app's icon: its gradient tile with the white drawing, at any size.
+  M.gradient = function (app) { return 'linear-gradient(145deg, ' + app.colors[0] + ', ' + app.colors[1] + ')'; };
+  M.appIcon = function (app, cls) {
+    return '<span class="app-icon ' + (cls || '') + '" style="background:' + M.gradient(app) + '">' +
+      '<span class="tile-icon">' + app.icon + '</span></span>';
+  };
+})();

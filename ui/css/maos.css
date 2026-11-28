@@ -7,7 +7,8 @@
 @font-face { font-family: 'Inter'; src: url('../fonts/Inter-Medium.woff2') format('woff2'); font-weight: 500; font-style: normal; font-display: block; }
 @font-face { font-family: 'Inter'; src: url('../fonts/Inter-SemiBold.woff2') format('woff2'); font-weight: 600; font-style: normal; font-display: block; }
 
-:root {  --bg: #f4f5f8;
+:root {
+  --bg: #f4f5f8;
   --surface: #ffffff;
   --surface-2: #eef0f4;
   --text: #1d2028;
@@ -49,7 +50,6 @@ html, body {
   letter-spacing: -0.011em;
   user-select: none;
   -webkit-user-select: none;
-  transition: background 0.5s var(--ease), color 0.5s var(--ease);
 }
 
 button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; }
@@ -262,7 +262,6 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 }
 .dock-btn svg { width: 40%; height: 40%; }
 .dock-btn:active { transform: scale(0.92); background: var(--surface-2); }
-.dock-btn.off { color: var(--text-3); }
 
 /* ------------------------------------------------------------- App view ---- */
 
@@ -348,6 +347,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   background: #000;
   animation: fade-in 0.6s var(--ease) both;
 }
+@keyframes fade-in { from { opacity: 0; } }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
@@ -444,14 +444,16 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   padding: 3.4vh 0 3.4vh 4vw;           /* rows draw their lines up to the right edge */
   overflow-y: auto;
 }
-.page-content h2 {
-  margin: 0 0 1.4vh;
+/* Small uppercase title above a list (settings, store, library). */
+.section-title {
+  margin: 0 0 2.4vh;
   color: var(--text-3);
   font-size: 3.1vh;
   font-weight: 500;
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
+.page-content .section-title { margin-bottom: 1.4vh; }   /* rows below have their own height */
 .row {
   display: flex;
   align-items: center;
@@ -506,14 +508,6 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   min-height: 0;
   padding: 4vh var(--m) 5vh;
   overflow-y: auto;
-}
-.section-title {
-  margin: 0 0 2.4vh;
-  color: var(--text-3);
-  font-size: 3.1vh;
-  font-weight: 500;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
 }
 
 /* An app's icon outside the shelf: same gradient tile, any size. */
