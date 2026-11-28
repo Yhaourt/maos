@@ -28,7 +28,7 @@ new versions whenever you want; consoles download them by themselves.
 - The **UI** ships inside the APK, and is replaced by newer versions
   downloaded from this repository's Releases (tags `vX.Y.Z`, asset
   `maos-ui-X.Y.Z.zip`). The shell checks at startup, every 6 hours, and from
-  Réglages > Rechercher une mise à jour. The previous version is kept.
+  Paramètres > Rechercher une mise à jour. The previous version is kept.
 - **Apps** are separate projects. maOS lists them in its Store
   (`ui/js/apps.js`) and opens them, for now as web apps served on the home
   network. "Installing" one only puts it on the shelf: nothing is downloaded.
