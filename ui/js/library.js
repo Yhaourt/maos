@@ -1,4 +1,5 @@
 // library.js: the Library page, every installed app as a tile with its name.
+// "Gérer" switches to a mode where tapping an app uninstalls it.
 
 (function () {
   'use strict';
@@ -8,33 +9,53 @@
 
   var page = $('library');
   var content = $('library-content');
+  var managing = false;
 
   function render() {
     var apps = M.installedApps();
     if (!apps.length) {
+      managing = false;
       content.innerHTML = '<div class="empty-state"><strong>Aucune application</strong>' +
         'Installe des applications depuis le Store.' +
         '<button class="pill-btn" data-action="store">Ouvrir le Store</button></div>';
       return;
     }
-    content.innerHTML = '<h2 class="section-title">' + apps.length +
-      (apps.length > 1 ? ' applications' : ' application') + '</h2>' +
-      '<div class="library-grid">' + apps.map(function (a) {
-        return '<button class="library-item" data-open="' + a.id + '">' + M.appIcon(a) +
-          '<span>' + M.esc(a.name) + '</span></button>';
+    content.innerHTML =
+      '<div class="section-head">' +
+        '<h2 class="section-title">' + apps.length + (apps.length > 1 ? ' applications' : ' application') + '</h2>' +
+        '<button class="text-btn" data-action="manage">' + (managing ? 'Terminé' : 'Gérer') + '</button>' +
+      '</div>' +
+      '<div class="library-grid' + (managing ? ' managing' : '') + '">' + apps.map(function (a) {
+        return '<button class="library-item" data-app="' + a.id + '"' +
+          (managing ? ' aria-label="Désinstaller ' + M.esc(a.name) + '"' : '') + '>' +
+          M.appIcon(a) + (managing ? '<span class="remove-badge" aria-hidden="true"></span>' : '') +
+          '<span class="library-name">' + M.esc(a.name) + '</span></button>';
       }).join('') + '</div>';
   }
 
   content.addEventListener('click', function (e) {
-    var item = e.target.closest('[data-open]');
-    if (item) { M.openApp(M.appById(item.getAttribute('data-open')), item.querySelector('.app-icon')); return; }
-    if (e.target.closest('[data-action="store"]')) {
+    var item = e.target.closest('[data-app]');
+    if (item) {
+      var app = M.appById(item.getAttribute('data-app'));
+      if (managing) { M.uninstallApp(app); render(); }
+      else M.openApp(app, item.querySelector('.app-icon'));
+      return;
+    }
+    var action = e.target.closest('[data-action]');
+    if (!action) return;
+    if (action.getAttribute('data-action') === 'manage') {
+      managing = !managing;
+      M.sfx.select();
+      M.haptic(10);
+      render();
+    } else if (action.getAttribute('data-action') === 'store') {
       M.closePage(page, true);
       M.openStore();
     }
   });
 
   M.openLibrary = function () {
+    managing = false;
     render();
     M.openPage(page);
   };

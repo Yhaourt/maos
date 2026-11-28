@@ -69,20 +69,19 @@
   }
 
   function uninstall(app) {
-    M.setInstalled(app.id, false);
-    M.renderShelf();
+    M.uninstallApp(app);
     refresh(app);
-    M.sfx.back();
-    M.haptic(15);
-    M.showToast('<span><b>' + M.esc(app.name) + '</b> a été désinstallé</span>');
   }
 
   // ----------------------------------------------------------- Rendering ----
 
   function card(app) {
     return '<div class="store-card" data-detail="' + app.id + '">' + M.appIcon(app) +
-      '<strong>' + M.esc(app.name) + '</strong>' +
-      '<small>' + M.esc(app.category || 'Application') + '</small>' +
+      '<span class="store-card-text">' +
+        '<small>' + M.esc(app.category || 'Application') + '</small>' +
+        '<strong>' + M.esc(app.name) + '</strong>' +
+        (app.description ? '<span>' + M.esc(app.description) + '</span>' : '') +
+      '</span>' +
       getButton(app) + '</div>';
   }
 

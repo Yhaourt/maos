@@ -92,10 +92,15 @@
 
   // ---------------------------------------------------------------- Toast ----
 
+  // A pill at the bottom: an accent dot, the message, and optionally one
+  // button (class "toast-btn"), which makes the toast hug it on the right.
   var toastTimer = null;
   M.showToast = function (html, sticky) {
     var t = M.$('toast');
-    t.innerHTML = html;
+    t.innerHTML = '<span class="toast-dot"></span>' + html;
+    t.classList.toggle('with-action', html.indexOf('toast-btn') !== -1);
+    t.hidden = true;
+    void t.offsetWidth;                // restart the entrance animation
     t.hidden = false;
     clearTimeout(toastTimer);
     if (!sticky) toastTimer = setTimeout(function () { t.hidden = true; }, 4000);
@@ -146,6 +151,14 @@
     installed = installed.filter(function (x) { return x !== id; });
     if (yes) installed.push(id);
     saveInstalled();
+  };
+  // Uninstalling is the same from the Store and the Library.
+  M.uninstallApp = function (app) {
+    M.setInstalled(app.id, false);
+    M.renderShelf();
+    M.sfx.back();
+    M.haptic(15);
+    M.showToast('<span><b>' + M.esc(app.name) + '</b> a été désinstallé</span>');
   };
 
   // An app's icon: its gradient tile with the white drawing, at any size.

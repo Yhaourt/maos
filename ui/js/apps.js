@@ -25,7 +25,7 @@ window.MAOS_APPS = [
     name: 'Visior',
     category: 'Robot',
     size: '8 Mo',
-    description: 'Le robot de Noël caché dans une bouteille de Visior. Change son visage, fais-lui jouer des mélodies et découvre-le en 3D.',
+    description: 'Intelligence de divertissement',
     preinstalled: true,
     colors: ['#ff8a8a', '#ff5d73'],
     // The Visior server runs on the home PC (Yhaourt/visior, website/serve.ps1).
