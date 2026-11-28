@@ -1,0 +1,13 @@
+# Build output
+build/
+
+# Signing key, its password and the GitHub update key: never commit them
+android/keystore/
+
+# Editors and OS
+.vscode/
+.idea/
+*.swp
+Thumbs.db
+desktop.ini
+.DS_Store

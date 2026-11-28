@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="maos_bg">#FFEEF0F5</color>
+    <color name="maos_accent">#FF3FC6F0</color>
+
+    <!-- Full screen, no title bar, soft background while the UI loads. -->
+    <style name="MaosTheme" parent="android:Theme.DeviceDefault.Light.NoActionBar.Fullscreen">
+        <item name="android:windowBackground">@color/maos_bg</item>
+        <item name="android:windowShowWallpaper">false</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+        <item name="android:navigationBarColor">@color/maos_bg</item>
+        <item name="android:statusBarColor">@color/maos_bg</item>
+    </style>
+</resources>

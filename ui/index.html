@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="fr" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>maOS</title>
+  <link rel="stylesheet" href="css/maos.css">
+</head>
+<body>
+  <!-- Boot screen -->
+  <div id="boot" class="boot" aria-hidden="true">
+    <div class="boot-logo">
+      <span class="boot-dot"></span>
+      <span class="boot-word">ma<b>OS</b></span>
+    </div>
+  </div>
+
+  <!-- Home -->
+  <main id="home" class="home">
+    <header class="topbar">
+      <button class="avatar" id="avatar" aria-label="Profil">M</button>
+      <div class="topbar-right">
+        <span class="clock" id="clock">--:--</span>
+        <span class="status-icon" id="wifi" aria-label="Wi-Fi"></span>
+        <span class="battery" id="battery" aria-label="Batterie">
+          <span class="battery-body"><span class="battery-fill" id="battery-fill"></span></span>
+          <span class="battery-text" id="battery-text"></span>
+        </span>
+      </div>
+    </header>
+
+    <section class="shelf">
+      <h1 class="shelf-title" id="shelf-title">&nbsp;</h1>
+      <div class="tiles" id="tiles" role="listbox" aria-label="Applications"></div>
+    </section>
+
+    <nav class="dock" id="dock" aria-label="Menu"></nav>
+
+    <footer class="hintbar">
+      <span class="hint-brand">ma<b>OS</b> <span id="version"></span></span>
+      <span class="hint-actions"><span class="hint-key">●</span> Toucher pour choisir, toucher encore pour ouvrir</span>
+    </footer>
+  </main>
+
+  <!-- Opened app -->
+  <div id="app-view" class="app-view" hidden>
+    <iframe id="app-frame" title="Application"></iframe>
+    <div id="app-placeholder" class="app-placeholder" hidden></div>
+    <button class="home-pill" id="home-pill" aria-label="Retour à l'accueil">
+      <span class="home-pill-dot"></span> Accueil
+    </button>
+  </div>
+
+  <!-- Bottom sheet (settings, info) -->
+  <div id="sheet-backdrop" class="sheet-backdrop" hidden></div>
+  <section id="sheet" class="sheet" hidden aria-modal="true" role="dialog">
+    <div class="sheet-handle"></div>
+    <div id="sheet-content"></div>
+  </section>
+
+  <!-- Sleep screen -->
+  <div id="sleep" class="sleep" hidden>
+    <span class="sleep-hint">Toucher pour réveiller</span>
+  </div>
+
+  <!-- Update notice -->
+  <div id="toast" class="toast" hidden role="status"></div>
+
+  <script src="version.js"></script>
+  <script src="js/apps.js"></script>
+  <script src="js/maos.js"></script>
+</body>
+</html>

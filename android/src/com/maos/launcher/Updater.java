@@ -1,0 +1,287 @@
+package com.maos.launcher;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
+
+/**
+ * Downloads new versions of the maOS UI from the GitHub Releases of the
+ * private repository, and installs them into the app's private storage.
+ *
+ * A release is a tag "vX.Y.Z" with an asset "maos-ui-X.Y.Z.zip" whose
+ * root contains index.html and version.json (made by release.ps1).
+ * The UI is installed in files/ui; the previous one is kept in files/ui_old.
+ */
+final class Updater {
+
+    interface Listener {
+        void onStatus(String json);
+    }
+
+    static final String REPO = "Yhaourt/maos";
+    static final String TAG_PREFIX = "v";
+
+    private final Context ctx;
+    private final Listener listener;
+    private volatile boolean running;
+    private volatile String lastStatus = "{\"state\":\"idle\"}";
+
+    Updater(Context ctx, Listener listener) {
+        this.ctx = ctx.getApplicationContext();
+        this.listener = listener;
+    }
+
+    // ---------------------------------------------------------- Settings ----
+
+    private SharedPreferences prefs() {
+        return ctx.getSharedPreferences("maos", Context.MODE_PRIVATE);
+    }
+
+    boolean hasToken() {
+        return !prefs().getString("githubToken", "").isEmpty();
+    }
+
+    void setToken(String token) {
+        prefs().edit().putString("githubToken", token.trim()).apply();
+    }
+
+    String lastStatus() {
+        return lastStatus;
+    }
+
+    /** Version of the UI in use: the installed update if any, else the one in the APK. */
+    String installedVersion() {
+        try {
+            File f = new File(ctx.getFilesDir(), "ui/version.json");
+            InputStream in = f.exists() ? new FileInputStream(f) : ctx.getAssets().open("ui/version.json");
+            return new JSONObject(readAll(in)).getString("version");
+        } catch (Exception e) {
+            return "0.0.0";
+        }
+    }
+
+    // ------------------------------------------------------------- Check ----
+
+    void checkAsync() {
+        if (running) return;
+        running = true;
+        new Thread(() -> {
+            try {
+                check();
+            } finally {
+                running = false;
+            }
+        }, "maos-updater").start();
+    }
+
+    private void check() {
+        String token = prefs().getString("githubToken", "");
+        if (token.isEmpty()) {
+            status("no-token", null, "Aucune clé GitHub configurée");
+            return;
+        }
+        status("checking", null, null);
+        try {
+            HttpURLConnection c = open("https://api.github.com/repos/" + REPO + "/releases?per_page=20",
+                    token, "application/vnd.github+json");
+            JSONArray releases = new JSONArray(readAll(c.getInputStream()));
+
+            // Newest published maOS release.
+            JSONObject best = null;
+            String bestVersion = "0.0.0";
+            for (int i = 0; i < releases.length(); i++) {
+                JSONObject r = releases.getJSONObject(i);
+                String tag = r.optString("tag_name", "");
+                if (r.optBoolean("draft") || r.optBoolean("prerelease") || !tag.startsWith(TAG_PREFIX)) continue;
+                String v = tag.substring(TAG_PREFIX.length());
+                if (compare(v, bestVersion) > 0) {
+                    best = r;
+                    bestVersion = v;
+                }
+            }
+            String installed = installedVersion();
+            if (best == null || compare(bestVersion, installed) <= 0) {
+                status("up-to-date", installed, null);
+                return;
+            }
+
+            String assetUrl = null;
+            JSONArray assets = best.getJSONArray("assets");
+            for (int i = 0; i < assets.length(); i++) {
+                JSONObject a = assets.getJSONObject(i);
+                String name = a.optString("name");
+                if (name.startsWith("maos-ui-") && name.endsWith(".zip")) assetUrl = a.getString("url");
+            }
+            if (assetUrl == null) throw new IOException("la version " + bestVersion + " n'a pas de fichier maos-ui-*.zip");
+
+            status("downloading", bestVersion, null);
+            File zip = download(assetUrl, token);
+            install(zip);
+            zip.delete();
+            status("ready", installedVersion(), null);
+        } catch (Exception e) {
+            status("error", null, e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName());
+        }
+    }
+
+    // ----------------------------------------------------------- Network ----
+
+    private static HttpURLConnection open(String url, String token, String accept) throws IOException {
+        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+        c.setConnectTimeout(15000);
+        c.setReadTimeout(30000);
+        c.setRequestProperty("Authorization", "Bearer " + token);
+        c.setRequestProperty("Accept", accept);
+        c.setRequestProperty("User-Agent", "maOS");
+        c.setRequestProperty("X-GitHub-Api-Version", "2022-11-28");
+        int code = c.getResponseCode();
+        if (code == 401 || code == 403) throw new IOException("GitHub refuse la clé (HTTP " + code + ")");
+        if (code == 404) throw new IOException("dépôt introuvable ou clé sans accès (HTTP 404)");
+        if (code >= 400) throw new IOException("GitHub a répondu HTTP " + code);
+        return c;
+    }
+
+    /**
+     * GitHub answers an asset download with a redirect to its storage. The
+     * redirect is followed by hand so the GitHub key is not sent there.
+     */
+    private File download(String assetUrl, String token) throws IOException {
+        HttpURLConnection c = (HttpURLConnection) new URL(assetUrl).openConnection();
+        c.setInstanceFollowRedirects(false);
+        c.setConnectTimeout(15000);
+        c.setReadTimeout(60000);
+        c.setRequestProperty("Authorization", "Bearer " + token);
+        c.setRequestProperty("Accept", "application/octet-stream");
+        c.setRequestProperty("User-Agent", "maOS");
+        int code = c.getResponseCode();
+        InputStream in;
+        if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
+            HttpURLConnection d = (HttpURLConnection) new URL(c.getHeaderField("Location")).openConnection();
+            d.setConnectTimeout(15000);
+            d.setReadTimeout(60000);
+            d.setRequestProperty("User-Agent", "maOS");
+            if (d.getResponseCode() >= 400) throw new IOException("téléchargement refusé (HTTP " + d.getResponseCode() + ")");
+            in = d.getInputStream();
+        } else if (code == 200) {
+            in = c.getInputStream();
+        } else {
+            throw new IOException("téléchargement refusé (HTTP " + code + ")");
+        }
+        File out = new File(ctx.getCacheDir(), "maos-update.zip");
+        try (InputStream src = in; OutputStream dst = new FileOutputStream(out)) {
+            copy(src, dst);
+        }
+        return out;
+    }
+
+    // ----------------------------------------------------------- Install ----
+
+    private void install(File zip) throws IOException {
+        File files = ctx.getFilesDir();
+        File fresh = new File(files, "ui_new");
+        File current = new File(files, "ui");
+        File old = new File(files, "ui_old");
+        deleteRecursively(fresh);
+        unzip(zip, fresh);
+        if (!new File(fresh, "index.html").exists() || !new File(fresh, "version.json").exists()) {
+            deleteRecursively(fresh);
+            throw new IOException("archive invalide : index.html ou version.json manquant");
+        }
+        deleteRecursively(old);
+        if (current.exists() && !current.renameTo(old)) throw new IOException("impossible de remplacer l'ancienne version");
+        if (!fresh.renameTo(current)) {
+            old.renameTo(current);
+            throw new IOException("impossible d'installer la nouvelle version");
+        }
+    }
+
+    private static void unzip(File zip, File dest) throws IOException {
+        String root = dest.getCanonicalPath() + File.separator;
+        try (ZipInputStream in = new ZipInputStream(new FileInputStream(zip))) {
+            ZipEntry e;
+            while ((e = in.getNextEntry()) != null) {
+                File f = new File(dest, e.getName());
+                if (!f.getCanonicalPath().startsWith(root)) throw new IOException("chemin interdit dans l'archive");
+                if (e.isDirectory()) {
+                    f.mkdirs();
+                } else {
+                    f.getParentFile().mkdirs();
+                    try (OutputStream out = new FileOutputStream(f)) {
+                        copy(in, out);
+                    }
+                }
+            }
+        }
+    }
+
+    // ----------------------------------------------------------- Helpers ----
+
+    private void status(String state, String version, String message) {
+        try {
+            JSONObject j = new JSONObject();
+            j.put("state", state);
+            if (version != null) j.put("version", version);
+            if (message != null) j.put("message", message);
+            lastStatus = j.toString();
+        } catch (Exception ignored) {
+            lastStatus = "{\"state\":\"" + state + "\"}";
+        }
+        listener.onStatus(lastStatus);
+    }
+
+    /** Compare "1.2.10" with "1.3.0": negative, zero or positive. */
+    static int compare(String a, String b) {
+        String[] x = a.split("\\.");
+        String[] y = b.split("\\.");
+        for (int i = 0; i < Math.max(x.length, y.length); i++) {
+            int p = i < x.length ? parse(x[i]) : 0;
+            int q = i < y.length ? parse(y[i]) : 0;
+            if (p != q) return Integer.compare(p, q);
+        }
+        return 0;
+    }
+
+    private static int parse(String s) {
+        try {
+            return Integer.parseInt(s.replaceAll("[^0-9]", ""));
+        } catch (NumberFormatException e) {
+            return 0;
+        }
+    }
+
+    private static void copy(InputStream in, OutputStream out) throws IOException {
+        byte[] buf = new byte[16384];
+        int n;
+        while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+    }
+
+    private static String readAll(InputStream in) throws IOException {
+        try (InputStream src = in) {
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            copy(src, out);
+            return new String(out.toByteArray(), StandardCharsets.UTF_8);
+        }
+    }
+
+    private static void deleteRecursively(File f) {
+        if (!f.exists()) return;
+        File[] children = f.listFiles();
+        if (children != null) for (File c : children) deleteRecursively(c);
+        f.delete();
+    }
+}

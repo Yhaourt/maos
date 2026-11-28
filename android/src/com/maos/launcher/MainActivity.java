@@ -1,0 +1,229 @@
+package com.maos.launcher;
+
+import android.app.Activity;
+import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.graphics.Color;
+import android.net.ConnectivityManager;
+import android.net.NetworkCapabilities;
+import android.net.wifi.WifiManager;
+import android.os.BatteryManager;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
+import android.provider.Settings;
+import android.view.View;
+import android.view.WindowManager;
+import android.webkit.JavascriptInterface;
+import android.webkit.WebChromeClient;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+
+import org.json.JSONObject;
+
+import java.io.File;
+
+/**
+ * maOS shell: shows the maOS web UI full screen and acts as the home screen.
+ *
+ * The UI comes from the APK assets (assets/ui), or from an updated copy in
+ * the app's private storage (files/ui) once maOS updates are installed.
+ * Hardware info is exposed to the UI through the `MaOS` JavaScript bridge.
+ */
+public class MainActivity extends Activity {
+
+    static final String SHELL_VERSION = "0.2.1";
+    static final long UPDATE_INTERVAL_MS = 6 * 60 * 60 * 1000L;   // check every 6 hours
+    static final long FIRST_CHECK_DELAY_MS = 20 * 1000L;          // let Wi-Fi connect first
+
+    private WebView web;
+    private Updater updater;
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private final Runnable periodicCheck = new Runnable() {
+        @Override
+        public void run() {
+            updater.checkAsync();
+            handler.postDelayed(this, UPDATE_INTERVAL_MS);
+        }
+    };
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+
+        web = new WebView(this);
+        web.setBackgroundColor(Color.parseColor("#EEF0F5"));
+        WebSettings s = web.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setAllowFileAccess(true);
+        s.setMediaPlaybackRequiresUserGesture(false);
+        s.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
+        web.setWebViewClient(new WebViewClient());      // keep every page inside maOS
+        web.setWebChromeClient(new WebChromeClient());
+        web.addJavascriptInterface(new Bridge(), "MaOS");
+        setContentView(web);
+
+        // Update events are forwarded to the UI as window.maosUpdateEvent(json).
+        updater = new Updater(this, json -> runOnUiThread(() -> web.evaluateJavascript(
+                "window.maosUpdateEvent && window.maosUpdateEvent(" + JSONObject.quote(json) + ")", null)));
+        readToken(getIntent());
+
+        web.loadUrl(uiUrl());
+        hideSystemUi();
+        handler.postDelayed(periodicCheck, FIRST_CHECK_DELAY_MS);
+    }
+
+    /**
+     * The read-only GitHub key is sent once from the PC by build.ps1:
+     *   adb shell am start -n com.maos.launcher/.MainActivity --es maos_github_token <key>
+     */
+    private void readToken(Intent intent) {
+        String token = intent != null ? intent.getStringExtra("maos_github_token") : null;
+        if (token != null && !token.trim().isEmpty()) {
+            updater.setToken(token);
+            intent.removeExtra("maos_github_token");
+            updater.checkAsync();
+        }
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        readToken(intent);
+    }
+
+    /** Updated UI in private storage if present, otherwise the one shipped in the APK. */
+    private String uiUrl() {
+        File updated = new File(getFilesDir(), "ui/index.html");
+        return updated.exists() ? "file://" + updated.getAbsolutePath() : "file:///android_asset/ui/index.html";
+    }
+
+    /** Hide the status and navigation bars; a swipe shows them only briefly. */
+    private void hideSystemUi() {
+        getWindow().getDecorView().setSystemUiVisibility(
+                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                        | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                        | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                        | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                        | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                        | View.SYSTEM_UI_FLAG_FULLSCREEN);
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) hideSystemUi();
+    }
+
+    /** Back closes what is open inside maOS; it never leaves the home screen. */
+    @Override
+    public void onBackPressed() {
+        web.evaluateJavascript("window.maosBack && window.maosBack()", null);
+    }
+
+    @Override
+    protected void onDestroy() {
+        handler.removeCallbacks(periodicCheck);
+        if (web != null) web.destroy();
+        super.onDestroy();
+    }
+
+    /** Methods callable from JavaScript as window.MaOS.xxx(). */
+    class Bridge {
+
+        @JavascriptInterface
+        public String getShellVersion() {
+            return SHELL_VERSION;
+        }
+
+        /** {"level": 0-100, "charging": true/false} */
+        @JavascriptInterface
+        public String getBattery() {
+            Intent b = registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+            if (b == null) return "null";
+            int level = b.getIntExtra(BatteryManager.EXTRA_LEVEL, -1);
+            int scale = b.getIntExtra(BatteryManager.EXTRA_SCALE, 100);
+            int status = b.getIntExtra(BatteryManager.EXTRA_STATUS, -1);
+            boolean charging = status == BatteryManager.BATTERY_STATUS_CHARGING
+                    || status == BatteryManager.BATTERY_STATUS_FULL;
+            int pct = Math.round(level * 100f / scale);
+            return "{\"level\":" + pct + ",\"charging\":" + charging + "}";
+        }
+
+        /** 0 = no Wi-Fi, 1 to 3 = signal strength. */
+        @JavascriptInterface
+        public int getWifiLevel() {
+            ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+            NetworkCapabilities caps = cm.getNetworkCapabilities(cm.getActiveNetwork());
+            if (caps == null || !caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) return 0;
+            WifiManager wm = (WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+            int level = WifiManager.calculateSignalLevel(wm.getConnectionInfo().getRssi(), 4);
+            return Math.max(1, level);
+        }
+
+        @JavascriptInterface
+        public void vibrate(int ms) {
+            Vibrator v = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
+            if (v != null && v.hasVibrator()) {
+                v.vibrate(VibrationEffect.createOneShot(Math.max(1, Math.min(ms, 500)), VibrationEffect.DEFAULT_AMPLITUDE));
+            }
+        }
+
+        /** 0.0 to 1.0, or a negative value to go back to the system brightness. */
+        @JavascriptInterface
+        public void setBrightness(final float value) {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    WindowManager.LayoutParams lp = getWindow().getAttributes();
+                    lp.screenBrightness = value < 0
+                            ? WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+                            : Math.max(0.01f, Math.min(value, 1f));
+                    getWindow().setAttributes(lp);
+                }
+            });
+        }
+
+        // ------------------------------------------------------ Updates ----
+
+        /** Version of the maOS UI currently in use. */
+        @JavascriptInterface
+        public String getUiVersion() {
+            return updater.installedVersion();
+        }
+
+        @JavascriptInterface
+        public boolean hasUpdateKey() {
+            return updater.hasToken();
+        }
+
+        /** Look for a new release now; progress comes back through maosUpdateEvent. */
+        @JavascriptInterface
+        public void checkForUpdate() {
+            updater.checkAsync();
+        }
+
+        /** Last update status, as JSON: {"state": "...", "version": "...", "message": "..."} */
+        @JavascriptInterface
+        public String getUpdateStatus() {
+            return updater.lastStatus();
+        }
+
+        /** Reload maOS, to start a freshly installed version. */
+        @JavascriptInterface
+        public void restartUi() {
+            runOnUiThread(() -> web.loadUrl(uiUrl()));
+        }
+
+        @JavascriptInterface
+        public void openAndroidSettings() {
+            startActivity(new Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        }
+    }
+}

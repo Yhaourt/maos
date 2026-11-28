@@ -1,0 +1,110 @@
+# build.ps1: build the maOS shell APK with the Android SDK command-line tools
+# (no Android Studio, no Gradle), then optionally install it on the phone.
+#
+#   powershell -ExecutionPolicy Bypass -File build.ps1            # build only
+#   powershell -ExecutionPolicy Bypass -File build.ps1 -Install   # build + install + set as home
+#
+# Output: build\maos.apk
+# Signing key: android\keystore\ (created on first build, never commit it:
+# every future version of the shell must be signed with the same key).
+
+param([switch]$Install)
+
+$ErrorActionPreference = 'Stop'
+$root = $PSScriptRoot
+$sdk = if ($env:ANDROID_HOME) { $env:ANDROID_HOME } else { "$env:LOCALAPPDATA\Android\Sdk" }
+$bt = "$sdk\build-tools\34.0.0"
+$androidJar = "$sdk\platforms\android-34\android.jar"
+# d8 from build-tools 34 crashes with JDK 21 class files; the cmdline-tools one is newer.
+$d8 = if (Test-Path "$sdk\cmdline-tools\latest\bin\d8.bat") { "$sdk\cmdline-tools\latest\bin\d8.bat" } else { "$bt\d8.bat" }
+$out = "$root\build"
+$pkg = 'com.maos.launcher'
+
+function Step($text) { Write-Host "==> $text" -ForegroundColor Cyan }
+function Run($exe, [string[]]$arguments) {
+  & $exe @arguments
+  if ($LASTEXITCODE -ne 0) { throw "$([IO.Path]::GetFileName($exe)) failed (exit $LASTEXITCODE)" }
+}
+
+foreach ($f in "$bt\aapt2.exe", $d8, "$bt\zipalign.exe", "$bt\apksigner.bat", $androidJar) {
+  if (-not (Test-Path $f)) { throw "Missing Android SDK file: $f" }
+}
+
+Step 'Cleaning'
+if (Test-Path $out) { Remove-Item -Recurse -Force $out }
+New-Item -ItemType Directory -Force "$out\assets", "$out\gen", "$out\classes", "$out\dex" | Out-Null
+
+Step 'Copying the maOS UI into the APK assets'
+Copy-Item -Recurse "$root\ui" "$out\assets\ui"
+
+Step 'Compiling resources'
+Run "$bt\aapt2.exe" @('compile', '--dir', "$root\android\res", '-o', "$out\res.zip")
+Run "$bt\aapt2.exe" @('link', '-o', "$out\base.apk", '-I', $androidJar,
+  '--manifest', "$root\android\AndroidManifest.xml", '-R', "$out\res.zip",
+  '--java', "$out\gen",
+  '--min-sdk-version', '29', '--target-sdk-version', '29', '--auto-add-overlay')
+
+Step 'Compiling Java'
+$sources = @(Get-ChildItem -Recurse "$root\android\src", "$out\gen" -Filter *.java | ForEach-Object FullName)
+Run 'javac' (@('--release', '11', '-encoding', 'UTF-8', '-nowarn', '-classpath', $androidJar, '-d', "$out\classes") + $sources)
+
+Step 'Converting to Android bytecode (d8)'
+$classes = @(Get-ChildItem -Recurse "$out\classes" -Filter *.class | ForEach-Object FullName)
+Run $d8 (@('--release', '--lib', $androidJar, '--min-api', '29', '--output', "$out\dex") + $classes)
+
+Step 'Packaging'
+Copy-Item "$out\base.apk" "$out\unsigned.apk"
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+$zip = [IO.Compression.ZipFile]::Open("$out\unsigned.apk", 'Update')
+[IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, "$out\dex\classes.dex", 'classes.dex') | Out-Null
+# Assets are added here rather than with "aapt2 link -A": on Windows aapt2 stores
+# them with backslashes ("assets/ui\css\maos.css"), which Android cannot find.
+$assetsRoot = (Resolve-Path "$out\assets").Path
+Get-ChildItem -Recurse -File $assetsRoot | ForEach-Object {
+  $entry = 'assets/' + $_.FullName.Substring($assetsRoot.Length + 1).Replace('\', '/')
+  [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $_.FullName, $entry) | Out-Null
+}
+$zip.Dispose()
+Run "$bt\zipalign.exe" @('-f', '-p', '4', "$out\unsigned.apk", "$out\aligned.apk")
+
+Step 'Signing'
+$ksDir = "$root\android\keystore"
+$ks = "$ksDir\maos.jks"
+$pwFile = "$ksDir\password.txt"
+if (-not (Test-Path $ks)) {
+  New-Item -ItemType Directory -Force $ksDir | Out-Null
+  $pw = -join ((48..57) + (65..90) + (97..122) | Get-Random -Count 24 | ForEach-Object { [char]$_ })
+  Set-Content -Path $pwFile -Value $pw -NoNewline -Encoding ascii
+  Run 'keytool' @('-genkeypair', '-keystore', $ks, '-alias', 'maos', '-keyalg', 'RSA', '-keysize', '2048',
+    '-validity', '10000', '-storepass', $pw, '-keypass', $pw, '-dname', 'CN=maOS')
+  Write-Host "   New signing key created in $ksDir (keep it safe, do not commit it)." -ForegroundColor Yellow
+}
+# The key password is the same as the keystore password (apksigner reuses it).
+Run "$bt\apksigner.bat" @('sign', '--ks', $ks, '--ks-key-alias', 'maos', '--ks-pass', "file:$pwFile",
+  '--out', "$out\maos.apk", "$out\aligned.apk")
+Run "$bt\apksigner.bat" @('verify', "$out\maos.apk")
+
+$size = [math]::Round((Get-Item "$out\maos.apk").Length / 1KB)
+Write-Host "Built $out\maos.apk ($size KB)" -ForegroundColor Green
+
+if ($Install) {
+  Step 'Installing on the phone'
+  Run 'adb' @('install', '-r', "$out\maos.apk")
+  Step 'Setting maOS as the home screen'
+  Run 'adb' @('shell', 'cmd', 'package', 'set-home-activity', "$pkg/.MainActivity")
+  # Read-only GitHub key used by the console to download maOS updates from the
+  # private repo. Kept next to the signing key, never committed.
+  $tokenFile = "$root\android\keystore\github-token.txt"
+  $startArgs = @('shell', 'am', 'start', '-n', "$pkg/.MainActivity")
+  if (Test-Path $tokenFile) {
+    $token = (Get-Content $tokenFile -Raw).Trim()
+    if ($token) {
+      $startArgs += @('--es', 'maos_github_token', $token)
+      Write-Host '   Sending the GitHub update key to the console.'
+    }
+  } else {
+    Write-Host "   No update key ($tokenFile): updates from GitHub stay off." -ForegroundColor Yellow
+  }
+  Run 'adb' $startArgs
+  Write-Host 'maOS is installed and set as the home screen.' -ForegroundColor Green
+}
