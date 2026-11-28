@@ -86,7 +86,7 @@
       '<div id="profile-preview">' + avatar(preview, 'huge') + '</div>' +
       '<div class="profile-form">' +
         '<label class="field-label" for="profile-name-input">Prénom</label>' +
-        '<input class="text-field" id="profile-name-input" type="text" maxlength="16" autocomplete="off" inputmode="none" data-kb="name" ' +
+        '<input class="text-field" id="profile-name-input" type="text" maxlength="16" autocomplete="off" ' +
           'spellcheck="false" placeholder="Prénom" value="' + M.esc(editing.name) + '">' +
         '<span class="field-label">Couleur</span>' +
         '<div class="swatches">' + Object.keys(M.PROFILE_COLORS).map(function (c) {
