@@ -1,4 +1,4 @@
-// profiles.js: the profile chip on the home screen, the "Qui joue ?" picker
+// profiles.js: the profile chip on the home screen, the profile picker
 // and the profile editor (first name, colour, delete).
 
 (function () {
@@ -36,7 +36,7 @@
   // ----------------------------------------------------------- Picker ----
 
   function renderPicker() {
-    title.textContent = 'Qui joue ?';
+    title.textContent = 'Profil';
     var current = M.currentProfile().id;
     content.innerHTML = '<div class="profile-row">' + M.profiles().map(function (p) {
       return '<button class="profile-item' + (p.id === current ? ' current' : '') + '" data-pick="' + p.id + '">' +

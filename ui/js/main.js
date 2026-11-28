@@ -12,7 +12,7 @@
 
   var DOCK = [
     { id: 'library', label: 'Bibliothèque', icon: M.ICONS.library, action: M.openLibrary },
-    { id: 'settings', label: 'Réglages', icon: M.ICONS.settings, action: M.openSettings },
+    { id: 'settings', label: 'Paramètres', icon: M.ICONS.settings, action: M.openSettings },
     { id: 'sleep', label: 'Veille', icon: M.ICONS.sleep, action: sleep },
   ];
 

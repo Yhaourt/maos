@@ -23,7 +23,7 @@
     content.innerHTML =
       '<div class="section-head">' +
         '<h2 class="section-title">' + apps.length + (apps.length > 1 ? ' applications' : ' application') + '</h2>' +
-        '<button class="text-btn" data-action="manage">' + (managing ? 'Terminé' : 'Gérer') + '</button>' +
+        '<button class="pill-btn" data-action="manage">' + (managing ? 'Terminé' : 'Gérer') + '</button>' +
       '</div>' +
       '<div class="library-grid' + (managing ? ' managing' : '') + '">' + apps.map(function (a) {
         var removable = managing && !a.system;

@@ -65,6 +65,11 @@
           SUN.big + '<span class="slider-value" id="brightness-value">' + pct + ' %</span>' +
         '</span></div>';
     } },
+    { id: 'sound', label: 'Son', render: function () {
+      var on = M.getSetting('sound');
+      return '<div class="row"><span>Sons de l\'interface</span>' +
+        '<button class="switch' + (on ? ' on' : '') + '" data-action="toggle-sound" role="switch" aria-checked="' + on + '"><span></span></button></div>';
+    } },
     { id: 'updates', label: 'Mises à jour', render: function () {
       // The Version row is also the secret way into maintenance (7 taps).
       return '<div class="row" data-action="version-tap"><span>Version</span><span class="row-value">' + M.VERSION + '</span></div>' +
@@ -76,11 +81,6 @@
           ? '<div class="row"><span>État</span><span class="row-value" id="update-state">' + M.esc(updateLabel(lastUpdate)) + '</span></div>' +
             '<button class="pill-btn" data-action="check-update">Rechercher une mise à jour</button>'
           : '');
-    } },
-    { id: 'sound', label: 'Son', render: function () {
-      var on = M.getSetting('sound');
-      return '<div class="row"><span>Sons de l\'interface</span>' +
-        '<button class="switch' + (on ? ' on' : '') + '" data-action="toggle-sound" role="switch" aria-checked="' + on + '"><span></span></button></div>';
     } },
   ];
 

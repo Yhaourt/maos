@@ -698,10 +698,9 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .library-item:active .app-icon { transform: scale(0.96); }
 .library-name { margin-top: 1.8vh; }
 
-/* Manage mode: icons shrink a little and wear a remove badge. */
-.library-grid.managing .app-icon { transform: scale(0.92); }
+/* Manage mode: icons wear a remove badge. */
 .library-item.locked { opacity: 0.45; }               /* part of maOS: cannot be removed */
-.library-grid.managing .library-item:active .app-icon { transform: scale(0.86); }
+.library-grid.managing .library-item:active .app-icon { transform: scale(0.94); }
 .remove-badge {
   position: absolute;
   top: -1.4vh;
@@ -729,17 +728,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 /* A section title with a small action on the right. */
 .section-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 2.4vh; }
 .section-head .section-title { margin: 0; }
-.text-btn {
-  height: 7.4vh;
-  padding: 0 2.6vw;
-  border-radius: var(--radius-pill);
-  border: 1px solid var(--line-strong);
-  background: var(--surface);
-  color: var(--accent);
-  font-size: 3.6vh;
-  font-weight: 600;
-}
-.text-btn:active { background: var(--surface-2); }
+.section-head .pill-btn { margin-top: 0; }
 
 .empty-state {
   display: flex;
