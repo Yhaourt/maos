@@ -203,6 +203,21 @@ class Wifi {
         }
     }
 
+    /** Leave the current network and stay off it (no automatic reconnection). */
+    boolean disconnect() {
+        if (!isAvailable()) return false;
+        try {
+            WifiInfo info = wm.getConnectionInfo();
+            if (info != null && info.getNetworkId() != -1) wm.disableNetwork(info.getNetworkId());
+            connecting = null;
+            boolean ok = wm.disconnect();
+            listener.onEvent(statusEvent(null));
+            return ok;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
     private static String unquote(String s) {
         if (s == null) return "";
         if (s.length() >= 2 && s.startsWith("\"") && s.endsWith("\"")) return s.substring(1, s.length() - 1);

@@ -37,7 +37,7 @@ import java.io.File;
  */
 public class MainActivity extends Activity {
 
-    static final String SHELL_VERSION = "0.4.2";
+    static final String SHELL_VERSION = "0.4.3";
     static final long UPDATE_INTERVAL_MS = 6 * 60 * 60 * 1000L;   // check every 6 hours
     static final long FIRST_CHECK_DELAY_MS = 20 * 1000L;          // let Wi-Fi connect first
 
@@ -273,6 +273,12 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public String scanWifi() {
             return wifi.scan();
+        }
+
+        /** Leave the current network (maOS stays off it until one is picked). */
+        @JavascriptInterface
+        public boolean disconnectWifi() {
+            return wifi.disconnect();
         }
 
         /** Join a network; empty password for an open one. */
