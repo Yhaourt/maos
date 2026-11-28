@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <!-- maOS shell: a home-screen (launcher) app that shows the maOS web UI full screen. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.maos.launcher"

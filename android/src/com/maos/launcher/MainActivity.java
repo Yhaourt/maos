@@ -1,4 +1,4 @@
-﻿package com.maos.launcher;
+package com.maos.launcher;
 
 import android.app.Activity;
 import android.content.BroadcastReceiver;
