@@ -9,8 +9,10 @@ new versions whenever you want; consoles download them by themselves.
 
 | Path              | Content                                                      |
 |-------------------|--------------------------------------------------------------|
-| `ui/`             | The maOS interface (HTML/CSS/JS): home, settings, updates   |
-| `ui/js/apps.js`   | The app catalog shown on the home shelf                      |
+| `ui/`             | The maOS interface (HTML/CSS/JS): home, store, settings      |
+| `ui/js/apps.js`   | The Store catalog: every app maOS can "install"              |
+| `ui/js/*.js`      | One file per part: `core` (shared), `home`, `store`,         |
+|                   | `library`, `settings`, `main` (dock, status bar, boot)       |
 | `android/`        | The Android shell: launcher app that hosts the UI            |
 | `build.ps1`       | Builds the shell APK, optionally installs it on the phone    |
 | `release.ps1`     | Publishes a new UI version as a GitHub Release               |
@@ -27,8 +29,9 @@ new versions whenever you want; consoles download them by themselves.
   downloaded from this repository's Releases (tags `vX.Y.Z`, asset
   `maos-ui-X.Y.Z.zip`). The shell checks at startup, every 6 hours, and from
   Réglages > Rechercher une mise à jour. The previous version is kept.
-- **Apps** are separate projects. maOS opens them from its catalog
-  (`ui/js/apps.js`), for now as web apps served on the home network.
+- **Apps** are separate projects. maOS lists them in its Store
+  (`ui/js/apps.js`) and opens them, for now as web apps served on the home
+  network. "Installing" one only puts it on the shelf: nothing is downloaded.
 
 The phone's WebView is version 83 (2020): write the UI for Chrome 83 (no CSS
 `inset`, no flexbox `gap`, no ES modules).
