@@ -210,6 +210,7 @@
 
   // Android back button (sent by the shell): close what's on top, never leave maOS.
   window.maosBack = function () {
+    if (M.keyboard.isOpen()) { M.keyboard.close(); return; }   // typing: put the keyboard away first
     if (M.isUnlockPadOpen()) { M.profilesBack(); return; }   // admin code over the lock: give up
     if (!sleepEl.hidden) { sleepTap(); return; }   // counts as a tap on the lock screen
     if (M.isAppOpen()) { M.closeApp(); return; }

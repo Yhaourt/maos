@@ -162,7 +162,8 @@
     if (wifiJoin) {
       return '<div class="wifi-join">' +
         '<label class="field-label" for="wifi-password">Mot de passe de « ' + M.esc(wifiJoin.ssid) + ' »</label>' +
-        '<input class="text-field" id="wifi-password" type="password" autocomplete="off" spellcheck="false" placeholder="Mot de passe">' +
+        '<div class="field-with-btn"><input class="text-field" id="wifi-password" type="password" autocomplete="off" spellcheck="false" inputmode="none" placeholder="Mot de passe">' +
+          '<button class="pill-btn row-btn" data-action="wifi-show" onmousedown="event.preventDefault()">Afficher</button></div>' +   // keeps the keyboard up
         '<div class="detail-actions">' +
           '<button class="get-btn wide" data-action="wifi-connect"><span class="get-label">Se connecter</span></button>' +
           '<button class="pill-btn" data-action="wifi-cancel">Annuler</button>' +
@@ -293,6 +294,13 @@
       M.sfx.back();
       M.showToast('<span>Déconnecté de <b>' + M.esc(ssid) + '</b></span>');
       showSection('wifi');
+    },
+    'wifi-show': function (btn) {
+      var input = $('wifi-password');
+      var hidden = input.type === 'password';
+      input.type = hidden ? 'text' : 'password';
+      btn.textContent = hidden ? 'Masquer' : 'Afficher';
+      M.sfx.select();
     },
     'wifi-cancel': function () {
       wifiJoin = null;

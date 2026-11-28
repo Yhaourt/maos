@@ -1018,3 +1018,49 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   box-shadow: 0 2px 6px rgba(29, 32, 40, 0.25), 0 0 0 1px var(--line);
 }
 .slider:active::-webkit-slider-thumb { transform: scale(1.08); }
+
+/* ------------------------------------------------------------- Keyboard ---- */
+/* maOS's own keyboard (keyboard.js), slid up from the bottom while a text
+   field is focused. AZERTY, rounded keys, the "OK" key in the accent blue. */
+
+.keyboard {
+  position: fixed;
+  left: 0; right: 0; bottom: 0;
+  z-index: 48;
+  padding: 1.6vh 2vw 2.2vh;
+  background: var(--surface-2);
+  border-top: 1px solid var(--line);
+  box-shadow: 0 -10px 30px -18px rgba(29, 32, 40, 0.35);
+  animation: kb-in 0.24s var(--ease) both;
+}
+.keyboard.closing { animation: kb-out 0.2s var(--ease) both; }
+@keyframes kb-in { from { transform: translateY(100%); } }
+@keyframes kb-out { to { transform: translateY(100%); } }
+.kb-row { display: flex; }
+.kb-row + .kb-row { margin-top: 1.2vh; }
+.kb-key {
+  flex: 1;
+  height: 10.4vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 2.4vh;
+  background: var(--surface);
+  box-shadow: 0 1px 0 rgba(29, 32, 40, 0.12);
+  color: var(--text);
+  font-size: 4.6vh;
+  font-weight: 500;
+  transition: transform 0.08s linear, background 0.08s linear;
+}
+.kb-key + .kb-key { margin-left: 0.7vw; }
+.kb-key.down { transform: scale(0.92); background: var(--line-strong); }
+.kb-key svg { width: 4.6vh; height: 4.6vh; }
+.kb-shift, .kb-del, .kb-numbers, .kb-letters, .kb-accents { flex: 1.5; background: var(--line); font-size: 3.6vh; }
+.kb-shift.on { background: var(--text); color: #fff; }
+.kb-space { flex: 5; font-size: 3.4vh; color: var(--text-2); }
+.kb-ok { flex: 1.8; background: var(--accent); color: #fff; font-weight: 600; font-size: 3.8vh; }
+
+/* A text field with a small button on its right (show the password). */
+.field-with-btn { display: flex; align-items: center; margin-bottom: 5vh; }
+.field-with-btn .text-field { flex: 1; margin-bottom: 0; }
+.field-with-btn .row-btn { margin-left: 1.6vw; }
