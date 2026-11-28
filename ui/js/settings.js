@@ -70,7 +70,7 @@
       return '<div class="row"><span>Sons de l\'interface</span>' +
         '<button class="switch' + (on ? ' on' : '') + '" data-action="toggle-sound" role="switch" aria-checked="' + on + '"><span></span></button></div>';
     } },
-    { id: 'updates', label: 'Mises à jour', render: function () {
+    { id: 'updates', label: 'Système', render: function () {
       // The Version row is also the secret way into maintenance (7 taps).
       return '<div class="row" data-action="version-tap"><span>Version</span><span class="row-value">' + M.VERSION + '</span></div>' +
         (kioskPaused()
