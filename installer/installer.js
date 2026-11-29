@@ -197,7 +197,7 @@ $('install').addEventListener('click', async () => {
       if (out.indexOf('Success') === -1) throw new Error('retirez les comptes du téléphone, puis recommencez (' + out.split('\n')[0] + ')');
       phone.owner = true;
     }],
-    ['Démarrage de maOS', () => sh(`am start -n ${PKG}/.MainActivity`)],
+    ['Démarrage de maOS', () => sh(`am start -n ${PKG}/.MainActivity --ez maos_reload true`)],
   ];
   $('log').innerHTML = '';
   let failed = false;
@@ -259,5 +259,7 @@ async function sendGames(files) {
     }
   }
   await writeConfig();
-  logLine('games-log', 'Redémarrez maOS (Paramètres › Système, ou la veille) pour voir les nouveaux jeux.');
+  // maOS reads its library again (shell 0.4.23+; older ones show them after a restart).
+  await sh(`am start -n ${PKG}/.MainActivity --ez maos_reload true`);
+  logLine('games-log', 'C\'est fait : les jeux sont sur l\'accueil de maOS.', 'ok');
 }

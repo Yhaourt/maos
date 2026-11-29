@@ -212,6 +212,13 @@ public class MainActivity extends Activity {
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         readToken(intent);
+        // The maOS installer added games or changed the config over USB: reload
+        // the page so its library and catalog are read again.
+        //   adb shell am start -n com.maos.launcher/.MainActivity --ez maos_reload true
+        if (intent != null && intent.getBooleanExtra("maos_reload", false)) {
+            intent.removeExtra("maos_reload");
+            web.loadUrl(uiUrl());
+        }
     }
 
     /** Updated UI in private storage if present, otherwise the one shipped in the APK. */
