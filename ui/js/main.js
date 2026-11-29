@@ -239,3 +239,33 @@
     $('home').classList.add('ready');
   }, 1400);
 })();
+
+// "Jeux rétro" set up by the console itself (shell 0.4.24+, RetroSetup.java):
+// RetroArch and its cores download in the background; a toast shows where it
+// is (the percentage is updated in place, every 10 %).
+(function () {
+  'use strict';
+  var M = window.maos;
+  var shownStep = -1, shownState = '';
+  window.maosRetroEvent = function (json) {
+    var e;
+    try { e = JSON.parse(json); } catch (err) { return; }
+    if (e.state === 'done') {
+      shownStep = -1;
+      M.showToast('<span>Les <b>jeux rétro</b> sont prêts</span>');
+    } else if (e.state === 'error') {
+      shownStep = -1;
+      M.showToast('<span>Jeux rétro : ' + M.esc(e.message || 'installation impossible') + '</span>');
+    } else {
+      var label = e.state === 'cores' ? 'Préparation des consoles' : 'Installation des jeux rétro';
+      var step = Math.floor((e.percent || 0) / 10);
+      var el = document.getElementById('retro-progress');
+      if (el && e.state !== shownState) el = null;   // a new step: a new toast
+      if (el && step === shownStep) return;
+      if (el) { el.textContent = (e.percent || 0) + ' %'; shownStep = step; return; }
+      shownStep = step;
+      shownState = e.state;
+      M.showToast('<span>' + label + '… <b id="retro-progress">' + (e.percent || 0) + ' %</b></span>', true);
+    }
+  };
+})();
