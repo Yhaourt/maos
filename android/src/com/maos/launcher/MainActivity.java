@@ -20,6 +20,7 @@ import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.provider.Settings;
 import android.view.Display;
+import android.view.KeyEvent;
 import android.view.View;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
@@ -66,20 +67,40 @@ public class MainActivity extends Activity {
         }
     };
 
-    // The phone's volume buttons (or a game) changed the media volume: the
-    // Volume slider in Paramètres follows. (Android's own broadcast, not in
-    // the public API but sent on every volume change.)
+    // The media volume changed (the phone's buttons, or a game): the Volume
+    // slider in Paramètres follows. Two ways in, as MIUI may not send the
+    // broadcast: Android's own (hidden) broadcast, and the volume keys seen
+    // by maOS itself (dispatchKeyEvent).
     private static final String VOLUME_CHANGED = "android.media.VOLUME_CHANGED_ACTION";
     private final BroadcastReceiver volumeReceiver = new BroadcastReceiver() {
         @Override
         public void onReceive(Context context, Intent intent) {
-            if (intent.getIntExtra("android.media.EXTRA_VOLUME_STREAM_TYPE", -1) != AudioManager.STREAM_MUSIC) return;
-            AudioManager am = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
-            int max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
-            int pct = max <= 0 ? 0 : Math.round(am.getStreamVolume(AudioManager.STREAM_MUSIC) * 100f / max);
-            web.evaluateJavascript("window.maosVolumeEvent && window.maosVolumeEvent(" + pct + ")", null);
+            int stream = intent.getIntExtra("android.media.EXTRA_VOLUME_STREAM_TYPE", AudioManager.STREAM_MUSIC);
+            if (stream == AudioManager.STREAM_MUSIC) sendVolume();
         }
     };
+    private final Runnable sendVolumeLater = this::sendVolume;
+
+    private int mediaVolume() {
+        AudioManager am = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+        int max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
+        return max <= 0 ? 0 : Math.round(am.getStreamVolume(AudioManager.STREAM_MUSIC) * 100f / max);
+    }
+
+    private void sendVolume() {
+        if (web != null) web.evaluateJavascript("window.maosVolumeEvent && window.maosVolumeEvent(" + mediaVolume() + ")", null);
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        boolean handled = super.dispatchKeyEvent(event);   // Android changes the volume (and shows its panel)
+        int key = event.getKeyCode();
+        if (key == KeyEvent.KEYCODE_VOLUME_UP || key == KeyEvent.KEYCODE_VOLUME_DOWN) {
+            handler.removeCallbacks(sendVolumeLater);
+            handler.postDelayed(sendVolumeLater, 120);   // once the new level is set
+        }
+        return handled;
+    }
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable periodicCheck = new Runnable() {
         @Override
@@ -288,16 +309,28 @@ public class MainActivity extends Activity {
             }
         }
 
-        /** 0.0 to 1.0, or a negative value to go back to the system brightness. */
+        /**
+         * 0.0 to 1.0, or a negative value to go back to the system brightness.
+         * A chosen level (0.05 and up) becomes the phone's own brightness, so
+         * games (RetroArch) and casting use it too; below that (the dark sleep
+         * screen) only maOS's window is dimmed, the phone's level stays.
+         */
         @JavascriptInterface
         public void setBrightness(final float value) {
             runOnUiThread(() -> {
+                boolean system = value >= 0.05f && Brightness.set(MainActivity.this, value);
                 WindowManager.LayoutParams lp = getWindow().getAttributes();
-                lp.screenBrightness = value < 0
+                lp.screenBrightness = value < 0 || system
                         ? WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
                         : Math.max(0.01f, Math.min(value, 1f));
                 getWindow().setAttributes(lp);
             });
+        }
+
+        /** The phone's brightness, 0.0 to 1.0 (the slider's start before any choice). */
+        @JavascriptInterface
+        public float getSystemBrightness() {
+            return Brightness.get(MainActivity.this);
         }
 
         // ------------------------------------------------------- Volume ----
