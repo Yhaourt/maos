@@ -22,7 +22,7 @@
       tile.setAttribute('role', 'option');
       tile.setAttribute('aria-label', app.name);
       tile.style.background = M.gradient(app);
-      tile.innerHTML = '<span class="tile-icon">' + app.icon + '</span>';
+      tile.innerHTML = '<span class="tile-icon">' + app.icon + '</span>' + M.appArt(app);
       tile.addEventListener('click', function () {
         if (selected === tile) M.openApp(app, tile); else select(tile, app.name);
       });

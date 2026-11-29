@@ -72,7 +72,7 @@
     lockApp.hidden = !app;
     if (app) {
       lockApp.style.background = M.gradient(app);
-      lockApp.innerHTML = '<span class="tile-icon">' + app.icon + '</span>';
+      lockApp.innerHTML = '<span class="tile-icon">' + app.icon + '</span>' + M.appArt(app);
     }
     setTaps(0);
     lockEl.hidden = false;

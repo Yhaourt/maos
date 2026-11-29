@@ -18,6 +18,8 @@
 //                'game'  -> retro game: RetroArch starts `game.rom` (a file in
 //                           /sdcard/maOS/roms on the console) with the
 //                           `game.core` emulator (fceumm = NES...)
+//   art          box art file in /sdcard/maOS/art on the console (never in maOS),
+//                shown on the tile; artPosition: its vertical crop (CSS %)
 //   preinstalled true -> already installed on a new console (none for now)
 //   system       true -> always installed, cannot be uninstalled, not listed
 //                in the Boutique, shown after the other apps
@@ -52,6 +54,7 @@ window.MAOS_APPS = [
     colors: ['#ffd84d', '#ffab1f'],
     open: 'game',
     game: { core: 'fceumm', rom: 'pacman.nes' },
+    art: 'pacman.png', artPosition: '20%',   // the title and Pac-Man's face
     icon: `<svg viewBox="0 0 40 40" fill="none">
       <path d="M20 20L37.3 10A20 20 0 1 0 37.3 30z" fill="white" opacity=".95"/>
       <circle cx="19" cy="9.5" r="3" fill="#ffab1f"/>
@@ -65,6 +68,7 @@ window.MAOS_APPS = [
     colors: ['#7ed492', '#2f9e5a'],
     open: 'game',
     game: { core: 'fceumm', rom: 'zelda.nes' },
+    art: 'zelda.png', artPosition: '50%',    // the shield and the title
     icon: `<svg viewBox="-1.75 -3.5 43.5 43.5" fill="none">
       <path d="M17.5 0h5v23h-5z" fill="white" opacity=".95"/>
       <path d="M17.5 0L20 -3.5 22.5 0z" fill="white"/>

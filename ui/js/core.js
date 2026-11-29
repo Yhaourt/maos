@@ -341,8 +341,18 @@
 
   // An app's icon: its gradient tile with the white drawing, at any size.
   M.gradient = function (app) { return 'linear-gradient(145deg, ' + app.colors[0] + ', ' + app.colors[1] + ')'; };
+  // Box art: a game may have `art`, an image kept on the console only (in
+  // /sdcard/maOS/art, like the ROMs: never in maOS itself). It covers the
+  // tile; if it is missing (or in a desktop browser) the drawn icon shows.
+  M.ART_DIR = 'file:///storage/emulated/0/maOS/art/';
+  M.appArt = function (app) {
+    if (!app.art || !M.bridge) return '';
+    return '<img class="tile-art" alt="" src="' + M.ART_DIR + M.esc(app.art) + '"' +
+      (app.artPosition ? ' style="object-position:50% ' + M.esc(app.artPosition) + '"' : '') +
+      ' onerror="this.parentNode.removeChild(this)">';
+  };
   M.appIcon = function (app, cls) {
     return '<span class="app-icon ' + (cls || '') + '" style="background:' + M.gradient(app) + '">' +
-      '<span class="tile-icon">' + app.icon + '</span></span>';
+      '<span class="tile-icon">' + app.icon + '</span>' + M.appArt(app) + '</span>';
   };
 })();
