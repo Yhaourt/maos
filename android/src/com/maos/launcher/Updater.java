@@ -35,6 +35,7 @@ final class Updater {
     }
 
     static final String REPO = "Yhaourt/maos";
+    static final String UNAVAILABLE = "unavailable";
     static final String TAG_PREFIX = "v";
 
     private final Context ctx;
@@ -86,11 +87,9 @@ final class Updater {
     }
 
     private void check() {
+        // No key: anonymous (a public repository needs none). A private one
+        // answers 404 then: "unavailable", in plain words on the console.
         String token = prefs().getString("githubToken", "");
-        if (token.isEmpty()) {
-            status("no-token", null, "Aucune clé GitHub configurée");
-            return;
-        }
         status("checking", null, null);
         try {
             HttpURLConnection c = open("https://api.github.com/repos/" + REPO + "/releases?per_page=20",
@@ -135,7 +134,8 @@ final class Updater {
             zip.delete();
             status("ready", installedVersion(), null);
         } catch (Exception e) {
-            status("error", null, e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName());
+            String m = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
+            status(UNAVAILABLE.equals(m) ? "unavailable" : "error", null, m);
         }
     }
 
@@ -212,13 +212,13 @@ final class Updater {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         c.setConnectTimeout(15000);
         c.setReadTimeout(30000);
-        c.setRequestProperty("Authorization", "Bearer " + token);
+        if (!token.isEmpty()) c.setRequestProperty("Authorization", "Bearer " + token);
         c.setRequestProperty("Accept", accept);
         c.setRequestProperty("User-Agent", "maOS");
         c.setRequestProperty("X-GitHub-Api-Version", "2022-11-28");
         int code = c.getResponseCode();
         if (code == 401 || code == 403) throw new IOException("GitHub refuse la clé (HTTP " + code + ")");
-        if (code == 404) throw new IOException("dépôt introuvable ou clé sans accès (HTTP 404)");
+        if (code == 404) throw new IOException(UNAVAILABLE);   // private repository, no key
         if (code >= 400) throw new IOException("GitHub a répondu HTTP " + code);
         return c;
     }
@@ -232,7 +232,7 @@ final class Updater {
         c.setInstanceFollowRedirects(false);
         c.setConnectTimeout(15000);
         c.setReadTimeout(60000);
-        c.setRequestProperty("Authorization", "Bearer " + token);
+        if (!token.isEmpty()) c.setRequestProperty("Authorization", "Bearer " + token);
         c.setRequestProperty("Accept", "application/octet-stream");
         c.setRequestProperty("User-Agent", "maOS");
         int code = c.getResponseCode();

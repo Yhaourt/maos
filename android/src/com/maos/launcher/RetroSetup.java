@@ -54,9 +54,12 @@ final class RetroSetup {
     private int failures;                        // in a row: the next try waits longer
     private final android.os.Handler handler = new android.os.Handler(android.os.Looper.getMainLooper());
 
+    private final SetupCover cover;
+
     RetroSetup(Activity activity, Listener listener) {
         this.activity = activity;
         this.listener = listener;
+        this.cover = new SetupCover(activity);
     }
 
     private SharedPreferences prefs() {
@@ -112,6 +115,7 @@ final class RetroSetup {
                 handler.postDelayed(this::ensure, wait);
                 event("error", -1, e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName());
             } finally {
+                cover.hide();
                 running = false;
             }
         }, "maos-retro").start();
@@ -129,6 +133,7 @@ final class RetroSetup {
         }
         note("RetroArch ready");
         grantStorage();
+        cover.show();                            // RetroArch's screens come and go below
         firstStart();
         for (int i = 0; i < CORES.length; i++) {
             String core = CORES[i];
@@ -281,6 +286,7 @@ final class RetroSetup {
         if (state.equals(lastState) && percent == lastPercent && message == null) return;
         lastState = state;
         lastPercent = percent;
+        if ("cores".equals(state) && percent >= 0) cover.progress(percent);
         try {
             JSONObject o = new JSONObject().put("state", state);
             if (percent >= 0) o.put("percent", percent);

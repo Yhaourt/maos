@@ -26,8 +26,9 @@
       case 'ready':                  // downloaded: running once maOS restarts
         return u.version === M.VERSION ? 'À jour' : 'Version ' + u.version + ' prête';
       case 'up-to-date': return 'À jour';
-      case 'no-token': return 'Clé GitHub manquante';
-      case 'error': return 'Erreur : ' + (u.message || 'inconnue');
+      case 'no-token':               // older shells
+      case 'unavailable': return 'Indisponibles pour le moment';
+      case 'error': return 'Impossible de vérifier (internet ?)';
       default: return '—';
     }
   }

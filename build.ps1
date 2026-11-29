@@ -134,6 +134,7 @@ if ($Install) {
   # maOS puts these settings back by itself at every start, no root needed.
   Run 'adb' @('shell', 'pm', 'grant', $pkg, 'android.permission.WRITE_SECURE_SETTINGS')
   Run 'adb' @('shell', 'appops', 'set', $pkg, 'WRITE_SETTINGS', 'allow')
+  Run 'adb' @('shell', 'appops', 'set', $pkg, 'SYSTEM_ALERT_WINDOW', 'allow')
   if ($Kiosk) {
     Step 'Kiosk mode: making maOS the device owner'
     $owners = & adb shell dumpsys device_policy | Select-String 'Device Owner'

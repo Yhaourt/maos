@@ -309,6 +309,8 @@ async function install() {
         // So maOS can put these settings back by itself at every start.
         `pm grant ${PKG} android.permission.WRITE_SECURE_SETTINGS`,
         `appops set ${PKG} WRITE_SETTINGS allow`,
+        // So maOS can cover the game player's screens while it prepares the games.
+        `appops set ${PKG} SYSTEM_ALERT_WINDOW allow`,
       ].join('; '));
       // Lighter phone: for this user only, nothing deleted, back on uninstall.
       const apps = $('lighten').checked && BLOAT[phone.brand];
