@@ -60,7 +60,7 @@
     sleepEl.classList.remove('unlocking');
     sleepEl.hidden = false;
     M.shellBrightness(0.02);
-    if (screenStays !== true && bridge && bridge.power && M.isRooted()) {
+    if (screenStays !== true && bridge && bridge.power && M.powerOptions().screen) {
       bridge.power(window.maosKey, 'screen');
     }
   }

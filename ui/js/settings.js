@@ -114,10 +114,10 @@
           ? '<div class="row"><span>Limiter la charge à ' + (limit || 80) + ' %</span>' +
               '<button class="switch' + (limit > 0 ? ' on' : '') + '" data-action="toggle-charge" role="switch" aria-checked="' + (limit > 0) + '"><span></span></button></div>'
           : '') +
-        (rooted() && bridge.power
-          ? '<div class="row row-button" data-action="power" data-what="reboot"><span>Console</span><span class="row-value">Redémarrer</span></div>' +
-            '<div class="row row-button" data-action="power" data-what="off"><span>Console</span><span class="row-value">Éteindre</span></div>'
-          : '');
+        (bridge && bridge.power && M.powerOptions().reboot
+          ? '<div class="row row-button" data-action="power" data-what="reboot"><span>Console</span><span class="row-value">Redémarrer</span></div>' : '') +
+        (bridge && bridge.power && M.powerOptions().off
+          ? '<div class="row row-button" data-action="power" data-what="off"><span>Console</span><span class="row-value">Éteindre</span></div>' : '');
     } },
     { id: 'maintenance', label: 'Maintenance', admin: true, render: function () {
       if (!kioskAvailable()) {

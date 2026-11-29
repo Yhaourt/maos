@@ -182,6 +182,15 @@
   // "09:05"
   M.hhmm = function (d) { return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
 
+  // Power options this console has (shell 0.4.26+): screen off and restart as
+  // device owner, switch off with root only. Older shells: root only.
+  M.powerOptions = function () {
+    var b = M.bridge;
+    if (b && b.powerOptions) { try { return JSON.parse(b.powerOptions()); } catch (e) { /* below */ } }
+    var r = M.isRooted();
+    return { screen: r, reboot: r, off: r };
+  };
+
   M.isRooted = function () { return !!(M.bridge && M.bridge.isRooted && M.bridge.isRooted()); };
 
   // ------------------------------------------------------------ Wi-Fi ----
