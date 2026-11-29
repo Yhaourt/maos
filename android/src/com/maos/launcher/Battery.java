@@ -42,6 +42,9 @@ final class Battery {
         "  sleep 60\n" +
         "done\n";
 
+    // The limit as last read or set: the UI asks for it without waiting for su.
+    private static volatile int cached = -1;
+
     /** At maOS start: the script is in place and running (rooted console only). */
     static void ensure() {
         new Thread(() -> {
@@ -50,28 +53,29 @@ final class Battery {
                 "[ -f " + DIR + "/charge_limit ] || echo " + DEFAULT_LIMIT + " > " + DIR + "/charge_limit",
                 "cat > " + SCRIPT + " <<'MAOS_EOF'\n" + SCRIPT_BODY + "MAOS_EOF",
                 "chmod 755 " + SCRIPT,
-                // Already running since boot? Otherwise start it now, detached.
-                // (a pid file: pgrep -f would find this very command line)
-                "kill -0 $(cat " + DIR + "/battery.pid 2>/dev/null) 2>/dev/null || (setsid sh " + SCRIPT + " </dev/null >/dev/null 2>&1 &)",
+                // Restart it, so a newer script takes over at once. (A pid file:
+                // pgrep -f would find this very command line.)
+                "kill $(cat " + DIR + "/battery.pid 2>/dev/null) 2>/dev/null",
+                "(setsid sh " + SCRIPT + " </dev/null >/dev/null 2>&1 &)",
+                "echo limit: $(cat " + DIR + "/charge_limit)",
                 "echo switches: $(ls /sys/class/power_supply/battery | grep -E 'charging_enabled|input_suspend')");
-            if (out != null) Log.i("maOS", "battery: " + out.trim());
+            if (out == null) return;
+            Log.i("maOS", "battery: " + out.trim());
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("limit: ([0-9]+)").matcher(out);
+            if (m.find()) cached = Integer.parseInt(m.group(1));
         }).start();
     }
 
-    /** Current limit in %, 0 when off, -1 when unavailable (not rooted). */
+    /** Current limit in %, 0 when off, -1 when unavailable (not rooted, or not read yet). */
     static int limit() {
-        String out = SystemSetup.Root.run("battery limit", "cat " + DIR + "/charge_limit 2>/dev/null || echo 0");
-        if (out == null) return -1;
-        try {
-            return Integer.parseInt(out.trim());
-        } catch (NumberFormatException e) {
-            return 0;
-        }
+        return cached;
     }
 
     /** 0 = off (charges to 100 %); the script picks it up within a minute. */
     static boolean setLimit(int percent) {
         int p = percent <= 0 ? 0 : Math.max(50, Math.min(percent, 100));
-        return SystemSetup.Root.run("battery set", "mkdir -p " + DIR, "echo " + p + " > " + DIR + "/charge_limit") != null;
+        if (SystemSetup.Root.run("battery set", "mkdir -p " + DIR, "echo " + p + " > " + DIR + "/charge_limit") == null) return false;
+        cached = p;
+        return true;
     }
 }

@@ -80,7 +80,7 @@ class Games {
     }
 
     private static boolean safeName(String s) {
-        return s != null && s.matches("[A-Za-z0-9_.()\\[\\] -]+") && !s.contains("..");
+        return s != null && s.matches("[A-Za-z0-9_.()\\[\\] -]+") && !s.contains("..") && !s.startsWith(".");   // not ".", not hidden
     }
 
     /** "ok", "no-retroarch" or "no-rom" (bad name). The ROM and the core live in

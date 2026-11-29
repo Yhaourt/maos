@@ -79,7 +79,7 @@ class Kiosk {
 
     void resume() {
         paused = false;
-        SystemSetup.maintenance(false);
+        if (isOwner()) SystemSetup.maintenance(false);   // as pause() did
         apply();
     }
 }

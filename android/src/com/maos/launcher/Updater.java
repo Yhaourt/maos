@@ -53,10 +53,6 @@ final class Updater {
         return ctx.getSharedPreferences("maos", Context.MODE_PRIVATE);
     }
 
-    boolean hasToken() {
-        return !prefs().getString("githubToken", "").isEmpty();
-    }
-
     void setToken(String token) {
         prefs().edit().putString("githubToken", token.trim()).apply();
     }
@@ -159,40 +155,49 @@ final class Updater {
         }
     }
 
-    /** True when a newer shell is being installed (maOS is about to restart). */
-    private boolean updateShell(JSONArray releases, String token) throws Exception {
-        JSONObject best = null;
-        String bestVersion = shellVersion();
-        for (int i = 0; i < releases.length(); i++) {
-            JSONObject r = releases.getJSONObject(i);
-            String tag = r.optString("tag_name", "");
-            if (r.optBoolean("draft") || r.optBoolean("prerelease") || !tag.startsWith(SHELL_TAG_PREFIX)) continue;
-            String v = tag.substring(SHELL_TAG_PREFIX.length());
-            if (compare(v, bestVersion) > 0) {
-                best = r;
-                bestVersion = v;
+    /**
+     * True when a newer shell is being installed (maOS is about to restart).
+     * A failed install is remembered, so it is not downloaded again and again,
+     * and never stops the UI update that follows.
+     */
+    private boolean updateShell(JSONArray releases, String token) {
+        try {
+            JSONObject best = null;
+            String bestVersion = shellVersion();
+            for (int i = 0; i < releases.length(); i++) {
+                JSONObject r = releases.getJSONObject(i);
+                String tag = r.optString("tag_name", "");
+                if (r.optBoolean("draft") || r.optBoolean("prerelease") || !tag.startsWith(SHELL_TAG_PREFIX)) continue;
+                String v = tag.substring(SHELL_TAG_PREFIX.length());
+                if (compare(v, bestVersion) > 0) {
+                    best = r;
+                    bestVersion = v;
+                }
             }
-        }
-        if (best == null) return false;
-        String assetUrl = null;
-        JSONArray assets = best.getJSONArray("assets");
-        for (int i = 0; i < assets.length(); i++) {
-            JSONObject a = assets.getJSONObject(i);
-            String name = a.optString("name");
-            if (name.startsWith("maos-shell-") && name.endsWith(".apk")) assetUrl = a.getString("url");
-        }
-        if (assetUrl == null || SystemSetup.Root.run("root check", "id") == null) return false;   // no apk, or not rooted
+            if (best == null || bestVersion.equals(prefs().getString("shellFailed", ""))) return false;
+            String assetUrl = null;
+            JSONArray assets = best.getJSONArray("assets");
+            for (int i = 0; i < assets.length(); i++) {
+                JSONObject a = assets.getJSONObject(i);
+                String name = a.optString("name");
+                if (name.startsWith("maos-shell-") && name.endsWith(".apk")) assetUrl = a.getString("url");
+            }
+            if (assetUrl == null || !SystemSetup.Root.available()) return false;   // no apk, or no root
 
-        status("downloading", bestVersion, "système");
-        File apk = download(assetUrl, token, "maos-shell.apk");
-        // Readable by the installer (root's "pm" reads the file itself).
-        apk.setReadable(true, false);
-        ctx.getCacheDir().setExecutable(true, false);
-        status("installing", bestVersion, "système");
-        String out = SystemSetup.Root.run("shell update", "pm install -r -t '" + apk.getAbsolutePath() + "' 2>&1");
-        // On success maOS is killed and restarted by Android before getting here.
-        apk.delete();
-        throw new IOException("installation du système refusée" + (out != null ? " : " + out.trim() : ""));
+            status("downloading", bestVersion, "système");
+            File apk = download(assetUrl, token, "maos-shell.apk");
+            // Readable by the installer (root's "pm" reads the file itself).
+            apk.setReadable(true, false);
+            ctx.getCacheDir().setExecutable(true, false);
+            status("installing", bestVersion, "système");
+            SystemSetup.Root.run("shell update", "pm install -r -t '" + apk.getAbsolutePath() + "'");
+            // On success maOS is killed and restarted by Android before getting here.
+            apk.delete();
+            prefs().edit().putString("shellFailed", bestVersion).apply();
+        } catch (Exception e) {
+            android.util.Log.i("maOS", "shell update failed: " + e);
+        }
+        return false;
     }
 
     // ----------------------------------------------------------- Network ----

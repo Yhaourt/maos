@@ -43,7 +43,8 @@ import java.security.SecureRandom;
  * Hardware info is exposed to the UI through the `MaOS` JavaScript bridge.
  *
  * Android gives that bridge to every frame, apps' iframes included. So the
- * methods that change the phone (kiosk, Wi-Fi) need a key that only
+ * methods that change the phone (kiosk, Wi-Fi, volume, brightness, games,
+ * saves, TV, power, battery) need a key that only
  * the maOS page receives (window.maosKey, injected into the main frame).
  */
 public class MainActivity extends Activity {
@@ -130,6 +131,14 @@ public class MainActivity extends Activity {
                 if (url != null && url.startsWith("file://")) {
                     view.evaluateJavascript("window.maosKey = '" + bridgeKey + "'", null);
                 }
+            }
+
+            // The maOS window only ever shows maOS: an app page in its frame
+            // (Elon...) cannot send the whole window elsewhere (top.location),
+            // which would leave the kiosk stuck on it.
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, android.webkit.WebResourceRequest request) {
+                return request.isForMainFrame() && !"file".equals(request.getUrl().getScheme());
             }
         });
         web.setWebChromeClient(new WebChromeClient());
@@ -259,7 +268,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
-        handler.removeCallbacks(periodicCheck);
+        handler.removeCallbacksAndMessages(null);   // periodic check, pending volume event
         unregisterReceiver(screenReceiver);
         unregisterReceiver(volumeReceiver);
         ((DisplayManager) getSystemService(Context.DISPLAY_SERVICE)).unregisterDisplayListener(castListener);
@@ -316,9 +325,19 @@ public class MainActivity extends Activity {
          * screen) only maOS's window is dimmed, the phone's level stays.
          */
         @JavascriptInterface
+        public void setBrightness(String key, final float value) {
+            applyBrightness(allowed(key), value);
+        }
+
+        /** Older UIs (no key): maOS's window only, never the phone's setting. */
+        @JavascriptInterface
         public void setBrightness(final float value) {
+            applyBrightness(false, value);
+        }
+
+        private void applyBrightness(boolean mayChangePhone, final float value) {
             runOnUiThread(() -> {
-                boolean system = value >= 0.05f && Brightness.set(MainActivity.this, value);
+                boolean system = mayChangePhone && value >= 0.05f && Brightness.set(MainActivity.this, value);
                 WindowManager.LayoutParams lp = getWindow().getAttributes();
                 lp.screenBrightness = value < 0 || system
                         ? WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
@@ -340,9 +359,7 @@ public class MainActivity extends Activity {
         /** Media volume, 0 to 100. */
         @JavascriptInterface
         public int getVolume() {
-            AudioManager am = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
-            int max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
-            return max <= 0 ? 0 : Math.round(am.getStreamVolume(AudioManager.STREAM_MUSIC) * 100f / max);
+            return mediaVolume();
         }
 
         /** Set the media volume, 0 to 100 (no Android volume panel). */
@@ -423,13 +440,8 @@ public class MainActivity extends Activity {
 
         // -------------------------------------------------------- Games ----
 
-        /** "ok", "no-retroarch" or "no-rom" (see Games.java). */
-        @JavascriptInterface
-        public String checkGame(String core, String rom, String profile) {
-            return games.check(core, rom, profile);
-        }
-
-        /** Start a retro game in RetroArch, with the profile's own saves; same answers as checkGame. */
+        /** Start a retro game in RetroArch, with the profile's own saves: "ok",
+         *  "no-retroarch", "no-rom" (see Games.check) or "denied" (wrong key). */
         @JavascriptInterface
         public String launchGame(String key, String core, String rom, String profile) {
             if (!allowed(key)) return "denied";
@@ -502,7 +514,9 @@ public class MainActivity extends Activity {
             new Thread(() -> {
                 String out = SystemSetup.Root.run("cast " + type,
                         "CLASSPATH=" + apk + " app_process /system/bin com.maos.launcher.CastHelper " + args);
-                rootEvent(type, out == null ? "error not rooted" : out.trim());
+                // Its answer is the last line (Android may print warnings before it).
+                String[] lines = out == null || out.trim().isEmpty() ? new String[0] : out.trim().split("\n");
+                rootEvent(type, lines.length == 0 ? "error not rooted" : lines[lines.length - 1].trim());
             }).start();
         }
 

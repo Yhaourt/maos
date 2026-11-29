@@ -142,6 +142,7 @@ class Wifi {
             if (results != null) {
                 for (ScanResult r : results) {
                     if (r.SSID == null || r.SSID.isEmpty()) continue;
+                    if (r.capabilities != null && r.capabilities.contains("WEP")) continue;   // old WEP: maOS joins WPA networks only
                     ScanResult b = best.get(r.SSID);
                     if (b == null || r.level > b.level) best.put(r.SSID, r);
                 }
@@ -167,7 +168,7 @@ class Wifi {
 
     private static boolean isSecure(ScanResult r) {
         String c = r.capabilities == null ? "" : r.capabilities;
-        return c.contains("WPA") || c.contains("WEP") || c.contains("SAE") || c.contains("PSK");
+        return c.contains("WPA") || c.contains("SAE") || c.contains("PSK");
     }
 
     /** Join a network (password empty for an open one). Progress comes as "status" events. */
@@ -194,6 +195,12 @@ class Wifi {
             int id = wm.addNetwork(conf);
             if (id == -1) return false;
             connecting = ssid;
+            // Out of range, refused...: after 30 s without a connection, give up.
+            new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
+                if (!ssid.equals(connecting)) return;
+                connecting = null;
+                listener.onEvent(statusEvent("timeout"));
+            }, 30000);
             wm.disconnect();
             boolean ok = wm.enableNetwork(id, true);
             wm.reconnect();

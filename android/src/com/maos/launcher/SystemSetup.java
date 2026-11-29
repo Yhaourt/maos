@@ -61,6 +61,7 @@ final class SystemSetup {
         java.util.List<String> all = new java.util.ArrayList<>(java.util.Arrays.asList(LANDSCAPE));
         for (String c : OTHERS) all.add(String.format(c, pkg));
         for (String p : FROZEN) all.add("pm disable-user --user 0 " + p + " >/dev/null 2>&1");
+        all.add("true");                       // a missing frozen app is not a failure
         Root.runAsync("system setup", all.toArray(new String[0]));
     }
 
@@ -77,23 +78,30 @@ final class SystemSetup {
             new Thread(() -> run(what, commands)).start();
         }
 
-        /** Blocking; returns the output, or null when root is unavailable. */
+        /** Blocking; returns the output (stderr included), or null when root is
+         *  unavailable, refused, or the last command failed. */
         static String run(String what, String... commands) {
             StringBuilder script = new StringBuilder();
             for (String c : commands) script.append(c).append('\n');
             try {
-                Process p = Runtime.getRuntime().exec(new String[] { "su", "-c", script.toString() });
+                Process p = new ProcessBuilder("su", "-c", script.toString()).redirectErrorStream(true).start();
                 java.io.InputStream in = p.getInputStream();
                 java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
                 byte[] buf = new byte[4096];
                 for (int n; (n = in.read(buf)) != -1; ) out.write(buf, 0, n);   // drain: su stops if its output is closed
                 int code = p.waitFor();
                 Log.i("maOS", what + ": su exit " + code);
-                return out.toString("UTF-8");
+                return code == 0 ? out.toString("UTF-8") : null;
             } catch (Exception e) {
                 Log.i("maOS", what + " skipped (not rooted): " + e);
                 return null;
             }
+        }
+
+        /** True when su really gives root (Magisk may refuse it). */
+        static boolean available() {
+            String out = run("root check", "id");
+            return out != null && out.contains("uid=0");
         }
     }
 }
