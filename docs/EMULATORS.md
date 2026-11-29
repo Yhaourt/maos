@@ -45,3 +45,11 @@ account). For development: Developer options › turn off "MIUI optimization",
 restart. For users, still open: how a Xiaomi QR console updates the Android
 shell itself (interface updates need no install). Candidates: Android's own
 "Install?" confirmation as a fallback, triggered from maOS.
+
+## Status
+
+- 2026-11-30, steps 1-2 done: the APK builds with LibretroDroid (2.4 MB, was 0.5 MB;
+  RetroArch alone is over 100 MB). On the Redmi Note 7, `GameActivity` downloaded
+  the gambatte core into private storage and Tobu Tobu Girl into
+  `Android/data/com.maos.launcher/files/roms`, and played it full screen with
+  sound. Spike controls only (plain circles). Next: step 3, maOS's controls.
