@@ -16,3 +16,6 @@ desktop.ini
 roms/
 emulator/
 art/
+
+# Console root: stock and Magisk-patched boot images (never committed)
+root/

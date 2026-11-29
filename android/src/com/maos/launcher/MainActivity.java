@@ -378,6 +378,39 @@ public class MainActivity extends Activity {
             return true;
         }
 
+        /** True when the console is rooted: maOS can connect the TV itself. */
+        @JavascriptInterface
+        public boolean canCastDirect() {
+            for (String p : new String[] { "/sbin/su", "/system/bin/su", "/system/xbin/su" }) {
+                if (new File(p).exists()) return true;
+            }
+            return false;
+        }
+
+        /** Connect the TV without Android's list (root, see CastHelper). The
+         *  answer comes as maosCastEvent("connected <name>" / "none" / "choose" / "error ..."). */
+        @JavascriptInterface
+        public boolean castDirect(String key) {
+            if (!allowed(key)) return false;
+            final String apk = getPackageCodePath();
+            new Thread(() -> {
+                String line;
+                try {
+                    Process p = Runtime.getRuntime().exec(new String[] { "su", "-c",
+                            "CLASSPATH=" + apk + " app_process /system/bin com.maos.launcher.CastHelper" });
+                    java.io.BufferedReader out = new java.io.BufferedReader(new java.io.InputStreamReader(p.getInputStream()));
+                    line = out.readLine();
+                    p.waitFor();
+                } catch (Exception e) {
+                    line = null;
+                }
+                final String result = line == null ? "error" : line;
+                runOnUiThread(() -> web.evaluateJavascript(
+                        "window.maosCastEvent && window.maosCastEvent(" + JSONObject.quote(result) + ")", null));
+            }).start();
+            return true;
+        }
+
         /** Stop mirroring, right from maOS (Android lets any app end it). */
         @JavascriptInterface
         public boolean stopCast(String key) {
