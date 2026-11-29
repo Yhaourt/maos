@@ -1,22 +1,9 @@
 /* maOS installer: the console's look (same colours, Inter, roundness),
    for a computer screen. */
 
-@font-face { font-family: 'Inter'; src: url('../ui/fonts/Inter-Regular.woff2') format('woff2'); font-weight: 400; }
-@font-face { font-family: 'Inter'; src: url('../ui/fonts/Inter-Medium.woff2') format('woff2'); font-weight: 500; }
-@font-face { font-family: 'Inter'; src: url('../ui/fonts/Inter-SemiBold.woff2') format('woff2'); font-weight: 600; }
+@import url("../ui/css/brand.css");     /* colours, Inter, motion: shared with the console */
 
 :root {
-  --bg: #f4f5f8;
-  --surface: #ffffff;
-  --surface-2: #eef0f4;
-  --text: #1d2028;
-  --text-2: #6b7080;
-  --text-3: #a4a8b4;
-  --line: rgba(29, 32, 40, 0.09);
-  --line-strong: rgba(29, 32, 40, 0.14);
-  --accent: #36b9e8;
-  --danger: #ef5a5a;
-  --ok: #34c27a;
   --s1: 8px;
   --s2: 16px;
   --s3: 24px;
@@ -24,7 +11,6 @@
   --s5: 48px;
   --r-s: 12px;
   --r-m: 20px;
-  --ease: cubic-bezier(.22, 1, .36, 1);
 }
 
 * { box-sizing: border-box; }
@@ -32,12 +18,12 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font: 400 16px/1.5 'Inter', system-ui, sans-serif;
+  font: 400 16px/1.5 var(--font);
   -webkit-font-smoothing: antialiased;
 }
 
 .wizard { max-width: 720px; margin: 0 auto; padding: var(--s5) var(--s3); }
-.brand { display: flex; align-items: center; margin-bottom: var(--s5); font-size: 28px; font-weight: 500; letter-spacing: -0.03em; }
+.brand { display: flex; color: inherit; text-decoration: none; width: max-content; align-items: center; margin-bottom: var(--s5); font-size: 28px; font-weight: 500; letter-spacing: -0.03em; }
 .logo { width: 30px; height: 30px; margin-right: var(--s1); fill: var(--text); }
 .logo-a { fill: var(--accent); }
 .word b { font-weight: 500; color: var(--accent); }
@@ -49,7 +35,7 @@ h1 { margin: 0 0 var(--s2); font-size: 32px; font-weight: 600; letter-spacing: -
 h2 { margin: var(--s4) 0 var(--s2); color: var(--text-3); font-size: 13px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
 .lead { margin: 0 0 var(--s3); color: var(--text-2); font-size: 18px; }
 .hint { margin: var(--s2) 0 0; color: var(--text-3); font-size: 14px; }
-.warn { margin: var(--s3) 0; padding: var(--s2); border-radius: var(--r-s); background: #fff1f1; color: #b13a3a; }
+.warn { margin: var(--s3) 0; padding: var(--s2); border-radius: var(--r-s); background: #fff1f1; color: var(--danger-text); }
 
 .checklist { margin: 0 0 var(--s4); padding: var(--s3) var(--s3) var(--s3) var(--s5); border-radius: var(--r-m); background: var(--surface); border: 1px solid var(--line); }
 .checklist li + li { margin-top: var(--s1); }
@@ -91,14 +77,14 @@ h2 { margin: var(--s4) 0 var(--s2); color: var(--text-3); font-size: 13px; font-
 .log li { padding: 6px 0; color: var(--text-2); }
 .log li::before { content: '•'; margin-right: var(--s1); color: var(--text-3); }
 .log li.ok::before { content: '✓'; color: var(--ok); }
-.log li.err { color: #b13a3a; }
+.log li.err { color: var(--danger-text); }
 .log li.err::before { content: '✕'; color: var(--danger); }
 
 .drop { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 200px; padding: var(--s4); border-radius: var(--r-m); border: 2px dashed var(--line-strong); background: var(--surface); color: var(--text-2); font-size: 18px; }
-.drop.over { border-color: var(--accent); background: #eef9fd; }
+.drop.over { border-color: var(--accent); background: var(--accent-soft); }
 .drop .btn { margin-top: var(--s2); }
 .status { min-height: 24px; margin: var(--s2) 0 0; color: var(--text-2); }
-.status.error { color: #b13a3a; }
+.status.error { color: var(--danger-text); }
 .uninstall { margin-top: var(--s5); padding-top: var(--s3); border-top: 1px solid var(--line); }
 .uninstall .module + .module { margin-top: var(--s1); }
 .btn.danger { border-color: transparent; background: var(--danger); color: #fff; font-weight: 600; }
@@ -111,7 +97,7 @@ h2 { margin: var(--s4) 0 var(--s2); color: var(--text-3); font-size: 13px; font-
 .label { margin: var(--s4) 0 var(--s2); color: var(--text-2); font-weight: 500; }
 .chips { display: flex; flex-wrap: wrap; }
 .chip { margin: 0 var(--s1) var(--s1) 0; height: 40px; padding: 0 var(--s2); border-radius: 999px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--text); font: inherit; cursor: pointer; }
-.chip.active { border-color: var(--accent); background: #eef9fd; color: #1d7fa6; font-weight: 500; }
+.chip.active { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-text); font-weight: 500; }
 .howto { margin: var(--s3) 0 0; padding: var(--s3) var(--s3) var(--s3) var(--s5); border-radius: var(--r-m); background: var(--surface); border: 1px solid var(--line); }
 .howto li + li { margin-top: var(--s2); }
 .howto b { font-weight: 600; }
@@ -125,6 +111,6 @@ h2 { margin: var(--s4) 0 var(--s2); color: var(--text-3); font-size: 13px; font-
 .menu-item b { color: var(--text); font-size: 17px; font-weight: 500; }
 .menu-item:hover { border-color: var(--line-strong); background: var(--surface-2); }
 .menu-item.danger { margin-top: var(--s3); }
-.menu-item.danger b { color: #b13a3a; }
-.ask { margin: var(--s3) 0 0; padding: var(--s2) var(--s3); border-radius: var(--r-m); background: #eef9fd; color: #1d7fa6; font-weight: 500; }
+.menu-item.danger b { color: var(--danger-text); }
+.ask { margin: var(--s3) 0 0; padding: var(--s2) var(--s3); border-radius: var(--r-m); background: var(--accent-soft); color: var(--accent-text); font-weight: 500; }
 .actions .btn + .btn { margin-left: var(--s1); }

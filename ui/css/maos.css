@@ -2,21 +2,11 @@
    of heavy shadows. Written for the phone's WebView 83: no `inset`, no
    flexbox `gap`, no `:focus-visible`. */
 
-/* Inter (SIL Open Font License, see fonts/LICENSE-Inter.txt), shipped with maOS. */
-@font-face { font-family: 'Inter'; src: url('../fonts/Inter-Regular.woff2') format('woff2'); font-weight: 400; font-style: normal; font-display: block; }
-@font-face { font-family: 'Inter'; src: url('../fonts/Inter-Medium.woff2') format('woff2'); font-weight: 500; font-style: normal; font-display: block; }
-@font-face { font-family: 'Inter'; src: url('../fonts/Inter-SemiBold.woff2') format('woff2'); font-weight: 600; font-style: normal; font-display: block; }
+/* Colours, Inter (SIL Open Font License, see fonts/LICENSE-Inter.txt) and motion:
+   brand.css, shared with the installer and the site. */
+@import url("brand.css");
 
 :root {
-  --bg: #f4f5f8;
-  --surface: #ffffff;
-  --surface-2: #eef0f4;
-  --text: #1d2028;
-  --text-2: #6b7080;
-  --text-3: #a4a8b4;
-  --line: rgba(29, 32, 40, 0.09);
-  --line-strong: rgba(29, 32, 40, 0.14);
-  --accent: #36b9e8;
   --tile-shadow: 0 14px 28px -14px rgba(29, 32, 40, 0.30), 0 2px 5px rgba(29, 32, 40, 0.05);
 
   --m: 5.5vw;                         /* one margin for every edge */
@@ -44,8 +34,6 @@
   --r-l: 6vh;                         /* sheets, banners */
   --h-btn: 8.4vh;                     /* every button with a label */
   --h-btn-s: 7vh;                     /* a button inside a row or a card */
-  --ease: cubic-bezier(.22, 1, .36, 1);
-  --font: 'Inter', Roboto, system-ui, -apple-system, 'Segoe UI', sans-serif;
 }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }

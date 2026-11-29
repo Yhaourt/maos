@@ -1,0 +1,29 @@
+/* brand.css: the maOS look, shared by the console (ui/css/maos.css), the
+   installer and the showcase site (site/). Direction "Doux": light, calm,
+   one colour (the blue of the logo's top dot), Inter, very rounded.
+   Colours, fonts and motion only: sizes live with each screen (the console
+   is sized in vh for a phone held sideways, the sites in px).
+   Change a colour here and it changes everywhere. */
+
+@font-face { font-family: 'Inter'; src: url('../fonts/Inter-Regular.woff2') format('woff2'); font-weight: 400; font-style: normal; font-display: block; }
+@font-face { font-family: 'Inter'; src: url('../fonts/Inter-Medium.woff2') format('woff2'); font-weight: 500; font-style: normal; font-display: block; }
+@font-face { font-family: 'Inter'; src: url('../fonts/Inter-SemiBold.woff2') format('woff2'); font-weight: 600; font-style: normal; font-display: block; }
+
+:root {
+  --bg: #f4f5f8;                      /* the page */
+  --surface: #ffffff;                 /* tiles, cards */
+  --surface-2: #eef0f4;               /* quiet fills, pressed */
+  --text: #1d2028;
+  --text-2: #6b7080;                  /* secondary */
+  --text-3: #a4a8b4;                  /* hints, captions */
+  --line: rgba(29, 32, 40, 0.09);
+  --line-strong: rgba(29, 32, 40, 0.14);
+  --accent: #36b9e8;                  /* the logo's top dot: selection, main action */
+  --accent-soft: #eef9fd;             /* a light wash of it */
+  --accent-text: #1d7fa6;             /* text on that wash */
+  --danger: #ef5a5a;
+  --danger-text: #b13a3a;
+  --ok: #34c27a;
+  --ease: cubic-bezier(.22, 1, .36, 1);
+  --font: 'Inter', Roboto, system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
