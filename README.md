@@ -18,6 +18,7 @@ new versions whenever you want; consoles download them by themselves.
 | `release.ps1`     | Publishes a new UI version as a GitHub Release               |
 | `phone/`          | Phone preparation (MIUI debloat)                             |
 | `tools/serve.ps1` | Tiny local web server to preview the UI on the PC            |
+| `tools/games.ps1` | Names the retro games' files and copies them to the console |
 
 ## How it works
 
@@ -78,6 +79,27 @@ powershell -ExecutionPolicy Bypass -File tools/serve.ps1 -Port 8081 -Root ui
 ```
 
 Then open `http://localhost:8081/`.
+
+## Retro games
+
+Games run in RetroArch (installed next to maOS, allowed in kiosk mode). Each
+game is an entry of `ui/js/apps.js` with `open: 'game'` and its files, all
+named after its id and kept out of git:
+
+| File                | On the console              | Content                                   |
+|---------------------|-----------------------------|-------------------------------------------|
+| `roms/<id>.nes`     | `/sdcard/maOS/roms`         | The game (.nes, .smc, .gb...)             |
+| `roms/<id>.ips`     | `/sdcard/maOS/roms`         | Optional patch (e.g. French translation)  |
+| `art/<id>.png`      | `/sdcard/maOS/art`          | Box art shown on the tile                 |
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools/games.ps1 -Rename "Some Game (Europe).nes" -Id somegame
+powershell -ExecutionPolicy Bypass -File tools/games.ps1
+```
+
+The first renames a dropped file to the rule; the second checks every name and
+copies `roms/` and `art/` to the console. Each profile has its own saves
+(`/sdcard/maOS/saves/<profile>`).
 
 ## Phone preparation
 
