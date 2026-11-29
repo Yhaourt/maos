@@ -106,6 +106,8 @@ if ($Install) {
   # Games (RetroArch) follow the system rotation: landscape, like maOS.
   Run 'adb' @('shell', 'settings', 'put', 'system', 'accelerometer_rotation', '0')
   Run 'adb' @('shell', 'settings', 'put', 'system', 'user_rotation', '1')
+  # Even screens that ask for portrait (Android's Cast list, its settings) stay landscape.
+  Run 'adb' @('shell', 'wm', 'set-fix-to-user-rotation', 'enabled')
   if ($Kiosk) {
     Step 'Kiosk mode: making maOS the device owner'
     $owners = & adb shell dumpsys device_policy | Select-String 'Device Owner'
