@@ -50,6 +50,7 @@ class Wifi {
             String action = intent.getAction();
             if (WifiManager.SCAN_RESULTS_AVAILABLE_ACTION.equals(action)) {
                 listener.onEvent(scanEvent());
+                keepOnTwoGhz();
             } else if (WifiManager.SUPPLICANT_STATE_CHANGED_ACTION.equals(action)
                     && intent.getIntExtra(WifiManager.EXTRA_SUPPLICANT_ERROR, 0) == WifiManager.ERROR_AUTHENTICATING) {
                 listener.onEvent(statusEvent("wrong-password"));
@@ -188,6 +189,8 @@ class Wifi {
             } else {
                 conf.preSharedKey = "\"" + password + "\"";
             }
+            String twoGhz = twoGhzBssid(ssid);
+            if (twoGhz != null) conf.BSSID = twoGhz;
             int id = wm.addNetwork(conf);
             if (id == -1) return false;
             connecting = ssid;
@@ -201,6 +204,49 @@ class Wifi {
             connecting = null;
             return false;
         }
+    }
+
+    // ------------------------------------------------------------ 2.4 GHz ----
+    // Screen mirroring (Miracast) opens a Wi-Fi Direct link on the channel the
+    // console is on, and this phone's chip cannot open it on 5 GHz. So when a
+    // box broadcasts the same name on both bands, maOS stays on its 2.4 GHz
+    // access point (pinned by BSSID). Speed is plenty for maOS.
+
+    /** BSSID of the strongest 2.4 GHz access point named `ssid`, when that name is also on 5 GHz. */
+    private String twoGhzBssid(String ssid) {
+        List<ScanResult> results = wm.getScanResults();
+        if (results == null) return null;
+        ScanResult best = null;
+        boolean fiveGhz = false;
+        for (ScanResult r : results) {
+            if (!ssid.equals(r.SSID)) continue;
+            if (r.frequency > 4900) fiveGhz = true;
+            else if (r.frequency < 2500 && (best == null || r.level > best.level)) best = r;
+        }
+        return fiveGhz && best != null ? best.BSSID : null;
+    }
+
+    /** Connected on 5 GHz to a network maOS saved: move it to the 2.4 GHz access point. */
+    private void keepOnTwoGhz() {
+        try {
+            WifiInfo info = wm.getConnectionInfo();
+            if (info == null || info.getNetworkId() == -1 || info.getFrequency() < 4900) return;
+            String bssid = twoGhzBssid(unquote(info.getSSID()));
+            if (bssid == null) return;
+            List<WifiConfiguration> known = wm.getConfiguredNetworks();
+            if (known == null) return;
+            for (WifiConfiguration c : known) {
+                if (c.networkId != info.getNetworkId()) continue;
+                if (bssid.equalsIgnoreCase(c.BSSID)) return;   // already pinned
+                c.BSSID = bssid;
+                if (wm.updateNetwork(c) == -1) return;           // not maOS's own entry
+                wm.disconnect();
+                wm.enableNetwork(c.networkId, true);
+                wm.reconnect();
+                wm.saveConfiguration();
+                return;
+            }
+        } catch (Exception e) { /* keep the current connection */ }
     }
 
     /** Leave the current network and stay off it (no automatic reconnection). */
