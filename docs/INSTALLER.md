@@ -78,3 +78,20 @@ then the touch controls (in the APK). Tested from scratch on the console.
 Next:
 host it (GitHub Pages) once the repo is public, with the APK from the
 releases.
+
+## Without root (shell 0.4.26)
+
+What a phone installed by the installer gets, no root and no unlocked
+bootloader:
+
+| Feature | How |
+|---|---|
+| Landscape, location, wireless display kept at every start | permission `WRITE_SECURE_SETTINGS` + appop `WRITE_SETTINGS`, granted by the installer (SystemSetup.java) |
+| Fewer background apps (fluidity) | installer step "Alléger le téléphone": `pm uninstall -k --user 0` of `brands.js` (Xiaomi for now), reversible |
+| Real sleep, restart | device owner: `lockNow()`, `reboot()` (Owner.java) |
+| maOS and RetroArch updates without a cable | device owner: silent `PackageInstaller` install (Owner.java; maOS is test-only, so `INSTALL_ALLOW_TEST` is set) |
+| TV | Android's Cast list, then back to maOS; stop from maOS |
+
+Root only: TV connected in one tap (CastHelper), battery charge limit,
+switching off. The maOS self-update without root is not tested yet (this
+console is rooted, root goes first).
