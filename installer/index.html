@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Installer maOS</title>
+  <link rel="icon" href="../ui/icon.svg">
+  <link rel="stylesheet" href="installer.css">
+</head>
+<body>
+  <!-- maOS installer: turns an Android phone into a maOS console, from the
+       browser (WebUSB). See docs/INSTALLER.md and installer.js. -->
+  <main class="wizard">
+    <header class="brand">
+      <svg class="logo" viewBox="0 0 40 40" aria-hidden="true"><circle class="logo-a" cx="20" cy="8" r="6"/><circle cx="8" cy="20" r="6"/><circle cx="32" cy="20" r="6"/><circle cx="20" cy="32" r="6"/></svg>
+      <span class="word">ma<b>OS</b></span>
+      <span class="tag">Installateur</span>
+    </header>
+
+    <!-- 1. Welcome -->
+    <section class="step" id="step-welcome">
+      <h1>Donnez une seconde vie à un vieux téléphone</h1>
+      <p class="lead">maOS transforme un téléphone Android en console de jeux familiale :
+        on l'allume, on choisit son profil, on joue.</p>
+      <ol class="checklist">
+        <li>Un téléphone Android 10 ou plus récent, <b>sans compte</b> (ni Google, ni autre).</li>
+        <li>Le <b>mode développeur</b> et le <b>débogage USB</b> activés sur le téléphone.</li>
+        <li>Un câble USB qui transfère les données, et Chrome ou Edge sur l'ordinateur.</li>
+      </ol>
+      <p class="warn" id="no-webusb" hidden>Ce navigateur ne peut pas parler au téléphone :
+        ouvrez cette page dans <b>Chrome</b> ou <b>Edge</b>.</p>
+      <button class="btn primary" id="connect">Brancher le téléphone</button>
+      <p class="hint">Sur le téléphone, acceptez « Autoriser le débogage USB » (cochez « Toujours »).</p>
+    </section>
+
+    <!-- 2. The phone -->
+    <section class="step" id="step-phone" hidden>
+      <h1>Votre téléphone</h1>
+      <dl class="facts" id="facts"></dl>
+      <p class="warn" id="phone-warn" hidden></p>
+
+      <h2>Modules</h2>
+      <div class="modules">
+        <label class="module"><input type="checkbox" data-module="retro" checked><span><b>Jeux rétro</b>
+          Vos jeux NES, Game Boy, Mega Drive… (RetroArch doit être installé)</span></label>
+        <label class="module"><input type="checkbox" data-module="freeGames" checked><span><b>Jeux gratuits</b>
+          Des jeux libres à télécharger dans la Boutique</span></label>
+        <label class="module"><input type="checkbox" data-module="apps" checked><span><b>Applis perso</b>
+          Vos propres applis web (une adresse sur votre réseau)</span></label>
+        <label class="module"><input type="checkbox" data-module="cast" checked><span><b>Diffusion télé</b>
+          L'écran de la console sur une télévision</span></label>
+        <label class="module"><input type="checkbox" id="kiosk" checked><span><b>Verrouiller sur maOS</b>
+          Le téléphone ne montre plus que maOS (mode kiosque)</span></label>
+      </div>
+
+      <h2>Applis perso</h2>
+      <div id="apps"></div>
+      <button class="btn" id="add-app">Ajouter une appli</button>
+
+      <div class="actions">
+        <button class="btn primary" id="install">Installer maOS</button>
+      </div>
+    </section>
+
+    <!-- 3. Install -->
+    <section class="step" id="step-install" hidden>
+      <h1 id="install-title">Installation…</h1>
+      <div class="bar"><span id="bar"></span></div>
+      <ol class="log" id="log"></ol>
+      <div class="actions"><button class="btn primary" id="to-games" hidden>Ajouter des jeux</button></div>
+    </section>
+
+    <!-- 4. Games -->
+    <section class="step" id="step-games" hidden>
+      <h1>Vos jeux</h1>
+      <p class="lead">Glissez ici vos fichiers de jeux (.nes, .gb, .gbc, .md, .sms, .gg) et
+        leurs jaquettes (.png du même nom). Ils apparaissent tout seuls dans maOS.</p>
+      <div class="drop" id="drop">
+        <span>Déposez vos jeux ici</span>
+        <button class="btn" id="pick">ou choisissez des fichiers</button>
+        <input type="file" id="files" multiple hidden>
+      </div>
+      <ol class="log" id="games-log"></ol>
+      <p class="hint">Seuls les jeux que vous possédez légalement. maOS n'en fournit aucun.</p>
+    </section>
+  </main>
+
+  <script type="module" src="installer.js"></script>
+</body>
+</html>

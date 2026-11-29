@@ -60,7 +60,7 @@ try {
 
       if ($method -ne 'GET' -and $method -ne 'HEAD') {
         Send-Response $stream 405 'Method Not Allowed' 'text/plain' ([System.Text.Encoding]::UTF8.GetBytes('Method not allowed'))
-      } elseif (-not $file.StartsWith($root) -or -not (Test-Path $file -PathType Leaf)) {
+      } elseif (-not $file.StartsWith($root) -or $file -match '[\\/](keystore|\.git|root|console)[\\/]' -or -not (Test-Path $file -PathType Leaf)) {   # never the signing key, git, boot images or the console's config
         Send-Response $stream 404 'Not Found' 'text/plain' ([System.Text.Encoding]::UTF8.GetBytes('Not found'))
       } else {
         $ext = [System.IO.Path]::GetExtension($file).ToLower()
