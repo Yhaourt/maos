@@ -89,7 +89,6 @@
 
   function card(app) {
     return '<div class="store-card" data-detail="' + app.id + '">' + M.appIcon(app) +
-      '<small>' + M.esc(app.category || 'Application') + '</small>' +
       '<strong>' + M.esc(app.name) + '</strong>' +
       getButton(app) + '</div>';
   }
@@ -117,8 +116,18 @@
       content.innerHTML = detail(app);
     } else {
       detailId = null;
-      content.innerHTML = '<h2 class="section-title">Toutes les applications</h2>' +
-        '<div class="store-row">' + M.CATALOG.filter(function (a) { return !a.system; }).map(card).join('') + '</div>';
+      // One row per category (Compagnon, NES, Game Boy...), in catalog order.
+      var groups = [];
+      M.CATALOG.filter(function (a) { return !a.system; }).forEach(function (a) {
+        var name = a.category || 'Applications';
+        var g = groups.filter(function (x) { return x.name === name; })[0];
+        if (!g) groups.push(g = { name: name, apps: [] });
+        g.apps.push(a);
+      });
+      content.innerHTML = groups.map(function (g) {
+        return '<section class="store-group"><h2 class="section-title">' + M.esc(g.name) + '</h2>' +
+          '<div class="store-row">' + g.apps.map(card).join('') + '</div></section>';
+      }).join('');
     }
     content.scrollTop = 0;
   }

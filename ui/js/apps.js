@@ -140,4 +140,4 @@ window.MAOS_APPS = [
 ];
 
 // Empty slots shown after the installed apps, so the shelf keeps its shape.
-window.MAOS_EMPTY_SLOTS = 4;
+window.MAOS_EMPTY_SLOTS = 3;

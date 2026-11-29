@@ -21,7 +21,8 @@
 
   --m: 5.5vw;                         /* one margin for every edge */
   --gap: 2.4vw;                       /* between shelf tiles and dock buttons */
-  --tile: min(44vh, 26vw);
+  --tile: min(44vh, 26vw);            /* a big tile (lock screen) */
+  --shelf-tile: 25vh;                 /* home: two rows of these */
   --radius-tile: calc(var(--tile) * 0.22);
   --radius-pill: 999px;
   --ease: cubic-bezier(.22, 1, .36, 1);
@@ -217,25 +218,28 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 /* Full-bleed scroller: its padding gives the ring and the shadows room, so
    nothing is clipped; the first tile still lines up with the margin. */
 .tiles {
-  display: flex;
+  display: grid;
+  grid-auto-flow: column;              /* two rows, filled column by column */
+  grid-template-rows: repeat(2, var(--shelf-tile));
+  grid-auto-columns: max-content;
+  grid-gap: 2.6vh var(--gap);
   overflow-x: auto;
   overflow-y: hidden;
-  padding: 4vh var(--m) 6vh;
-  margin-bottom: -3vh;
+  padding: 2.4vh var(--m) 4vh;
+  margin-bottom: -2vh;
   scroll-snap-type: x mandatory;
   scroll-padding-left: var(--m);
   scrollbar-width: none;
 }
 .tiles::-webkit-scrollbar { display: none; }
-.tiles > * + * { margin-left: var(--gap); }
-.tiles::after { content: ''; flex: none; width: var(--m); }   /* right margin at the end */
+.tiles-end { grid-row: 1 / span 2; width: var(--m); }   /* right margin at the end */
 
 .tile {
   position: relative;
   flex: none;
-  width: var(--tile);
-  height: var(--tile);
-  border-radius: var(--radius-tile);
+  width: var(--shelf-tile);
+  height: var(--shelf-tile);
+  border-radius: calc(var(--shelf-tile) * 0.22);
   scroll-snap-align: start;
   display: flex;
   align-items: center;
@@ -654,7 +658,9 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   min-height: 0;
   padding: 4vh var(--m) 5vh;
   overflow-y: auto;
+  scrollbar-width: none;
 }
+.page-scroll::-webkit-scrollbar { display: none; }
 
 /* An app's icon outside the shelf: same gradient tile, any size. */
 .app-icon {
@@ -696,23 +702,17 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 }
 .get-label { position: relative; }
 
-/* Catalog: one row of cards that scrolls sideways, like the home shelf,
-   centred in the page. The row runs edge to edge; its padding keeps the
-   first card on the margin and gives the shadows room. */
-#store-content.store-list {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  padding-left: 0;
-  padding-right: 0;
-}
-.store-list > .section-title { margin: 0 var(--m) 2.4vh; }
+/* Catalog: one section per category, each a row of cards that scrolls
+   sideways like the home shelf; the page scrolls down through categories.
+   Rows run edge to edge; their padding keeps the first card on the margin. */
+#store-content.store-list { padding-left: 0; padding-right: 0; }
+.store-group + .store-group { margin-top: 2.6vh; }
+.store-list .section-title { margin: 0 var(--m) 1.6vh; }
 .store-row {
   display: flex;
-  flex: none;
   overflow-x: auto;
   overflow-y: hidden;
-  padding: 1vh var(--m) 2vh;
+  padding: 0.6vh var(--m) 1.4vh;
   scroll-snap-type: x mandatory;
   scroll-padding-left: var(--m);
   scrollbar-width: none;
@@ -722,13 +722,13 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .store-row::after { content: ''; flex: none; width: var(--m); }   /* right margin at the end */
 .store-card {
   flex: none;
-  width: 46vh;
+  width: 32vh;
   scroll-snap-align: start;
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 5vh 4vh 4.4vh;
-  border-radius: 5vh;
+  padding: 3.4vh 3vh 3vh;
+  border-radius: 4.4vh;
   border: 1px solid var(--line);
   background: var(--surface);
   text-align: center;
@@ -736,19 +736,18 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   transition: transform 0.25s var(--ease);
 }
 .store-card:active { transform: scale(0.98); }
-.store-card .app-icon { width: 24vh; height: 24vh; }
-.store-card small { margin-top: 3.4vh; color: var(--accent); font-size: 3vh; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
+.store-card .app-icon { width: 19vh; height: 19vh; }
 .store-card strong {
   max-width: 100%;
-  margin: 0.6vh 0 3.4vh;
+  margin: 2.4vh 0 2.4vh;
   overflow: hidden;
-  font-size: 4.8vh;
+  font-size: 4vh;
   font-weight: 600;
   letter-spacing: -0.015em;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-.store-card .get-btn { width: 100%; min-width: 0; }
+.store-card .get-btn { width: 100%; min-width: 0; height: 7.6vh; font-size: 3.4vh; }
 
 /* One app's page: big icon on the left, details on the right. */
 .store-detail { display: flex; align-items: center; min-height: 100%; }
@@ -772,20 +771,20 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 /* Library: every installed app, as tiles with their name. */
 .library-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, 30vh);
-  grid-gap: 4vh 3vw;
+  grid-template-columns: repeat(auto-fill, 24vh);   /* many games: denser grid */
+  grid-gap: 3.4vh 2.4vw;
 }
 .library-item {
   display: flex;
   flex-direction: column;
   align-items: center;
-  font-size: 3.9vh;
+  font-size: 3.4vh;
   font-weight: 500;
   position: relative;
 }
-.library-item .app-icon { width: 30vh; height: 30vh; transition: transform 0.25s var(--ease); }
+.library-item .app-icon { width: 24vh; height: 24vh; transition: transform 0.25s var(--ease); }
 .library-item:active .app-icon { transform: scale(0.96); }
-.library-name { margin-top: 1.8vh; }
+.library-name { max-width: 24vh; margin-top: 1.4vh; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 
 /* Manage mode: icons wear a remove badge. */
 .library-item.locked { opacity: 0.45; }               /* part of maOS: cannot be removed */

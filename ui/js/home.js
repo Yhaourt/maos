@@ -29,12 +29,19 @@
       tilesEl.appendChild(tile);
       if (i === 0) select(tile, app.name, true);
     });
-    for (var k = 0; k < (window.MAOS_EMPTY_SLOTS || 0); k++) {
+    // Empty slots: room for MAOS_EMPTY_SLOTS more apps (at least one free
+    // column), and the last column of the two rows always full.
+    var cells = Math.max(apps.length + (window.MAOS_EMPTY_SLOTS || 0), 10);
+    if (cells % 2) cells++;
+    for (var k = apps.length; k < cells; k++) {
       var empty = document.createElement('div');
       empty.className = 'tile empty';
       empty.setAttribute('aria-hidden', 'true');
       tilesEl.appendChild(empty);
     }
+    var end = document.createElement('div');
+    end.className = 'tiles-end';
+    tilesEl.appendChild(end);
   };
 
   function select(tile, name, silent) {
