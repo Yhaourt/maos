@@ -76,9 +76,13 @@
           }).join('') +
         '</span></div>' +
         // Screen mirroring to a TV (Miracast): Android's own list picks or stops it.
+        // Stopping is done right here (shell 0.4.11+), without the list.
         (bridge && bridge.openCast
-          ? '<div class="row row-button" data-action="cast"><span>Télévision</span><span class="row-value">' +
-              (castDisplay() ? M.esc(castDisplay()) : 'Diffuser') + '</span></div>'
+          ? (castDisplay() && bridge.stopCast
+              ? '<div class="row"><span>Télévision</span><span class="row-value">' + M.esc(castDisplay()) + '</span></div>' +
+                '<div class="row row-button" data-action="cast-stop"><span>Diffusion</span><span class="row-value">Arrêter</span></div>'
+              : '<div class="row row-button" data-action="cast"><span>Télévision</span><span class="row-value">' +
+                  (castDisplay() ? M.esc(castDisplay()) : 'Diffuser') + '</span></div>')
           : '');
     } },
     { id: 'sound', label: 'Son', render: function () {
@@ -267,6 +271,12 @@
       M.sfx.select();
       M.haptic(10);
       bridge.openCast(window.maosKey);
+    },
+    'cast-stop': function () {
+      if (!bridge.stopCast(window.maosKey)) return;
+      M.sfx.back();
+      M.haptic(10);
+      M.showToast('<span>Diffusion <b>arrêtée</b></span>');   // the row updates on the shell's event
     },
     'edit-profile': function (row) {
       M.sfx.select();
