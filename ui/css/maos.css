@@ -256,8 +256,8 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   grid-gap: var(--gap);
   overflow-x: auto;
   overflow-y: hidden;
-  padding: 2.4vh var(--m) 4vh;
-  margin-bottom: -2vh;
+  padding: 2.4vh var(--m) 8vh;          /* below: the bottom row's shadows (28px) */
+  margin-bottom: -6vh;                 /* ...drawn over the bottom row's free space */
   scrollbar-width: none;
 }
 .tiles::-webkit-scrollbar { display: none; }
@@ -984,7 +984,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 /* A thick rounded track, blue up to the value (--fill), and a white knob. */
 
 .slider-row > span:first-child { flex: none; }
-.slider-wrap { flex: 1; display: flex; align-items: center; margin-left: 4vw; color: var(--text-3); }
+.slider-wrap { flex: 0 0 62%; display: flex; align-items: center; margin-left: auto; color: var(--text-3); }   /* same width whatever the label */
 .slider-icon { flex: none; width: 4.4vh; height: 4.4vh; }
 .slider-value {
   flex: none;
@@ -1028,5 +1028,3 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 /* ---------------------------------------------------------- Diffusion ---- */
 
 #cast-content .row { padding-right: 0; }
-.cast-hint { margin: 3vh 0 0; color: var(--text-3); font-size: 3.3vh; }
-.cast-hint b { color: var(--text-2); font-weight: 500; }

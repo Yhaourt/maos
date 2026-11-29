@@ -17,7 +17,8 @@
 
   var scanning = false;
   var tvs = null;                      // last scan: [{name, address, remembered}], null before
-  var connecting = null;               // address being connected
+  var connecting = null;               // address being connected, until its image is on the TV
+  var connectTimer = null;
 
   function direct() { return !!(bridge && bridge.castScan && bridge.isRooted && bridge.isRooted()); }
   function current() { return bridge && bridge.getCastDisplay ? bridge.getCastDisplay() : ''; }
@@ -45,7 +46,6 @@
       html += '<div class="row"><span>Aucune télévision trouvée</span></div>' +
         '<div class="row row-button" data-action="scan"><span>Recherche</span><span class="row-value">Recommencer</span></div>';
     }
-    if (!on) html += '<p class="cast-hint">Sur la télévision, ouvre <b>Screen Share</b> (ou la fonction de partage d\'écran).</p>';
     content.innerHTML = html;
   }
 
@@ -88,9 +88,21 @@
       scanning = false;
       try { tvs = JSON.parse(text); } catch (e) { tvs = []; }
     } else if (type === 'cast-connect') {
+      // "connected" only means the TV accepted: "Connexion…" stays until its
+      // image is up (the shell's display event, below), 40 s at most.
+      if (text.indexOf('connected') === 0) {
+        clearTimeout(connectTimer);
+        connectTimer = setTimeout(function () {
+          if (!connecting) return;
+          connecting = null;
+          M.showToast('<span>La télévision n\'affiche pas la console</span>');
+          if (!page.hidden) render();
+        }, 40000);
+        return;
+      }
       connecting = null;
       if (text === 'none') M.showToast('<span>La télévision ne répond plus</span>');
-      else if (text.indexOf('connected') !== 0) M.showToast('<span>Impossible de se connecter</span>');
+      else M.showToast('<span>Impossible de se connecter</span>');
     } else {
       return;
     }
@@ -101,7 +113,11 @@
   window.maosCastEvent = function (type) {
     if (type === 'error') { M.showToast('<span>La diffusion n\'est pas disponible</span>'); return; }
     var name = current();
-    if (name) M.showToast('<span>Diffusion sur <b>' + M.esc(name) + '</b></span>');
+    if (name) {
+      connecting = null;               // the image is on the TV now
+      clearTimeout(connectTimer);
+      M.showToast('<span>Diffusion sur <b>' + M.esc(name) + '</b></span>');
+    }
     if (!page.hidden) render();
   };
 
