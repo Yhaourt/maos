@@ -9,6 +9,7 @@
 // See docs/INSTALLER.md.
 
 import { AdbDevice } from './adb.js';
+import { BLOAT } from './brands.js';
 
 const PKG = 'com.maos.launcher';
 const RETROARCH = 'com.retroarch.aarch64';
@@ -106,6 +107,7 @@ $('connect').addEventListener('click', async () => {
 
 async function readPhone() {
   phone.model = await sh('getprop ro.product.model');
+  phone.brand = (await sh('getprop ro.product.manufacturer')).toLowerCase();
   phone.android = await sh('getprop ro.build.version.release');
   phone.maos = (await sh(`dumpsys package ${PKG} | grep -m1 versionName`)).replace(/.*versionName=/, '') || null;
   phone.retroarch = (await sh(`pm list packages ${RETROARCH}`)).indexOf(RETROARCH) !== -1;
@@ -114,7 +116,7 @@ async function readPhone() {
   try { config = JSON.parse(await sh(`cat ${MAOS_DIR}/config.json 2>/dev/null`)) || {}; } catch (e) { config = {}; }
 
   const facts = [
-    ['Téléphone', phone.model],
+    ['Téléphone', phone.model + (phone.brand ? ' (' + phone.brand + ')' : '')],
     ['Android', phone.android],
     ['maOS', phone.maos ? 'version ' + phone.maos + ' installée' : 'pas encore installé'],
     ['Jeux rétro', phone.retroarch ? 'RetroArch installé' : 'RetroArch absent'],
@@ -133,6 +135,9 @@ async function readPhone() {
   const modules = config.modules || {};
   document.querySelectorAll('[data-module]').forEach((box) => { box.checked = modules[box.dataset.module] !== false; });
   $('kiosk').checked = phone.owner || phone.accounts === 0;
+  // Lighten the phone: offered when maOS knows this brand's preinstalled apps.
+  $('lighten-row').hidden = !BLOAT[phone.brand];
+  $('lighten').checked = !!BLOAT[phone.brand];
   $('apps').innerHTML = '';
   (config.apps || []).forEach(addAppRow);
 }
@@ -189,7 +194,18 @@ $('install').addEventListener('click', async () => {
       'settings put system accelerometer_rotation 0',
       'settings put system user_rotation 1',
       'wm set-fix-to-user-rotation enabled',
+      // So maOS can put these settings back by itself at every start, no root.
+      `pm grant ${PKG} android.permission.WRITE_SECURE_SETTINGS`,
+      `appops set ${PKG} WRITE_SETTINGS allow`,
     ].join('; '))],
+    ['Allègement du téléphone', async () => {
+      const apps = $('lighten').checked && BLOAT[phone.brand];
+      if (!apps) return;
+      // For the user only: nothing deleted from the system, reversible.
+      const out = await sh(apps.map((p) => `pm uninstall -k --user 0 ${p} >/dev/null 2>&1 && echo x`).join('; ') + '; true');
+      const removed = (out.match(/x/g) || []).length;
+      if (removed) logLine('log', removed + ' applis inutiles retirées');
+    }],
     ['Configuration de la console', writeConfig],
     ['Verrouillage sur maOS', async () => {
       if (!$('kiosk').checked || phone.owner) return;

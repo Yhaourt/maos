@@ -176,7 +176,7 @@ public class MainActivity extends Activity {
         registerReceiver(screenReceiver, screen);
         registerReceiver(volumeReceiver, new IntentFilter(VOLUME_CHANGED));
         ((DisplayManager) getSystemService(Context.DISPLAY_SERVICE)).registerDisplayListener(castListener, handler);
-        SystemSetup.apply(getPackageName());   // landscape & co, whatever happened since
+        SystemSetup.apply(this);               // landscape & co, whatever happened since
         Battery.ensure();                      // charge limit script (rooted console)
     }
 
@@ -594,12 +594,26 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public boolean power(String key, String what) {
             if (!allowed(key)) return false;
+            // Without root, maOS does what a device owner may: screen off, restart.
+            if (!isRooted()) {
+                if ("screen".equals(what)) return Owner.screenOff(MainActivity.this);
+                if ("reboot".equals(what)) return Owner.reboot(MainActivity.this);
+                return false;
+            }
             final String cmd = "off".equals(what) ? "svc power shutdown"
                     : "reboot".equals(what) ? "svc power reboot"
                     : "screen".equals(what) ? "input keyevent 223" : null;   // 223: KEYCODE_SLEEP
             if (cmd == null) return false;
             SystemSetup.Root.runAsync("power " + what, cmd);
             return true;
+        }
+
+        /** What the power rows and the sleep button can do on this console, as JSON:
+         *  {"screen": true, "reboot": true, "off": false} (off needs root). */
+        @JavascriptInterface
+        public String powerOptions() {
+            boolean root = isRooted(), owner = Owner.is(MainActivity.this);
+            return "{\"screen\":" + (root || owner) + ",\"reboot\":" + (root || owner) + ",\"off\":" + root + "}";
         }
 
         /** Battery charge limit in %, 0 = off, -1 = unavailable. */

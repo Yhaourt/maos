@@ -62,8 +62,7 @@ final class RetroSetup {
     }
 
     private boolean owner() {
-        DevicePolicyManager dpm = (DevicePolicyManager) activity.getSystemService(Context.DEVICE_POLICY_SERVICE);
-        return dpm != null && dpm.isDeviceOwnerApp(activity.getPackageName());
+        return Owner.is(activity);
     }
 
     static boolean retroArchInstalled(Context ctx) {
@@ -197,18 +196,7 @@ final class RetroSetup {
     /** As device owner, Android installs it without asking anyone. */
     private void install(File apk) throws Exception {
         event("retroarch", 99, "installation");
-        PackageInstaller installer = activity.getPackageManager().getPackageInstaller();
-        PackageInstaller.SessionParams params = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
-        params.setAppPackageName(Games.RETROARCH);
-        int id = installer.createSession(params);
-        try (PackageInstaller.Session session = installer.openSession(id)) {
-            try (InputStream in = new FileInputStream(apk); OutputStream out = session.openWrite("retroarch", 0, apk.length())) {
-                copy(in, out, null);
-                session.fsync(out);
-            }
-            PendingIntent done = PendingIntent.getBroadcast(activity, id, new Intent("com.maos.launcher.INSTALLED"), 0);
-            session.commit(done.getIntentSender());
-        }
+        Owner.install(activity, apk, Games.RETROARCH);
         for (int i = 0; i < 120 && !retroArchInstalled(activity); i++) Thread.sleep(1000);   // up to 2 minutes
         if (!retroArchInstalled(activity)) throw new IOException("RetroArch n'a pas pu être installé");
     }

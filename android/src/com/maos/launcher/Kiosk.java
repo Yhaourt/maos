@@ -72,14 +72,14 @@ class Kiosk {
     void pause() {
         paused = true;
         if (!isOwner()) return;
-        SystemSetup.maintenance(true);           // Android's settings fill the screen in portrait
+        SystemSetup.maintenance(activity, true);   // Android's settings fill the screen in portrait
         dpm.setStatusBarDisabled(admin, false);
         if (isLocked()) activity.stopLockTask();
     }
 
     void resume() {
         paused = false;
-        if (isOwner()) SystemSetup.maintenance(false);   // as pause() did
+        if (isOwner()) SystemSetup.maintenance(activity, false);   // as pause() did
         apply();
     }
 }

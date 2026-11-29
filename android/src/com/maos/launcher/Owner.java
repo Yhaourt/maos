@@ -1,0 +1,77 @@
+package com.maos.launcher;
+
+import android.app.PendingIntent;
+import android.app.admin.DevicePolicyManager;
+import android.content.ComponentName;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.PackageInstaller;
+
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+
+/**
+ * What maOS can do as the device owner (kiosk mode), with no root: install
+ * an app without asking (RetroArch, maOS's own updates), turn the screen off,
+ * restart the phone.
+ */
+final class Owner {
+
+    private Owner() { }
+
+    static boolean is(Context ctx) {
+        DevicePolicyManager dpm = (DevicePolicyManager) ctx.getSystemService(Context.DEVICE_POLICY_SERVICE);
+        return dpm != null && dpm.isDeviceOwnerApp(ctx.getPackageName());
+    }
+
+    private static DevicePolicyManager dpm(Context ctx) {
+        return (DevicePolicyManager) ctx.getSystemService(Context.DEVICE_POLICY_SERVICE);
+    }
+
+    private static ComponentName admin(Context ctx) {
+        return new ComponentName(ctx, AdminReceiver.class);
+    }
+
+    /**
+     * Install (or update) an app from an APK file; Android does not ask anyone.
+     * For maOS itself, Android stops maOS to replace it and starts it again.
+     */
+    static void install(Context ctx, File apk, String pkg) throws IOException {
+        PackageInstaller installer = ctx.getPackageManager().getPackageInstaller();
+        PackageInstaller.SessionParams params = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
+        params.setAppPackageName(pkg);
+        // maOS is a "test only" app (so the kiosk can be removed from a PC):
+        // Android installs such an APK only with this flag (hidden API).
+        try {
+            java.lang.reflect.Field flags = params.getClass().getField("installFlags");
+            flags.setInt(params, flags.getInt(params) | 0x00000004);   // INSTALL_ALLOW_TEST
+        } catch (Exception e) { /* not on this Android: test-only APKs are refused */ }
+        int id = installer.createSession(params);
+        try (PackageInstaller.Session session = installer.openSession(id)) {
+            try (InputStream in = new FileInputStream(apk); OutputStream out = session.openWrite("apk", 0, apk.length())) {
+                byte[] buf = new byte[64 * 1024];
+                for (int n; (n = in.read(buf)) > 0; ) out.write(buf, 0, n);
+                session.fsync(out);
+            }
+            PendingIntent done = PendingIntent.getBroadcast(ctx, id, new Intent("com.maos.launcher.INSTALLED"), 0);
+            session.commit(done.getIntentSender());
+        }
+    }
+
+    /** The screen goes off (the power button brings back maOS's lock screen). */
+    static boolean screenOff(Context ctx) {
+        if (!is(ctx)) return false;
+        dpm(ctx).lockNow();
+        return true;
+    }
+
+    /** Restart the phone. */
+    static boolean reboot(Context ctx) {
+        if (!is(ctx)) return false;
+        dpm(ctx).reboot(admin(ctx));
+        return true;
+    }
+}

@@ -129,6 +129,9 @@ if ($Install) {
   Run 'adb' @('shell', 'settings', 'put', 'system', 'user_rotation', '1')
   # Even screens that ask for portrait (Android's Cast list, its settings) stay landscape.
   Run 'adb' @('shell', 'wm', 'set-fix-to-user-rotation', 'enabled')
+  # maOS puts these settings back by itself at every start, no root needed.
+  Run 'adb' @('shell', 'pm', 'grant', $pkg, 'android.permission.WRITE_SECURE_SETTINGS')
+  Run 'adb' @('shell', 'appops', 'set', $pkg, 'WRITE_SETTINGS', 'allow')
   if ($Kiosk) {
     Step 'Kiosk mode: making maOS the device owner'
     $owners = & adb shell dumpsys device_policy | Select-String 'Device Owner'

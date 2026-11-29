@@ -1,18 +1,23 @@
 package com.maos.launcher;
 
+import android.content.ContentResolver;
+import android.content.Context;
+import android.provider.Settings;
 import android.util.Log;
 
 /**
  * The console's system settings, re-applied by maOS at every start so that a
- * restart or an Android reset never undoes them. build.ps1 sets the same ones
- * once over USB; here they come back by themselves (the console is rooted:
- * these settings are out of reach of an app).
+ * restart or an Android reset never undoes them:
  *
  *   - landscape, fixed: games follow it, and screens that ask for portrait
  *     (Android's Cast list) stay landscape too
  *   - wireless display on: maOS can connect the TV (see CastHelper)
  *   - location on: needed to see Wi-Fi network names
- *   - location and storage permissions for maOS (Wi-Fi, games)
+ *
+ * Two ways in, no root needed: the maOS installer grants maOS the right to
+ * change these settings (WRITE_SECURE_SETTINGS, appop WRITE_SETTINGS) and
+ * fixes the rotation once ("wm set-fix-to-user-rotation"). On a rooted
+ * console the same is also done as root, with the MIUI apps frozen.
  *
  * Maintenance (the Android settings, admin only) goes back to portrait: those
  * screens are made for it, and fill the screen that way.
@@ -43,8 +48,9 @@ final class SystemSetup {
     // Phone apps a console never uses, frozen so they stop running in the
     // background (memory for the games). The keyboard (Facemoji), the Magisk
     // file picker (documentsui), Google services and MIUI's power and audio
-    // services stay. Undo one: adb shell pm enable <package>
-    private static final String[] FROZEN = {
+    // services stay. Undo one: adb shell pm enable <package>. The installer
+    // removes the same ones (and more) on any Xiaomi phone, without root.
+    static final String[] FROZEN = {
         "com.android.vending",               // Play Store (no account)
         "com.android.camera",
         "com.android.htmlviewer",
@@ -57,17 +63,38 @@ final class SystemSetup {
     };
 
     /** Everything, at maOS start. */
-    static void apply(String pkg) {
+    static void apply(Context ctx) {
+        settings(ctx, 1);
         java.util.List<String> all = new java.util.ArrayList<>(java.util.Arrays.asList(LANDSCAPE));
-        for (String c : OTHERS) all.add(String.format(c, pkg));
+        for (String c : OTHERS) all.add(String.format(c, ctx.getPackageName()));
         for (String p : FROZEN) all.add("pm disable-user --user 0 " + p + " >/dev/null 2>&1");
         all.add("true");                       // a missing frozen app is not a failure
         Root.runAsync("system setup", all.toArray(new String[0]));
     }
 
     /** Maintenance on: portrait; off: fixed landscape again. */
-    static void maintenance(boolean on) {
+    static void maintenance(Context ctx, boolean on) {
+        settings(ctx, on ? 0 : 1);
         Root.runAsync(on ? "portrait" : "landscape", on ? PORTRAIT : LANDSCAPE);
+    }
+
+    /** Without root: Android's own settings, if the installer allowed maOS to change them. */
+    private static void settings(Context ctx, int rotation) {
+        ContentResolver cr = ctx.getContentResolver();
+        put(() -> Settings.System.putInt(cr, Settings.System.ACCELEROMETER_ROTATION, 0), "rotation");
+        put(() -> Settings.System.putInt(cr, Settings.System.USER_ROTATION, rotation), "rotation");
+        put(() -> Settings.Global.putInt(cr, "wifi_display_on", 1), "wireless display");
+        put(() -> Settings.Secure.putInt(cr, Settings.Secure.LOCATION_MODE, Settings.Secure.LOCATION_MODE_HIGH_ACCURACY), "location");
+    }
+
+    private interface Change { void run(); }
+
+    private static void put(Change change, String what) {
+        try {
+            change.run();
+        } catch (SecurityException e) {
+            Log.i("maOS", what + ": not allowed (the installer grants it)");
+        }
     }
 
     /** Runs shell commands as root (Magisk). Without root, nothing happens. */

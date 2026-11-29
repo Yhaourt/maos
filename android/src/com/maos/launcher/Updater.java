@@ -182,15 +182,21 @@ final class Updater {
                 String name = a.optString("name");
                 if (name.startsWith("maos-shell-") && name.endsWith(".apk")) assetUrl = a.getString("url");
             }
-            if (assetUrl == null || !SystemSetup.Root.available()) return false;   // no apk, or no root
+            boolean root = SystemSetup.Root.available();
+            if (assetUrl == null || (!root && !Owner.is(ctx))) return false;   // no apk, or no way to install it
 
             status("downloading", bestVersion, "système");
             File apk = download(assetUrl, token, "maos-shell.apk");
-            // Readable by the installer (root's "pm" reads the file itself).
-            apk.setReadable(true, false);
-            ctx.getCacheDir().setExecutable(true, false);
             status("installing", bestVersion, "système");
-            SystemSetup.Root.run("shell update", "pm install -r -t '" + apk.getAbsolutePath() + "'");
+            if (root) {
+                // Readable by the installer (root's "pm" reads the file itself).
+                apk.setReadable(true, false);
+                ctx.getCacheDir().setExecutable(true, false);
+                SystemSetup.Root.run("shell update", "pm install -r -t '" + apk.getAbsolutePath() + "'");
+            } else {
+                Owner.install(ctx, apk, ctx.getPackageName());   // device owner: Android asks no one
+                Thread.sleep(60000);
+            }
             // On success maOS is killed and restarted by Android before getting here.
             apk.delete();
             prefs().edit().putString("shellFailed", bestVersion).apply();
