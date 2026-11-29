@@ -73,16 +73,16 @@
               'value="' + vol + '" style="--fill:' + fillFrom(vol, 10) + '%" aria-label="Volume">' +
             SPEAKER.big + '<span class="slider-value" id="volume-value">' + vol + ' %</span>' +
           '</span></div>';
-      // Volume first (shown while the sounds are on), sleep last.
-      return (on ? volume : '') +
-        '<div class="row"><span>Sons de l\'interface</span>' +
-        '<button class="switch' + (on ? ' on' : '') + '" data-action="toggle-sound" role="switch" aria-checked="' + on + '"><span></span></button></div>' +
-        '<div class="row slider-row"><span>Luminosité</span>' +
+      // Brightness, then volume (shown while the sounds are on), sleep last.
+      return '<div class="row slider-row"><span>Luminosité</span>' +
         '<span class="slider-wrap">' + SUN.small +
           '<input class="slider" type="range" data-input="brightness" min="' + Math.round(M.BRIGHTNESS_MIN * 100) + '" max="100" step="1" ' +
             'value="' + pct + '" style="--fill:' + fillOf(pct) + '%" aria-label="Luminosité">' +
           SUN.big + '<span class="slider-value" id="brightness-value">' + pct + ' %</span>' +
         '</span></div>' +
+        (on ? volume : '') +
+        '<div class="row"><span>Sons de l\'interface</span>' +
+        '<button class="switch' + (on ? ' on' : '') + '" data-action="toggle-sound" role="switch" aria-checked="' + on + '"><span></span></button></div>' +
         // Sleep: the screen goes off after this long without a touch.
         '<div class="row"><span>Veille</span><span class="segmented">' +
           M.AUTO_SLEEP_CHOICES.map(function (min) {
