@@ -2,11 +2,16 @@
 // WebUSB with its own small adb client (adb.js): no library, no build step,
 // nothing to install.
 //
+// Written for someone who knows nothing about phones: no technical words on
+// screen (no root, adb, kiosk, emulator...), good defaults instead of
+// questions, and whatever can happen by itself does. See docs/INSTALLER.md.
+//
 // What it does, like build.ps1 -Install -Kiosk and tools/games.ps1:
-//   install maOS (files/maos.apk), make it the home screen and, if wanted, the
-//   device owner (kiosk); write /sdcard/maOS/config.json (modules, personal
-//   apps, game names); copy the user's games to /sdcard/maOS/roms.
-// See docs/INSTALLER.md.
+//   install maOS (files/maos.apk), make it the home screen and the device
+//   owner (the phone shows only maOS); write /sdcard/maOS/config.json
+//   (modules, personal apps, game names); copy the user's games to
+//   /sdcard/maOS/roms. On a phone that already has Magisk, maOS also gets
+//   root (one "Accorder" tap), kept after any reinstall.
 
 import { AdbDevice } from './adb.js';
 import { BLOAT } from './brands.js';
@@ -31,6 +36,7 @@ let config = {};                      // the console's config.json (read, then w
 // One shell command (run by the phone's shell), its output as text.
 const sh = (command) => adb.shell(command);
 const push = (blob, path) => adb.push(blob, path);
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // "Super Mario Bros. (Europe) (Rev 1).nes" -> "Super Mario Bros."
 function cleanName(fileName) {
@@ -38,9 +44,6 @@ function cleanName(fileName) {
 }
 function slug(s) {
   return s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'jeu';
-}
-function esc(s) {
-  return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 function logLine(list, text, kind) {
   const li = document.createElement('li');
@@ -53,13 +56,6 @@ function logLine(list, text, kind) {
 async function writeConfig() {
   await sh(`mkdir -p ${MAOS_DIR}`);
   await push(new Blob([JSON.stringify(config, null, 2)], { type: 'application/json' }), `${MAOS_DIR}/config.json`);
-}
-
-// ------------------------------------------------------------- Connect ----
-
-if (!('usb' in navigator)) {
-  $('no-webusb').hidden = false;
-  $('connect').disabled = true;
 }
 
 // Diagnosis (installer/?debug): every adb message exchanged with the phone,
@@ -76,153 +72,150 @@ function status(text, isError) {
   $('status').classList.toggle('error', !!isError);
 }
 
+// ------------------------------------------------------------- Welcome ----
+
+if (!('usb' in navigator)) {
+  $('no-webusb').hidden = false;
+  $('start').disabled = true;
+}
+$('start').addEventListener('click', () => show('step-prepare'));
+
+// ------------------------------------------------- Prepare the phone ----
+// How to let the computer in (developer options, USB debugging), per brand,
+// in the words the phone itself uses.
+
+const HOWTO = {
+  xiaomi: [
+    'Sur le téléphone, ouvrez <b>Paramètres › À propos du téléphone</b>, puis touchez <b>7 fois</b> « Version MIUI » (ou « Version de HyperOS »), jusqu\'au message « Vous êtes maintenant développeur ».',
+    'Revenez à <b>Paramètres › Paramètres supplémentaires › Options pour les développeurs</b>.',
+    'Activez <b>Débogage USB</b>, puis <b>Installer via USB</b> s\'il est là.',
+    'Branchez le téléphone à l\'ordinateur avec son câble.',
+  ],
+  samsung: [
+    'Sur le téléphone, ouvrez <b>Paramètres › À propos du téléphone › Informations sur le logiciel</b>, puis touchez <b>7 fois</b> « Numéro de version ».',
+    'Revenez à <b>Paramètres › Options de développement</b> (tout en bas).',
+    'Activez <b>Débogage USB</b>.',
+    'Branchez le téléphone à l\'ordinateur avec son câble.',
+  ],
+  other: [
+    'Sur le téléphone, ouvrez <b>Paramètres › À propos du téléphone</b>, puis touchez <b>7 fois</b> « Numéro de build ».',
+    'Revenez à <b>Paramètres › Système › Options pour les développeurs</b>.',
+    'Activez <b>Débogage USB</b>.',
+    'Branchez le téléphone à l\'ordinateur avec son câble.',
+  ],
+};
+function showHowto(brand) {
+  document.querySelectorAll('#brands .chip').forEach((c) => c.classList.toggle('active', c.dataset.brand === brand));
+  $('howto').innerHTML = HOWTO[brand].map((s) => `<li>${s}</li>`).join('');
+}
+document.querySelectorAll('#brands .chip').forEach((c) => c.addEventListener('click', () => showHowto(c.dataset.brand)));
+showHowto('xiaomi');
+
 $('connect').addEventListener('click', async () => {
   $('connect').disabled = true;
   // The phone asks "Allow USB debugging?" the first time: say so, and after a
-  // while, why it may not show (a phone locked in kiosk mode hides it).
+  // while what to try (a phone locked on maOS hides that question).
   let slow = null;
   const prompt = () => {
-    status('Sur le téléphone, acceptez « Autoriser le débogage USB » (cochez « Toujours »).');
-    slow = setTimeout(() => status('Rien ne s\'affiche sur le téléphone ? S\'il est déjà verrouillé sur maOS, ' +
-      'passez-le d\'abord en mode maintenance (Paramètres › Maintenance › Basculer), puis recommencez.', true), 20000);
+    status('Sur le téléphone, touchez « Autoriser » (cochez d\'abord « Toujours autoriser depuis cet ordinateur »).');
+    slow = setTimeout(() => status('Rien ne s\'affiche sur le téléphone ? Débranchez le câble, rebranchez-le, puis recommencez. ' +
+      'Si maOS est déjà sur le téléphone, ouvrez d\'abord ses Paramètres › Maintenance.', true), 20000);
   };
   try {
-    status('Connexion au téléphone…');
+    status('Chrome affiche une liste : choisissez votre téléphone, puis « Connexion ».');
     adb = await AdbDevice.request(debug, prompt);
     clearTimeout(slow);
-    status('Lecture du téléphone…');
+    status('Un instant…');
     await readPhone();
-    show('step-phone');
     status('');
+    showPhone();
   } catch (e) {
     clearTimeout(slow);
     console.error(e);
-    if (e && e.name === 'NotFoundError') status('');      // the user closed Chrome's list
-    else status('Connexion impossible : ' + (e.message || e) + '. Vérifiez le câble et le débogage USB, ' +
-      'et fermez tout autre outil Android (adb) sur l\'ordinateur.', true);
+    if (e && e.name === 'NotFoundError') {
+      status('Le téléphone n\'est pas dans la liste ? Vérifiez les étapes ci-dessus, et essayez un autre câble : certains ne font que charger.', true);
+    } else {
+      status('Le téléphone ne répond pas. Débranchez le câble, rebranchez-le, puis recommencez.', true);
+      debug('connect: ' + (e && e.message));
+    }
   } finally {
     $('connect').disabled = false;
   }
 });
 
 async function readPhone() {
-  phone.model = await sh('getprop ro.product.model');
+  phone.model = await sh('getprop ro.product.marketname') || await sh('getprop ro.product.model');
   phone.brand = (await sh('getprop ro.product.manufacturer')).toLowerCase();
-  phone.android = await sh('getprop ro.build.version.release');
+  phone.android = parseInt(await sh('getprop ro.build.version.release'), 10) || 0;
   phone.maos = (await sh(`dumpsys package ${PKG} | grep -m1 versionName`)).replace(/.*versionName=/, '') || null;
-  phone.retroarch = (await sh(`pm list packages ${RETROARCH}`)).indexOf(RETROARCH) !== -1;
   phone.accounts = parseInt(await sh('dumpsys account | grep -c "Account {"'), 10) || 0;
   phone.owner = (await sh('dumpsys device_policy | grep -A2 "Device Owner"')).indexOf(PKG) !== -1;
-  try { config = JSON.parse(await sh(`cat ${MAOS_DIR}/config.json 2>/dev/null`)) || {}; } catch (e) { config = {}; }
-
-  const facts = [
-    ['Téléphone', phone.model + (phone.brand ? ' (' + phone.brand + ')' : '')],
-    ['Android', phone.android],
-    ['maOS', phone.maos ? 'version ' + phone.maos + ' installée' : 'pas encore installé'],
-    ['Jeux rétro', phone.retroarch ? 'RetroArch installé' : 'RetroArch absent'],
-    ['Mode kiosque', phone.owner ? 'actif' : 'inactif'],
-  ];
-  $('facts').innerHTML = facts.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('');
-
-  const warnings = [];
-  if (parseInt(phone.android, 10) < 10) warnings.push('maOS demande Android 10 ou plus récent.');
-  if (!phone.owner && phone.accounts > 0) warnings.push(`Ce téléphone a encore ${phone.accounts} compte(s) : retirez-les (Paramètres › Comptes) pour pouvoir le verrouiller sur maOS.`);
-  $('phone-warn').hidden = !warnings.length;
-  $('phone-warn').innerHTML = warnings.map(esc).join('<br>');
-
-  // The modules and apps already chosen on this phone.
-  const modules = config.modules || {};
-  document.querySelectorAll('[data-module]').forEach((box) => { box.checked = modules[box.dataset.module] !== false; });
-  $('kiosk').checked = phone.owner || phone.accounts === 0;
-  // Lighten the phone: offered when maOS knows this brand's preinstalled apps.
-  $('lighten-row').hidden = !BLOAT[phone.brand];
-  $('lighten').checked = !!BLOAT[phone.brand];
-  $('uninstall-box').hidden = !phone.maos;     // maOS is on it: offer to remove it
-  $('apps').innerHTML = '';
-  (config.apps || []).forEach(addAppRow);
-  retroNote();
-  await readComplete();
-}
-
-// ------------------------------------------------------- maOS complet ----
-// Root, the advanced level (docs/INSTALLER.md). Today: a phone that already
-// has Magisk gives root to maOS in one tap. Unlocking and installing Magisk
-// come next (per model).
-
-async function readComplete() {
-  phone.unlocked = (await sh('getprop ro.boot.flash.locked')) === '0' ||
-    (await sh('getprop ro.boot.verifiedbootstate')) === 'orange';
+  // Magisk already there (an advanced user rooted it): maOS gets root too.
   phone.magisk = (await sh('pm list packages com.topjohnwu.magisk')).indexOf('magisk') !== -1 &&
     (await sh('command -v su')).length > 0;
-  $('complete-box').hidden = !phone.maos;
-  $('complete-facts').innerHTML = [
-    ['Téléphone déverrouillé', phone.unlocked ? 'oui' : 'non'],
-    ['Magisk (le root)', phone.magisk ? 'installé' : 'absent'],
-  ].map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('');
-  $('give-root').hidden = !phone.magisk;
-  $('complete-text').textContent = phone.magisk
-    ? 'Magisk est là : maOS peut recevoir le root, et il le gardera même s\'il est réinstallé. ' +
-      'Le téléphone doit être en mode maintenance (Magisk va vous demander l\'accord).'
-    : 'Rooter le téléphone (le déverrouiller, puis installer Magisk) arrive dans une prochaine ' +
-      'version de l\'installateur, modèle par modèle. maOS fonctionne très bien sans.';
+  try { config = JSON.parse(await sh(`cat ${MAOS_DIR}/config.json 2>/dev/null`)) || {}; } catch (e) { config = {}; }
 }
 
-// Magisk asks "Shell demande l'accès superutilisateur": with that one yes, the
-// root keeper (tools/magisk-grant/maos-root.sh) goes where Magisk runs it at
-// every boot; it gives root to maOS now and after every reinstall. The shell's
-// own root is taken back at once: only maOS keeps it.
-$('give-root').addEventListener('click', async () => {
-  const say = (text, isError) => {
-    $('root-status').textContent = text;
-    $('root-status').classList.toggle('error', !!isError);
-  };
-  $('give-root').disabled = true;
-  try {
-    say('Préparation…');
-    const keeper = await fetch('../tools/magisk-grant/maos-root.sh', { cache: 'no-store' });
-    if (!keeper.ok) throw new Error('fichier maos-root.sh introuvable');
-    await push(await keeper.blob(), '/data/local/tmp/maos-root.sh');
-    await push(new Blob([[
-      'mkdir -p /data/adb/service.d',
-      'cp /data/local/tmp/maos-root.sh /data/adb/service.d/maos-root.sh',
-      'chmod 755 /data/adb/service.d/maos-root.sh',
-      'kill $(cat /data/adb/maos-root.pid 2>/dev/null) 2>/dev/null',
-      '(setsid sh /data/adb/service.d/maos-root.sh </dev/null >/dev/null 2>&1 &)',
-      'magisk --sqlite "DELETE FROM policies WHERE uid=2000"',
-      'echo maos-root-ok',
-      '',
-    ].join('\n')], { type: 'text/plain' }), '/data/local/tmp/maos-setup-root.sh');
-    say('Sur le téléphone, Magisk demande l\'accès : touchez « Accorder ».');
-    const out = await sh('su -c "sh /data/local/tmp/maos-setup-root.sh" 2>&1');
-    await sh('rm -f /data/local/tmp/maos-root.sh /data/local/tmp/maos-setup-root.sh');
-    if (out.indexOf('maos-root-ok') === -1) {
-      throw new Error('Magisk a refusé (' + (out.split('\n')[0] || 'pas de réponse') + '). ' +
-        'Vérifiez que le téléphone est en mode maintenance, et dans Magisk › Réglages › ' +
-        'Accès superutilisateur, choisissez « Applis et ADB », puis réessayez.');
-    }
-    say('C\'est fait : maOS a le root, et le gardera même s\'il est réinstallé.');
-  } catch (e) {
-    console.error(e);
-    say(e.message || String(e), true);
-  } finally {
-    $('give-root').disabled = false;
+// maOS already there: what to do with it. Otherwise: the choices, and what
+// to fix first if anything.
+function showPhone() {
+  if (phone.maos) {
+    $('home-lead').textContent = phone.model ? `Votre ${phone.model} est une console maOS.` : '';
+    show('step-home');
+    return;
   }
+  fillChoices();
+  checkPhone();
+  show('step-phone');
+}
+
+function fillChoices() {
+  const modules = config.modules || {};
+  document.querySelectorAll('[data-module]').forEach((box) => { box.checked = modules[box.dataset.module] !== false; });
+  $('lighten-row').hidden = !BLOAT[phone.brand];
+  $('lighten').checked = !!BLOAT[phone.brand];
+  $('kiosk').checked = true;
+  $('apps').innerHTML = '';
+  (config.apps || []).forEach(addAppRow);
+}
+
+// What stops the install, in plain words, with a way to check again.
+function checkPhone() {
+  let problem = '';
+  if (phone.android && phone.android < 10) {
+    problem = 'Ce téléphone est un peu trop ancien pour maOS : il lui faut Android 10 ou plus récent.';
+  } else if (!phone.owner && phone.accounts > 0 && $('kiosk').checked) {
+    problem = `Avant d'installer, retirez ${phone.accounts > 1 ? 'les ' + phone.accounts + ' comptes' : 'le compte'} du téléphone ` +
+      '(Google, Xiaomi…) : Paramètres › Comptes, ouvrez chaque compte, puis « Supprimer le compte ». ' +
+      'Vos photos et contacts restent sur les serveurs de ces comptes.';
+  }
+  $('phone-title').textContent = problem ? 'Encore une chose' : `Votre ${phone.model || 'téléphone'} est prêt`;
+  $('phone-lead').textContent = problem ? '' : 'Choisissez ce que vous voulez sur la console, puis installez.';
+  $('fix').hidden = !problem;
+  $('fix-text').textContent = problem;
+  $('install').disabled = !!problem;
+  $('fix-again').hidden = phone.android && phone.android < 10;
+}
+$('kiosk').addEventListener('change', checkPhone);
+$('fix-again').addEventListener('click', async () => {
+  $('fix-again').disabled = true;
+  try { await readPhone(); } catch (e) { /* cable: the next click tells */ }
+  $('fix-again').disabled = false;
+  checkPhone();
 });
 
-// RetroArch: maOS installs it by itself once started (it downloads the
-// official app, silently, as device owner), so only a note; a warning when
-// that cannot happen (no kiosk, so not device owner).
-function retroNote() {
-  const retro = document.querySelector('[data-module="retro"]').checked;
-  const note = $('retro-note');
-  note.hidden = phone.retroarch || !retro;
-  note.className = $('kiosk').checked ? 'hint' : 'warn';
-  note.textContent = $('kiosk').checked
-    ? 'RetroArch, l\'émulateur des jeux rétro, sera installé par maOS juste après, tout seul (le téléphone doit être connecté au Wi-Fi).'
-    : 'Sans le verrouillage sur maOS, maOS ne peut pas installer RetroArch tout seul : installez-le vous-même (retroarch.com) pour les jeux rétro.';
-}
-$('kiosk').addEventListener('change', retroNote);
-document.querySelector('[data-module="retro"]').addEventListener('change', retroNote);
+// maOS already there.
+$('menu-games').addEventListener('click', () => show('step-games'));
+$('menu-settings').addEventListener('click', () => {
+  fillChoices();
+  checkPhone();
+  $('phone-title').textContent = 'Ce qu\'il y a sur la console';
+  $('install').textContent = 'Enregistrer';
+  show('step-phone');
+});
+$('menu-repair').addEventListener('click', () => install());
+$('menu-remove').addEventListener('click', () => show('step-remove'));
+$('remove-cancel').addEventListener('click', () => show('step-home'));
 
 // ------------------------------------------------------- Personal apps ----
 
@@ -252,62 +245,136 @@ function readChoices() {
 }
 
 // ------------------------------------------------------------- Install ----
+// Also "Réparer maOS" (same steps over an installed maOS: nothing is lost)
+// and "Enregistrer" (choices changed: the same, quick).
 
-$('install').addEventListener('click', async () => {
+$('install').addEventListener('click', () => {
   readChoices();
+  if (phone.maos) saveChoices();
+  else install();
+});
+
+// maOS already there, only the choices changed: written, and maOS reads them.
+async function saveChoices() {
   show('step-install');
+  $('install-title').textContent = 'Enregistrement…';
+  $('install-lead').textContent = '';
+  $('to-games').hidden = true;
+  const done = (failed) => {
+    $('install-title').textContent = failed ? 'L\'enregistrement s\'est arrêté' : 'C\'est enregistré';
+    $('install-lead').textContent = failed ? '' : 'La console en tient compte tout de suite.';
+  };
+  done(await runSteps([
+    ['Vos choix', writeConfig],
+    ['La console se met à jour', () => sh(`am start -n ${PKG}/.MainActivity --ez maos_reload true`)],
+  ], 0, done));
+}
+
+// Android's refusals, in plain words.
+function installError(out) {
+  if (/USER_RESTRICTED/.test(out)) {
+    return 'le téléphone a refusé. Dans Options pour les développeurs, activez « Installer via USB », puis réessayez';
+  }
+  if (/INSUFFICIENT_STORAGE/.test(out)) return 'le téléphone est plein : libérez un peu de place, puis réessayez';
+  return 'le téléphone a refusé (' + (out.split('\n')[0] || 'sans raison') + ')';
+}
+
+async function install() {
+  const repair = !!phone.maos;
+  show('step-install');
+  $('install-title').textContent = repair ? 'Réparation…' : 'Installation…';
+  $('install-lead').textContent = 'Laissez le téléphone branché.';
+  $('to-games').hidden = true;
   const steps = [
     ['Téléchargement de maOS', async () => {
       const r = await fetch('files/maos.apk', { cache: 'no-store' });
-      if (!r.ok) throw new Error('fichier maos.apk introuvable');
+      if (!r.ok) throw new Error('maOS est introuvable sur ce site, réessayez plus tard');
       phone.apk = await r.blob();
     }],
-    ['Envoi sur le téléphone', () => push(phone.apk, '/data/local/tmp/maos.apk')],
+    ['Copie sur le téléphone', () => push(phone.apk, '/data/local/tmp/maos.apk')],
     ['Installation de maOS', async () => {
       const out = await sh('pm install -r -t /data/local/tmp/maos.apk; rm /data/local/tmp/maos.apk');
-      if (out.indexOf('Success') === -1) throw new Error(out || 'installation refusée');
+      if (out.indexOf('Success') === -1) throw new Error(installError(out));
     }],
-    ['maOS devient l\'écran d\'accueil', () => sh(`cmd package set-home-activity ${PKG}/.MainActivity`)],
-    ['Réglages : paysage, localisation, accès aux jeux', () => sh([
-      `pm grant ${PKG} android.permission.ACCESS_FINE_LOCATION`,
-      `pm grant ${PKG} android.permission.READ_EXTERNAL_STORAGE`,
-      `pm grant ${PKG} android.permission.WRITE_EXTERNAL_STORAGE`,
-      'settings put secure location_mode 3',
-      'settings put system accelerometer_rotation 0',
-      'settings put system user_rotation 1',
-      'wm set-fix-to-user-rotation enabled',
-      // So maOS can put these settings back by itself at every start, no root.
-      `pm grant ${PKG} android.permission.WRITE_SECURE_SETTINGS`,
-      `appops set ${PKG} WRITE_SETTINGS allow`,
-    ].join('; '))],
-    ['Allègement du téléphone', async () => {
+    ['Réglages du téléphone', async () => {
+      await sh([
+        `cmd package set-home-activity ${PKG}/.MainActivity`,
+        `pm grant ${PKG} android.permission.ACCESS_FINE_LOCATION`,
+        `pm grant ${PKG} android.permission.READ_EXTERNAL_STORAGE`,
+        `pm grant ${PKG} android.permission.WRITE_EXTERNAL_STORAGE`,
+        'settings put secure location_mode 3',
+        'settings put system accelerometer_rotation 0',
+        'settings put system user_rotation 1',
+        'wm set-fix-to-user-rotation enabled',
+        // So maOS can put these settings back by itself at every start.
+        `pm grant ${PKG} android.permission.WRITE_SECURE_SETTINGS`,
+        `appops set ${PKG} WRITE_SETTINGS allow`,
+      ].join('; '));
+      // Lighter phone: for this user only, nothing deleted, back on uninstall.
       const apps = $('lighten').checked && BLOAT[phone.brand];
-      if (!apps) return;
-      // For the user only: nothing deleted from the system, reversible.
-      const out = await sh(apps.map((p) => `pm uninstall -k --user 0 ${p} >/dev/null 2>&1 && echo x`).join('; ') + '; true');
-      const removed = (out.match(/x/g) || []).length;
-      if (removed) logLine('log', removed + ' applis inutiles retirées');
+      if (apps) await sh(apps.map((p) => `pm uninstall -k --user 0 ${p} >/dev/null 2>&1`).join('; ') + '; true');
+      await writeConfig();
     }],
-    ['Configuration de la console', writeConfig],
-    ['Verrouillage sur maOS', async () => {
+    ['Dernière touche', giveRoot],
+    ['Le téléphone devient une console', async () => {
       if (!$('kiosk').checked || phone.owner) return;
       const out = await sh(`dpm set-device-owner ${PKG}/.AdminReceiver`);
-      if (out.indexOf('Success') === -1) throw new Error('retirez les comptes du téléphone, puis recommencez (' + out.split('\n')[0] + ')');
+      if (out.indexOf('Success') === -1) {
+        throw new Error('le téléphone a encore un compte : retirez-le (Paramètres › Comptes), puis réessayez');
+      }
       phone.owner = true;
     }],
-    ['Démarrage de maOS', () => sh(`am start -n ${PKG}/.MainActivity --ez maos_reload true`)],
+    ['Démarrage de la console', () => sh(`am start -n ${PKG}/.MainActivity --ez maos_reload true`)],
   ];
   const done = (failed) => {
-    $('install-title').textContent = failed ? 'L\'installation s\'est arrêtée' : 'maOS est installé';
-    $('to-games').hidden = failed || !config.modules.retro;
+    $('ask').hidden = true;
+    if (failed) {
+      $('install-title').textContent = repair ? 'La réparation s\'est arrêtée' : 'L\'installation s\'est arrêtée';
+      $('install-lead').textContent = '';
+      return;
+    }
+    phone.maos = phone.maos || 'installé';
+    $('install-title').textContent = 'C\'est prêt !';
+    $('install-lead').textContent = repair ? 'maOS est comme neuf.'
+      : 'La console démarre. Sur la console, connectez-la au Wi-Fi : elle finit de se préparer toute seule.';
+    $('to-games').hidden = !config.modules || !config.modules.retro;
   };
   done(await runSteps(steps, 0, done));
-});
+}
+
+// On a phone that already has Magisk (rooted by its owner), maOS gets root
+// too: the root keeper (tools/magisk-grant/maos-root.sh) goes where Magisk
+// runs it at every boot, and gives root to maOS now and after every
+// reinstall. Magisk asks once ("Accorder"); the shell's own root is taken
+// back at once. Optional: a refusal or no answer only skips it (maOS works
+// without), and on other phones nothing happens.
+async function giveRoot() {
+  if (!phone.magisk) return;
+  const keeper = await fetch('../tools/magisk-grant/maos-root.sh', { cache: 'no-store' });
+  if (!keeper.ok) return;
+  await push(await keeper.blob(), '/data/local/tmp/maos-root.sh');
+  await push(new Blob([[
+    'mkdir -p /data/adb/service.d',
+    'cp /data/local/tmp/maos-root.sh /data/adb/service.d/maos-root.sh',
+    'chmod 755 /data/adb/service.d/maos-root.sh',
+    'kill $(cat /data/adb/maos-root.pid 2>/dev/null) 2>/dev/null',
+    '(setsid sh /data/adb/service.d/maos-root.sh </dev/null >/dev/null 2>&1 &)',
+    'magisk --sqlite "DELETE FROM policies WHERE uid=2000"',
+    'echo maos-root-ok',
+    '',
+  ].join('\n')], { type: 'text/plain' }), '/data/local/tmp/maos-setup-root.sh');
+  $('ask').textContent = 'Le téléphone vous demande une autorisation : touchez « Accorder ».';
+  $('ask').hidden = false;
+  const out = await sh('su -c "sh /data/local/tmp/maos-setup-root.sh" 2>&1');
+  $('ask').hidden = true;
+  await sh('rm -f /data/local/tmp/maos-root.sh /data/local/tmp/maos-setup-root.sh');
+  debug('root: ' + (out.indexOf('maos-root-ok') !== -1 ? 'given' : 'skipped (' + out.split('\n')[0] + ')'));
+}
 
 // Runs [label, async fn] steps one after the other on the progress screen;
 // true if one failed (it stops there). Every step can run twice: when the
-// cable drops, "Rebrancher et reprendre" reconnects and goes on from the
-// step that stopped (done() is then called with the final result).
+// cable drops, "Reprendre" reconnects and goes on from the step that stopped
+// (done() is then called with the final result).
 let resumeRun = null;
 async function runSteps(steps, from, done) {
   from = from || 0;
@@ -322,7 +389,7 @@ async function runSteps(steps, from, done) {
       li.className = 'ok';
     } catch (e) {
       const lost = e && (e.name === 'NetworkError' || /transfer|disconnected|No device selected|device was/i.test(e.message || ''));
-      li.textContent = label + ' : ' + (lost ? 'le lien avec le téléphone s\'est coupé' : (e.message || e));
+      li.textContent = label + ' : ' + (lost ? 'le téléphone ne répond plus' : (e.message || e));
       li.className = 'err';
       if (lost) {
         resumeRun = async () => {
@@ -346,57 +413,59 @@ $('resume').addEventListener('click', async () => {
     await resumeRun();
   } catch (e) {
     console.error(e);
-    $('resume-hint').textContent = 'Le téléphone ne répond pas encore (' + (e.message || e) + '). Rebranchez le câble, puis réessayez.';
+    $('resume-hint').textContent = 'Le téléphone ne répond pas encore. Rebranchez le câble, puis réessayez.';
   } finally {
     $('resume').disabled = false;
   }
 });
 
-// ----------------------------------------------------------- Uninstall ----
-// Back to a normal phone: maOS undoes its kiosk (and, as root, its battery
-// script and frozen apps), then the device owner, maOS, and what the user
-// chose go. The phone's own home screen comes back.
+// -------------------------------------------------------------- Remove ----
+// Back to a normal phone: maOS undoes what it set (and, as root, its battery
+// script and frozen apps; the root keeper too, unless things are kept), then
+// the device owner, the apps put away, the game player it installed and maOS
+// itself go. The phone's own home screen comes back.
 
-$('uninstall').addEventListener('click', async () => {
-  const keepFiles = $('keep-files').checked;
-  if (!confirm('Désinstaller maOS de ce téléphone ?' +
-    (keepFiles ? '' : '\n\nVos jeux et vos sauvegardes seront supprimés.') +
-    '\nLes profils de maOS seront effacés.')) return;
+$('remove').addEventListener('click', async () => {
+  const keep = $('keep-files').checked;
   show('step-install');
-  $('install-title').textContent = 'Désinstallation…';
+  $('install-title').textContent = 'maOS s\'en va…';
+  $('install-lead').textContent = 'Laissez le téléphone branché.';
   $('to-games').hidden = true;
-  const restore = $('lighten-restore').checked && BLOAT[phone.brand];
+  const restore = BLOAT[phone.brand];
   const steps = [
-    ['maOS rend la main', async () => {
-      await sh(`am start -n ${PKG}/.MainActivity --ez maos_uninstall true --ez maos_keep_root ${keepFiles}`);
-      await new Promise((r) => setTimeout(r, 4000));   // its kiosk released, root changes undone
+    ['La console se met de côté', async () => {
+      await sh(`am start -n ${PKG}/.MainActivity --ez maos_uninstall true --ez maos_keep_root ${keep}`);
+      await wait(4000);
     }],
-    ['Fin du verrouillage', async () => {
-      if (phone.owner) await sh(`dpm remove-active-admin ${PKG}/.AdminReceiver`);
-    }],
-    ['Écran d\'accueil du téléphone', () => sh([
-      'pm unhide com.miui.home >/dev/null 2>&1',
-      'settings put system accelerometer_rotation 1',
-      'settings put system user_rotation 0',
-      'wm set-fix-to-user-rotation default',
-      'true',
-    ].join('; '))],
-    ['Retour des applis retirées', async () => {
+    ['Le téléphone redevient normal', async () => {
+      await sh(`dpm remove-active-admin ${PKG}/.AdminReceiver >/dev/null 2>&1; true`);
+      await sh([
+        'pm unhide com.miui.home >/dev/null 2>&1',
+        'settings put system accelerometer_rotation 1',
+        'settings put system user_rotation 0',
+        'wm set-fix-to-user-rotation default',
+        'true',
+      ].join('; '));
       if (restore) await sh(restore.map((p) => `cmd package install-existing ${p} >/dev/null 2>&1`).join('; ') + '; true');
     }],
-    ['Retrait de RetroArch', async () => {
-      if ($('remove-retroarch').checked) await sh(`pm uninstall ${RETROARCH} >/dev/null 2>&1; true`);
-    }],
-    ['Désinstallation de maOS', async () => {
+    ['Retrait de maOS', async () => {
+      if (!keep) await sh(`pm uninstall ${RETROARCH} >/dev/null 2>&1; true`);   // the game player maOS installed
       const out = await sh(`pm uninstall ${PKG}`);
-      if (out.indexOf('Success') === -1) throw new Error(out || 'refusée');
-    }],
-    ['Jeux et sauvegardes', async () => {
-      if (!keepFiles) await sh(`rm -rf ${MAOS_DIR}`);
+      if (out.indexOf('Success') === -1 && (await sh(`pm list packages ${PKG}`)).indexOf(PKG) !== -1) {
+        throw new Error('le téléphone a refusé, réessayez');
+      }
+      if (!keep) await sh(`rm -rf ${MAOS_DIR}`);
     }],
   ];
   const done = (failed) => {
-    $('install-title').textContent = failed ? 'La désinstallation s\'est arrêtée' : 'Le téléphone est redevenu un téléphone';
+    if (failed) {
+      $('install-title').textContent = 'Le retrait s\'est arrêté';
+      $('install-lead').textContent = '';
+      return;
+    }
+    phone.maos = null;
+    $('install-title').textContent = 'C\'est fait';
+    $('install-lead').textContent = 'Le téléphone est redevenu un téléphone normal. Vous pouvez débrancher le câble.';
   };
   done(await runSteps(steps, 0, done));
 });
@@ -430,9 +499,9 @@ async function sendGames(files) {
       } else if (ext === 'png') {
         await push(file, `${MAOS_DIR}/art/${id}.png`);
       } else {
-        throw new Error('ce type de fichier n\'est pas un jeu');
+        throw new Error('ce n\'est pas un jeu que la console sait lancer');
       }
-      li.textContent = ext === 'png' ? `Jaquette de ${name}` : name;
+      li.textContent = ext === 'png' ? `Image de ${name}` : name;
       li.className = 'ok';
     } catch (e) {
       li.textContent = `${file.name} : ${e.message || e}`;
@@ -440,7 +509,6 @@ async function sendGames(files) {
     }
   }
   await writeConfig();
-  // maOS reads its library again (shell 0.4.23+; older ones show them after a restart).
-  await sh(`am start -n ${PKG}/.MainActivity --ez maos_reload true`);
-  logLine('games-log', 'C\'est fait : les jeux sont sur l\'accueil de maOS.', 'ok');
+  await sh(`am start -n ${PKG}/.MainActivity --ez maos_reload true`);   // maOS reads its library again
+  logLine('games-log', 'C\'est fait : les jeux sont sur la console.', 'ok');
 }

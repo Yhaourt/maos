@@ -120,6 +120,16 @@ from the maker), nothing hosted (no server); a list of tested models rather
 than "works everywhere" (a wrong boot image can block a phone); the Redmi Note
 7 first (`tools/root.ps1` does it by hand today), then models one by one.
 
-Status: the last step (Magisk already there → maOS gets root) is in the
-installer's "maOS complet" section. Flashing comes next, tested on a phone
+Status: the last step (Magisk already there → maOS gets root) is automatic in
+the installer ("Dernière touche": one "Accorder" tap, skipped if refused). Flashing comes next, tested on a phone
 that is not rooted yet.
+
+## Plain words (2026-11-29)
+
+The installer is written for someone who knows nothing about phones: no
+technical word on screen (root, Magisk, adb, kiosk, emulator, RetroArch...),
+good defaults instead of questions (the phone shows only maOS, lighter phone:
+under "Plus d'options"), per-brand steps in the phone's own words, errors that
+say what to do. A phone with maOS gets a menu instead: add games, change what
+is on the console, "Réparer maOS" (reinstall, nothing lost), remove maOS (one
+choice: keep games and saves).

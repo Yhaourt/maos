@@ -103,3 +103,28 @@ h2 { margin: var(--s4) 0 var(--s2); color: var(--text-3); font-size: 13px; font-
 .uninstall .module + .module { margin-top: var(--s1); }
 .btn.danger { border-color: transparent; background: var(--danger); color: #fff; font-weight: 600; }
 .btn.danger:hover { filter: brightness(0.95); }
+
+/* Plain-words wizard (2026-11-29) */
+.needs { display: flex; flex-wrap: wrap; margin: 0 0 var(--s3); padding: 0; list-style: none; }
+.needs li { margin: 0 var(--s1) var(--s1) 0; padding: var(--s2) var(--s3); border-radius: var(--r-m); background: var(--surface); border: 1px solid var(--line); color: var(--text-2); }
+.needs b { color: var(--text); font-weight: 500; }
+.label { margin: var(--s4) 0 var(--s2); color: var(--text-2); font-weight: 500; }
+.chips { display: flex; flex-wrap: wrap; }
+.chip { margin: 0 var(--s1) var(--s1) 0; height: 40px; padding: 0 var(--s2); border-radius: 999px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--text); font: inherit; cursor: pointer; }
+.chip.active { border-color: var(--accent); background: #eef9fd; color: #1d7fa6; font-weight: 500; }
+.howto { margin: var(--s3) 0 0; padding: var(--s3) var(--s3) var(--s3) var(--s5); border-radius: var(--r-m); background: var(--surface); border: 1px solid var(--line); }
+.howto li + li { margin-top: var(--s2); }
+.howto b { font-weight: 600; }
+.fix { margin: var(--s3) 0; padding: var(--s3); border-radius: var(--r-m); background: #fff8e8; border: 1px solid #f3dfae; }
+.fix p { margin: 0 0 var(--s2); }
+.more { margin-top: var(--s3); }
+.more summary { cursor: pointer; color: var(--text-2); font-weight: 500; padding: var(--s1) 0; }
+.more .modules { margin: var(--s2) 0; }
+.menu { display: grid; grid-gap: var(--s1); }
+.menu-item { display: flex; flex-direction: column; align-items: flex-start; padding: var(--s2) var(--s3); border-radius: var(--r-m); border: 1px solid var(--line); background: var(--surface); color: var(--text-2); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.menu-item b { color: var(--text); font-size: 17px; font-weight: 500; }
+.menu-item:hover { border-color: var(--line-strong); background: var(--surface-2); }
+.menu-item.danger { margin-top: var(--s3); }
+.menu-item.danger b { color: #b13a3a; }
+.ask { margin: var(--s3) 0 0; padding: var(--s2) var(--s3); border-radius: var(--r-m); background: #eef9fd; color: #1d7fa6; font-weight: 500; }
+.actions .btn + .btn { margin-left: var(--s1); }

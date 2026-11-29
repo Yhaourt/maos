@@ -9,108 +9,142 @@
 </head>
 <body>
   <!-- maOS installer: turns an Android phone into a maOS console, from the
-       browser (WebUSB). See docs/INSTALLER.md and installer.js. -->
+       browser (WebUSB). Written for people who know nothing about phones:
+       plain words, good defaults, everything automatic when it can be.
+       See docs/INSTALLER.md and installer.js. -->
   <main class="wizard">
     <header class="brand">
       <svg class="logo" viewBox="0 0 40 40" aria-hidden="true"><circle class="logo-a" cx="20" cy="8" r="6"/><circle cx="8" cy="20" r="6"/><circle cx="32" cy="20" r="6"/><circle cx="20" cy="32" r="6"/></svg>
       <span class="word">ma<b>OS</b></span>
-      <span class="tag">Installateur</span>
     </header>
 
     <!-- 1. Welcome -->
     <section class="step" id="step-welcome">
       <h1>Donnez une seconde vie à un vieux téléphone</h1>
-      <p class="lead">maOS transforme un téléphone Android en console de jeux familiale :
-        on l'allume, on choisit son profil, on joue.</p>
-      <ol class="checklist">
-        <li>Un téléphone Android 10 ou plus récent, <b>sans compte</b> (ni Google, ni autre).</li>
-        <li>Le <b>mode développeur</b> et le <b>débogage USB</b> activés sur le téléphone.</li>
-        <li>Un câble USB qui transfère les données, et Chrome ou Edge sur l'ordinateur.</li>
-      </ol>
-      <p class="warn" id="no-webusb" hidden>Ce navigateur ne peut pas parler au téléphone :
-        ouvrez cette page dans <b>Chrome</b> ou <b>Edge</b>.</p>
-      <button class="btn primary" id="connect">Brancher le téléphone</button>
+      <p class="lead">Il devient une console de jeux pour toute la famille : on l'allume,
+        on choisit son prénom, on joue. Comptez une dizaine de minutes.</p>
+      <ul class="needs">
+        <li><b>Le téléphone</b>, chargé</li>
+        <li><b>Son câble USB</b></li>
+        <li><b>Cet ordinateur</b></li>
+      </ul>
+      <p class="warn" id="no-webusb" hidden>Cette page a besoin de <b>Google Chrome</b> ou de
+        <b>Microsoft Edge</b> pour parler au téléphone. Ouvrez-la dans l'un des deux.</p>
+      <div class="actions"><button class="btn primary" id="start">Commencer</button></div>
+    </section>
+
+    <!-- 2. Prepare the phone -->
+    <section class="step" id="step-prepare" hidden>
+      <h1>Préparez le téléphone</h1>
+      <p class="lead">Le téléphone doit accepter que l'ordinateur installe maOS.
+        C'est à faire une seule fois.</p>
+      <p class="label">La marque du téléphone</p>
+      <div class="chips" id="brands">
+        <button class="chip active" data-brand="xiaomi">Xiaomi, Redmi, Poco</button>
+        <button class="chip" data-brand="samsung">Samsung</button>
+        <button class="chip" data-brand="other">Autre marque</button>
+      </div>
+      <ol class="howto" id="howto"></ol>
+      <div class="actions"><button class="btn primary" id="connect">Le téléphone est branché</button></div>
       <p class="status" id="status" role="status"></p>
       <ol class="log" id="debug-log"></ol>
     </section>
 
-    <!-- 2. The phone -->
+    <!-- 3a. The phone, maOS not on it yet -->
     <section class="step" id="step-phone" hidden>
-      <h1>Votre téléphone</h1>
-      <dl class="facts" id="facts"></dl>
-      <p class="warn" id="phone-warn" hidden></p>
+      <h1 id="phone-title">Votre téléphone est prêt</h1>
+      <p class="lead" id="phone-lead"></p>
 
-      <h2>Modules</h2>
-      <div class="modules">
-        <label class="module"><input type="checkbox" data-module="retro" checked><span><b>Jeux rétro</b>
-          Vos jeux NES, Game Boy, Mega Drive… (RetroArch doit être installé)</span></label>
-        <label class="module"><input type="checkbox" data-module="freeGames" checked><span><b>Jeux gratuits</b>
-          Des jeux libres à télécharger dans la Boutique</span></label>
-        <label class="module"><input type="checkbox" data-module="apps" checked><span><b>Applis perso</b>
-          Vos propres applis web (une adresse sur votre réseau)</span></label>
-        <label class="module"><input type="checkbox" data-module="cast" checked><span><b>Diffusion télé</b>
-          L'écran de la console sur une télévision</span></label>
-        <label class="module" id="lighten-row" hidden><input type="checkbox" id="lighten"><span><b>Alléger le téléphone</b>
-          Retire les applis préinstallées inutiles (réversible) pour plus de fluidité</span></label>
-        <label class="module"><input type="checkbox" id="kiosk" checked><span><b>Verrouiller sur maOS</b>
-          Le téléphone ne montre plus que maOS (mode kiosque)</span></label>
-      </div>
-      <p class="hint" id="retro-note" hidden></p>
-
-      <h2>Applis perso</h2>
-      <div id="apps"></div>
-      <button class="btn" id="add-app">Ajouter une appli</button>
-
-      <div class="actions">
-        <button class="btn primary" id="install">Installer maOS</button>
+      <div class="fix" id="fix" hidden>
+        <p id="fix-text"></p>
+        <button class="btn" id="fix-again">C'est fait, vérifier</button>
       </div>
 
-      <!-- maOS complet: root (advanced). See docs/INSTALLER.md. -->
-      <div class="uninstall" id="complete-box" hidden>
-        <h2>maOS complet</h2>
-        <p class="hint">Pour aller plus loin : avec le root, la télé se connecte en une touche,
-          la batterie est ménagée (charge limitée à 80 %) et le téléphone est plus léger.</p>
-        <dl class="facts" id="complete-facts"></dl>
-        <p class="hint" id="complete-text"></p>
-        <div class="actions"><button class="btn primary" id="give-root" hidden>Donner le root à maOS</button></div>
-        <p class="status" id="root-status" role="status"></p>
-      </div>
+      <div id="choices">
+        <p class="label">Sur la console</p>
+        <div class="modules">
+          <label class="module"><input type="checkbox" data-module="retro" checked><span><b>Les jeux d'avant</b>
+            Vos jeux NES, Game Boy et Mega Drive</span></label>
+          <label class="module"><input type="checkbox" data-module="freeGames" checked><span><b>Des jeux gratuits</b>
+            À télécharger depuis la console</span></label>
+          <label class="module"><input type="checkbox" data-module="cast" checked><span><b>La télé</b>
+            Afficher la console sur la télévision</span></label>
+        </div>
 
-      <!-- Back to a normal phone (shown when maOS is on it). -->
-      <div class="uninstall" id="uninstall-box" hidden>
-        <h2>Désinstaller maOS</h2>
-        <p class="hint">Le téléphone redevient un téléphone normal. Les profils de maOS sont effacés.</p>
-        <label class="module"><input type="checkbox" id="keep-files" checked><span><b>Garder les jeux et les sauvegardes</b>
-          Le dossier maOS reste sur le téléphone (et le root de maOS, s'il est rooté), pour une prochaine installation</span></label>
-        <label class="module"><input type="checkbox" id="lighten-restore" checked><span><b>Remettre les applis retirées</b>
-          Celles que l'allègement avait retirées</span></label>
-        <label class="module"><input type="checkbox" id="remove-retroarch"><span><b>Retirer aussi RetroArch</b>
-          L'émulateur des jeux rétro</span></label>
-        <div class="actions"><button class="btn danger" id="uninstall">Désinstaller maOS</button></div>
+        <details class="more">
+          <summary>Plus d'options</summary>
+          <div class="modules">
+            <label class="module"><input type="checkbox" id="kiosk" checked><span><b>Le téléphone ne montre que maOS</b>
+              Conseillé : impossible d'en sortir par erreur. Décochez pour garder le téléphone normal à côté.</span></label>
+            <label class="module" id="lighten-row" hidden><input type="checkbox" id="lighten" checked><span><b>Alléger le téléphone</b>
+              Range les applis inutiles d'une console, pour plus de fluidité (elles reviennent si vous retirez maOS)</span></label>
+            <label class="module"><input type="checkbox" data-module="apps" checked><span><b>Vos propres applis</b>
+              Pour ceux qui ont une appli web chez eux (une adresse sur votre réseau)</span></label>
+          </div>
+          <div id="apps"></div>
+          <button class="btn" id="add-app">Ajouter une appli</button>
+        </details>
+
+        <div class="actions"><button class="btn primary" id="install">Installer maOS</button></div>
       </div>
     </section>
 
-    <!-- 3. Install -->
+    <!-- 3b. The phone, maOS already on it -->
+    <section class="step" id="step-home" hidden>
+      <h1>maOS est sur ce téléphone</h1>
+      <p class="lead" id="home-lead"></p>
+      <div class="menu">
+        <button class="menu-item" id="menu-games"><b>Ajouter des jeux</b><span>Vos jeux et leurs images, depuis cet ordinateur</span></button>
+        <button class="menu-item" id="menu-settings"><b>Changer ce qu'il y a sur la console</b><span>Jeux, télé, options</span></button>
+        <button class="menu-item" id="menu-repair"><b>Réparer maOS</b><span>Si quelque chose ne marche plus : maOS est remis à neuf, sans rien perdre</span></button>
+        <button class="menu-item danger" id="menu-remove"><b>Retirer maOS du téléphone</b><span>Le téléphone redevient comme avant</span></button>
+      </div>
+    </section>
+
+    <!-- 4. Remove maOS -->
+    <section class="step" id="step-remove" hidden>
+      <h1>Retirer maOS du téléphone</h1>
+      <p class="lead">Le téléphone redevient un téléphone normal, comme avant maOS.
+        Les prénoms et le code de la console seront effacés.</p>
+      <div class="modules">
+        <label class="module"><input type="checkbox" id="keep-files" checked><span><b>Garder les jeux et les sauvegardes</b>
+          Ils restent sur le téléphone : si vous réinstallez maOS un jour, tout revient</span></label>
+      </div>
+      <div class="actions">
+        <button class="btn" id="remove-cancel">Annuler</button>
+        <button class="btn danger" id="remove">Retirer maOS</button>
+      </div>
+    </section>
+
+    <!-- 5. Progress -->
     <section class="step" id="step-install" hidden>
       <h1 id="install-title">Installation…</h1>
+      <p class="lead" id="install-lead">Laissez le téléphone branché.</p>
       <div class="bar"><span id="bar"></span></div>
+      <p class="ask" id="ask" hidden></p>
       <ol class="log" id="log"></ol>
-      <p class="hint" id="resume-hint" hidden>Le lien avec le téléphone s'est coupé. Vérifiez le câble, puis reprenez : l'installateur repart de l'étape arrêtée.</p>
-      <div class="actions"><button class="btn primary" id="resume" hidden>Rebrancher et reprendre</button><button class="btn primary" id="to-games" hidden>Ajouter des jeux</button></div>
+      <p class="hint" id="resume-hint" hidden>Le téléphone ne répond plus : vérifiez le câble, puis
+        reprenez. Rien n'est perdu, on repart de là où ça s'est arrêté.</p>
+      <div class="actions">
+        <button class="btn primary" id="resume" hidden>Reprendre</button>
+        <button class="btn primary" id="to-games" hidden>Ajouter des jeux</button>
+      </div>
     </section>
 
-    <!-- 4. Games -->
+    <!-- 6. Games -->
     <section class="step" id="step-games" hidden>
       <h1>Vos jeux</h1>
-      <p class="lead">Glissez ici vos fichiers de jeux (.nes, .gb, .gbc, .md, .sms, .gg) et
-        leurs jaquettes (.png du même nom). Ils apparaissent tout seuls dans maOS.</p>
+      <p class="lead">Glissez ici vos jeux (.nes, .gb, .gbc, .md, .sms, .gg) et, si vous en avez,
+        leurs images (.png du même nom). Ils apparaissent tout seuls sur la console.</p>
       <div class="drop" id="drop">
         <span>Déposez vos jeux ici</span>
-        <button class="btn" id="pick">ou choisissez des fichiers</button>
+        <button class="btn" id="pick">ou choisissez-les</button>
         <input type="file" id="files" multiple hidden>
       </div>
       <ol class="log" id="games-log"></ol>
-      <p class="hint">Seuls les jeux que vous possédez légalement. maOS n'en fournit aucun.</p>
+      <p class="hint">Seulement des jeux que vous possédez. maOS n'en fournit aucun, à part les
+        jeux gratuits de la console.</p>
+      <p class="hint">Fini ? Vous pouvez débrancher le câble.</p>
     </section>
   </main>
 
