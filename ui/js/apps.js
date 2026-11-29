@@ -58,6 +58,22 @@ window.MAOS_APPS = [
     </svg>`,
   },
   {
+    id: 'zelda',
+    name: 'The Legend of Zelda',
+    category: 'NES',
+    size: '128 Ko',
+    colors: ['#7ed492', '#2f9e5a'],
+    open: 'game',
+    game: { core: 'fceumm', rom: 'zelda.nes' },
+    icon: `<svg viewBox="-1.75 -3.5 43.5 43.5" fill="none">
+      <path d="M17.5 0h5v23h-5z" fill="white" opacity=".95"/>
+      <path d="M17.5 0L20 -3.5 22.5 0z" fill="white"/>
+      <rect x="9" y="23" width="22" height="5" rx="2.5" fill="white"/>
+      <rect x="17" y="28" width="6" height="9" rx="1.5" fill="white" opacity=".85"/>
+      <circle cx="20" cy="38" r="2" fill="white"/>
+    </svg>`,
+  },
+  {
     id: 'store',
     name: 'Boutique',
     category: 'Système',
