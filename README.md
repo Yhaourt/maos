@@ -26,6 +26,7 @@ Edge on a computer, and follow the steps (no account, nothing to install).
 | `tools/root.ps1`  | Roots the console with Magisk (patch, test boot, flash)      |
 | `tools/magisk-grant/` | Once per rooted phone: lets maOS use root, even after a reinstall |
 | `docs/REBUILD.md` | Rebuild a console from a bare phone, step by step            |
+| `docs/DECISIONS.md` | Why maOS is the way it is: every decision, newest first     |
 
 ## How it works
 

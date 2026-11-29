@@ -1,0 +1,96 @@
+# maOS decisions
+
+Why maOS is the way it is. One entry per decision, newest first: what was
+decided, why, what it replaces. Add an entry whenever the project changes
+direction; never rewrite an old one (mark it superseded instead).
+
+## 2026-11-29 — Emulators built into maOS (like Lemuroid)
+
+**Decided:** retro games run inside maOS itself, with the libretro cores
+(the emulators RetroArch uses) embedded through LibretroDroid, the open
+source library behind the Lemuroid app. maOS draws its own touch controls,
+pause menu and saves per profile.
+
+**Why:** every evening's problem had one cause: maOS borrowed what the phone
+had, and each phone refused it a different way.
+- RetroArch is a separate app: MIUI refuses to let maOS install it silently
+  on a console set up by QR code ("Permission Denied" from its security
+  center), and its screens flash on top of maOS.
+- A shared `/sdcard/maOS` folder needs Android 10's legacy storage, which a
+  QR-installed maOS does not get.
+- Web emulators (EmulatorJS) were tried: the current versions need a newer
+  web engine than the phone's (Chrome/WebView 83: `??=`, `replaceAll`); the
+  old 3.1.5 starts but barely shows anything. Fighting the phone's engine.
+**Principle that came out of it:** maOS ships what it needs instead of
+borrowing it from the phone.
+**Replaces:** RetroArch launched as a separate app (`Games.java`,
+`RetroSetup.java`). Kept until the built-in emulators work.
+
+## 2026-11-29 — maOS stays a layer on Android (not a separate OS, for now)
+
+**Decided:** maOS remains a layer over Android on phones (device owner,
+"kiosk"), not a ROM/GSI.
+**Why:** replacing Android needs an unlocked bootloader (Xiaomi: Windows
+tool, account, days of waiting) and maintaining a whole system per device.
+For the user, a phone that starts on maOS and never leaves it *is* maOS.
+**Door left open:** the UI is a web page and the emulators become maOS's own,
+so the same maOS could later be a full edition (GSI) for unlocked phones, or
+a PC / Raspberry Pi edition booting from USB (like Batocera).
+
+## 2026-11-29 — Install by QR code at the phone's welcome screen
+
+**Decided:** the main way to install maOS is Android's own setup (device owner
+provisioning): reset the phone, touch the welcome screen 6 times, scan the QR
+code from the site (`installer/qr.html`). The cable installer stays for adding
+games, repairing and removing.
+**Why:** the cable path needed developer options, USB debugging and, on
+Xiaomi, a Mi account and a SIM card just to allow USB installs. The QR path
+needs none of that (5 screens about "your organisation", then maOS).
+Tested on the Redmi Note 7.
+**Consequences:** maOS is no longer `testOnly` (provisioning refuses it); it
+leaves device owner itself on uninstall (`Kiosk.release`); it grants itself
+its permissions (auto-grant policy, `Owner.prepare`); what only adb could
+give (overlay over other apps, fixed rotation) is missing in that mode.
+
+## 2026-11-29 — Tiers: try, console, complete
+
+**Decided:** maOS comes in levels: try it (app installed from the phone, no
+reset), the real console (QR code, phone dedicated to maOS), maOS complet
+(root, for the curious). No technical word is ever shown to the user.
+
+## 2026-11-29 — Look: "Doux", one shared style
+
+**Decided:** the calm, light, one-colour look (the logo's blue), Inter, very
+rounded. Colours, fonts and motion live in one file, `ui/css/brand.css`,
+used by the console, the installer and the showcase site (`site/`).
+**Rejected:** "Jouet" (four-colour logo), "Salon" (dark; may come back as a
+dark mode).
+
+## 2026-11-29 — Public repository, site on GitHub Pages
+
+**Decided:** `maattisc/maos` is public; the showcase and installer are on
+https://maattisc.github.io/maos/, built by `.github/workflows/installer.yml`
+with the newest maOS app. Updates need no key.
+**Releases:** only the 5 newest of each kind are kept after every publish
+(`tools/prune-releases.ps1`); git tags stay. Consoles read every page of
+releases (GitHub lists them by tag name: all `v...` before `shell-v...`).
+
+## 2026-11-29 — Lightening: only the tested list
+
+**Decided:** the installer removes only the 72 apps of `phone/debloat.ps1`,
+and lightening stays off until a restart test passes.
+**Why:** adding 9 apps that maOS had only ever *frozen* (Play Store, camera,
+Find device, Xiaomi cloud and push…) left a Redmi in an endless recovery loop
+after a restart; it had to be wiped. Rule: no change to that list ships
+without restarting a phone with it.
+
+## 2026-11-29 — Uninstaller and reversibility
+
+**Decided:** the installer can remove maOS and give back a normal phone
+(kiosk released, settings, apps put away, optional game files kept).
+
+## 2026-11-29 — For non-technical people, open source, no server
+
+**Decided:** maOS aims at giving old phones a second life for anyone: free,
+open source, no account, no server of its own (GitHub hosts releases and the
+site), data stays on the phone.

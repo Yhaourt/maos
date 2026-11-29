@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+  <title>Essai émulateur web</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+    #game { width: 100vw; height: 100vh; }
+    #fps { position: fixed; top: 6px; left: 8px; z-index: 99; color: #0f0; font: 14px monospace; pointer-events: none; }
+  </style>
+</head>
+<body>
+  <!-- Lab (not shipped): can the console's web engine (Chrome/WebView 83 on the
+       Redmi Note 7) run the games itself, with EmulatorJS (libretro cores built
+       for the web), instead of RetroArch? ?g=tobu|2048|waternet (free GB games). -->
+  <div id="fps"></div>
+  <div id="game"></div>
+  <script>
+    // Chrome 83 (the console's web engine) lacks String.replaceAll (Chrome 85).
+    if (!String.prototype.replaceAll) {
+      String.prototype.replaceAll = function (a, b) {
+        return a instanceof RegExp ? this.replace(a, b) : this.split(a).join(b);
+      };
+    }
+    var GAMES = {
+      tobu: ['gb', 'https://raw.githubusercontent.com/gbdev/database/eee749dcd38052be3cb00a47ca03690603eb163e/entries/tobutobugirl/tobu.gb'],
+      '2048': ['gb', 'https://raw.githubusercontent.com/gbdev/database/eee749dcd38052be3cb00a47ca03690603eb163e/entries/2048gb/2048.gb'],
+      waternet: ['gb', 'https://raw.githubusercontent.com/gbdev/database/6c488eaa5ca687f3bc4772067c9aae967afd8a50/entries/waternet/waternet.gbc']
+    };
+    var g = GAMES[new URLSearchParams(location.search).get('g') || 'tobu'];
+    window.EJS_player = '#game';
+    window.EJS_core = g[0];
+    window.EJS_gameUrl = g[1];
+    var V = new URLSearchParams(location.search).get('v') || 'stable';   // EmulatorJS version
+    window.EJS_pathtodata = 'https://cdn.emulatorjs.org/' + V + '/data/';
+    window.EJS_startOnLoaded = true;
+    // Frames drawn per second by the page (the game runs at 60 when smooth).
+    var n = 0, t = performance.now();
+    (function tick(now) {
+      n++;
+      if (now - t >= 1000) { document.getElementById('fps').textContent = n + ' img/s'; n = 0; t = now; }
+      requestAnimationFrame(tick);
+    })(t);
+    window.onerror = function (m) { document.getElementById('fps').textContent = 'Erreur : ' + m; };
+  </script>
+  <script>
+    var s = document.createElement('script');
+    s.src = window.EJS_pathtodata + 'loader.js';
+    document.body.appendChild(s);
+  </script>
+</body>
+</html>
