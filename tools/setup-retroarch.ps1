@@ -72,6 +72,9 @@ $settings = [ordered]@{
   input_overlay_hide_in_menu = 'true'
   video_allow_rotate         = 'true'
   pause_nonactive            = 'true'
+  log_to_file                = 'true'    # one log per game session, to understand a crash
+  log_to_file_timestamp      = 'true'
+  log_dir                    = '/storage/emulated/0/maOS/logs'
 }
 $local = Join-Path $env:TEMP 'retroarch.cfg'
 Adb @('pull', $cfg, $local)
