@@ -78,6 +78,52 @@ window.MAOS_APPS = [
     </svg>`,
   },
   {
+    id: 'mario',
+    name: 'Super Mario Bros.',
+    category: 'NES',
+    size: '40 Ko',
+    colors: ['#ff7a6b', '#e2352b'],
+    open: 'game',
+    game: { core: 'fceumm', rom: 'mario.nes' },
+    art: 'mario.png', artPosition: '50%',
+    icon: `<svg viewBox="0 0 40 40" fill="none">
+      <rect width="40" height="40" rx="7" fill="white" opacity=".95"/>
+      <path d="M14.5 15a5.5 5.5 0 1 1 8.2 4.8c-1.6.9-2.7 1.8-2.7 3.7v1" stroke="#e2352b" stroke-width="4.2" stroke-linecap="round"/>
+      <circle cx="20" cy="31" r="2.6" fill="#e2352b"/>
+    </svg>`,
+  },
+  {
+    id: 'tetris',
+    name: 'Tetris',
+    category: 'Game Boy',
+    size: '32 Ko',
+    colors: ['#a58bff', '#6a4ee0'],
+    open: 'game',
+    game: { core: 'gambatte', rom: 'tetris.gb' },
+    art: 'tetris.png',
+    icon: `<svg viewBox="0 0 40 40" fill="none">
+      <rect x="0" y="0" width="12.5" height="12.5" rx="3" fill="white"/>
+      <rect x="13.75" y="0" width="12.5" height="12.5" rx="3" fill="white"/>
+      <rect x="27.5" y="0" width="12.5" height="12.5" rx="3" fill="white"/>
+      <rect x="13.75" y="13.75" width="12.5" height="12.5" rx="3" fill="white"/>
+      <rect x="13.75" y="27.5" width="12.5" height="12.5" rx="3" fill="white" opacity=".7"/>
+    </svg>`,
+  },
+  {
+    id: 'sonic',
+    name: 'Sonic the Hedgehog',
+    category: 'Mega Drive',
+    size: '512 Ko',
+    colors: ['#5ba8ff', '#1f5fd6'],
+    open: 'game',
+    game: { core: 'genesis_plus_gx', rom: 'sonic.md' },
+    art: 'sonic.png', artPosition: '55%',   // Sonic and the title
+    icon: `<svg viewBox="0 0 40 40" fill="none">
+      <circle cx="20" cy="20" r="16.5" stroke="white" stroke-width="7"/>
+      <path d="M13 9.5a12.5 12.5 0 0 1 14 0" stroke="#1f5fd6" stroke-width="3" stroke-linecap="round" opacity=".5"/>
+    </svg>`,
+  },
+  {
     id: 'store',
     name: 'Boutique',
     category: 'Système',
