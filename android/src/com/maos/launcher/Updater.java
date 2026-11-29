@@ -34,7 +34,7 @@ final class Updater {
         void onStatus(String json);
     }
 
-    static final String REPO = "Yhaourt/maos";
+    static final String REPO = "maattisc/maos";
     static final String UNAVAILABLE = "unavailable";
     static final String TAG_PREFIX = "v";
 

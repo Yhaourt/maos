@@ -111,7 +111,7 @@ if ($Publish) {
   Copy-Item "$out\maos.apk" $asset
   Run 'git' @('-C', $root, 'tag', '-a', $tag, '-m', "maOS shell $version")
   Run 'git' @('-C', $root, 'push', 'origin', $tag)
-  Run 'gh' @('release', 'create', $tag, $asset, '--repo', 'Yhaourt/maos', '--title', "maOS shell $version",
+  Run 'gh' @('release', 'create', $tag, $asset, '--repo', 'maattisc/maos', '--title', "maOS shell $version",
     '--notes', 'Android shell: rooted consoles install it by themselves.', '--latest=false')
 }
 
