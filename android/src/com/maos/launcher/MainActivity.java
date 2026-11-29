@@ -467,6 +467,31 @@ public class MainActivity extends Activity {
             return allowed(key) && games.deleteSave(profile, path);
         }
 
+        /** The games on the console (the home's automatic library), as JSON. */
+        @JavascriptInterface
+        public String listGames() {
+            return downloads.list();
+        }
+
+        /**
+         * This console's configuration, written by the maOS installer (or by
+         * hand): /sdcard/maOS/config.json, as text ("" when there is none).
+         * Modules, personal apps, game names (see docs/INSTALLER.md).
+         */
+        @JavascriptInterface
+        public String getConfig() {
+            File f = new File(Games.maosDir(), "config.json");
+            if (!f.isFile() || f.length() > 256 * 1024) return "";
+            try (java.io.InputStream in = new java.io.FileInputStream(f)) {
+                byte[] b = new byte[(int) f.length()];
+                int n = 0;
+                for (int r; n < b.length && (r = in.read(b, n, b.length - n)) > 0; ) n += r;
+                return new String(b, 0, n, java.nio.charset.StandardCharsets.UTF_8);
+            } catch (Exception e) {
+                return "";
+            }
+        }
+
         /** True when a downloadable game's file is on the console. */
         @JavascriptInterface
         public boolean hasGame(String file) {

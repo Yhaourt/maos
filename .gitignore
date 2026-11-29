@@ -19,3 +19,6 @@ art/
 
 # Console root: stock and Magisk-patched boot images (never committed)
 root/
+
+# This console's own configuration (pushed to /sdcard/maOS/config.json)
+console/

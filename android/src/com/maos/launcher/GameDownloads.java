@@ -53,6 +53,20 @@ final class GameDownloads {
         return false;
     }
 
+    /** Every game file on the console, as JSON: [{"file": "zelda.nes", "size": bytes}]. */
+    String list() {
+        org.json.JSONArray out = new org.json.JSONArray();
+        File[] files = romsDir().listFiles();
+        if (files == null) return out.toString();
+        for (File f : files) {
+            if (!f.isFile() || !isGameFile(f.getName())) continue;
+            try {
+                out.put(new JSONObject().put("file", f.getName()).put("size", f.length()));
+            } catch (Exception ignored) { /* skip it */ }
+        }
+        return out.toString();
+    }
+
     /** True when the game file is on the console. */
     boolean has(String file) {
         return isGameFile(file) && new File(romsDir(), file).isFile();

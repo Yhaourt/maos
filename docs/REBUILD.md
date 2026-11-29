@@ -13,6 +13,7 @@ Follow the steps in order; each one says how to check it worked.
 | `emulator/`                           | RetroArch APK, cores, maOS touch-control overlay.          |
 | `roms/`, `art/`                       | Games and box art (supplied by you).                       |
 | `root/`                               | Stock and Magisk-patched boot images of the current phone. |
+| `console/config.json`                 | This console's configuration (personal apps, game names), see README. |
 
 Copy them to a USB stick or a cloud folder now and then. Profiles, saves and
 settings live on the phone itself (`/sdcard/maOS/saves`, maOS storage).
@@ -51,6 +52,8 @@ phone cannot leave it. The interface updates itself from GitHub right after.
 powershell -ExecutionPolicy Bypass -File tools/setup-retroarch.ps1
 powershell -ExecutionPolicy Bypass -File tools/games.ps1
 ```
+
+Then the console's configuration: `adb push console/config.json /sdcard/maOS/config.json`.
 
 RetroArch, its cores, the maOS overlay and settings, then the games and box
 art. Check: install Pac-Man from the Boutique, play, the X button comes back

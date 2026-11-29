@@ -106,15 +106,16 @@ Then open `http://localhost:8081/`.
 
 ## Retro games
 
-Games run in RetroArch (installed next to maOS, allowed in kiosk mode). Each
-game is an entry of `ui/js/apps.js` with `open: 'game'` and its files, all
-named after its id and kept out of git:
+Games run in RetroArch (installed next to maOS, allowed in kiosk mode).
 
-| File                | On the console              | Content                                   |
-|---------------------|-----------------------------|-------------------------------------------|
-| `roms/<id>.nes`     | `/sdcard/maOS/roms`         | The game (.nes, .smc, .gb...)             |
-| `roms/<id>.ips`     | `/sdcard/maOS/roms`         | Optional patch (e.g. French translation)  |
-| `art/<id>.png`      | `/sdcard/maOS/art`          | Box art shown on the tile                 |
+- **Your own games** (never in git, never in maOS): every game file in
+  `/sdcard/maOS/roms` shows up on the home by itself (the automatic library),
+  its console from the extension (.nes, .gb, .gbc, .md/.bin/.gen, .sms, .gg).
+  Its name comes from the file ("super-mario.nes" -> "Super Mario"), or from
+  the console's `config.json` (below). Box art: `/sdcard/maOS/art/<file name>.png`.
+  A patch `<file name>.ips` next to the game is applied by RetroArch.
+- **Free games** (their authors allow redistribution): listed in
+  `ui/js/apps.js` with `download`, the Boutique downloads them.
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File tools/games.ps1 -Rename "Some Game (Europe).nes" -Id somegame
@@ -122,8 +123,27 @@ powershell -ExecutionPolicy Bypass -File tools/games.ps1
 ```
 
 The first renames a dropped file to the rule; the second checks every name and
-copies `roms/` and `art/` to the console. Each profile has its own saves
-(`/sdcard/maOS/saves/<profile>`).
+copies `roms/` and `art/` (git-ignored folders) to the console. Each profile
+has its own saves (`/sdcard/maOS/saves/<profile>`).
+
+## The console's configuration
+
+`/sdcard/maOS/config.json` (written by the maOS installer, see
+`docs/INSTALLER.md`, or by hand) holds what belongs to one console:
+
+```json
+{
+  "modules": { "retro": true, "freeGames": true, "apps": true, "cast": true },
+  "apps": [ { "id": "elon", "name": "Elon", "url": "http://192.168.1.36:8080/console/",
+              "colors": ["#ff8a8a", "#ff5d73"], "icon": "smile" } ],
+  "games": { "zelda": { "name": "The Legend of Zelda", "artPosition": "50%" } }
+}
+```
+
+Every key is optional: without the file, every module is on. `apps` are
+personal web apps (offered in the Boutique; `icon`: `smile`, `globe`, or the
+first letter); `games` gives a game file (without extension) its name and box
+art crop.
 
 ## Phone preparation
 
