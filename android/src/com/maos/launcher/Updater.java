@@ -151,7 +151,7 @@ final class Updater {
 
     static final String SHELL_TAG_PREFIX = "shell-v";
 
-    private String shellVersion() {
+    String shellVersion() {
         try {
             return ctx.getPackageManager().getPackageInfo(ctx.getPackageName(), 0).versionName;
         } catch (Exception e) {

@@ -1,0 +1,6 @@
+id=maos-root-grant
+name=maOS root grant
+version=1
+versionCode=1
+author=maOS
+description=One-shot: allows maOS to use root (TV casting). Installs nothing.

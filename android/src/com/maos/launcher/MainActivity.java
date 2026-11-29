@@ -290,6 +290,12 @@ public class MainActivity extends Activity {
             updater.checkAsync();
         }
 
+        /** Version of this Android shell (versionName), shown next to the UI version. */
+        @JavascriptInterface
+        public String getShellVersion() {
+            return updater.shellVersion();
+        }
+
         /** Last update status, as JSON: {"state": "...", "version": "...", "message": "..."} */
         @JavascriptInterface
         public String getUpdateStatus() {

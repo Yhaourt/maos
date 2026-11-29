@@ -12,13 +12,17 @@ new versions whenever you want; consoles download them by themselves.
 | `ui/`             | The maOS interface (HTML/CSS/JS): home, Boutique, settings   |
 | `ui/js/apps.js`   | The Boutique catalog: every app maOS can "install"           |
 | `ui/js/*.js`      | One file per part: `core` (shared, profiles), `home`,        |
-|                   | `store`, `profiles`, `settings`, `main`                      |
+|                   | `store`, `cast` (Diffusion), `profiles`, `settings`, `main`   |
 | `android/`        | The Android shell: launcher app that hosts the UI            |
 | `build.ps1`       | Builds the shell APK, optionally installs it on the phone    |
 | `release.ps1`     | Publishes a new UI version as a GitHub Release               |
 | `phone/`          | Phone preparation (MIUI debloat)                             |
 | `tools/serve.ps1` | Tiny local web server to preview the UI on the PC            |
 | `tools/games.ps1` | Names the retro games' files and copies them to the console |
+| `tools/setup-retroarch.ps1` | Installs and configures RetroArch for maOS games |
+| `tools/root.ps1`  | Roots the console with Magisk (patch, test boot, flash)      |
+| `tools/magisk-grant/` | One-shot Magisk module: lets maOS use root            |
+| `docs/REBUILD.md` | Rebuild a console from a bare phone, step by step            |
 
 ## How it works
 
@@ -26,10 +30,20 @@ new versions whenever you want; consoles download them by themselves.
   screen. It shows the UI full screen, keeps the screen on, hides the Android
   bars and exposes battery, Wi-Fi, vibration and brightness to the UI
   (`window.MaOS`).
+- **Two parts, two version numbers**: the **UI** (`ui/`, `0.9.x`, shown as
+  "Interface" in Paramètres > Système) and the **shell** (`android/`,
+  `0.4.x`, shown as "Base Android"). Most changes are UI only.
 - The **UI** ships inside the APK, and is replaced by newer versions
   downloaded from this repository's Releases (tags `vX.Y.Z`, asset
   `maos-ui-X.Y.Z.zip`). The shell checks at startup, every 6 hours, and from
-  Paramètres > Système > Vérifier.
+  Paramètres > Système > Vérifier. The same check also looks for a newer
+  shell (tags `shell-vX.Y.Z`, asset `maos-shell-X.Y.Z.apk`, made by
+  `build.ps1 -Publish`): the rooted console installs it by itself and
+  restarts maOS. Without root, shells still go through `build.ps1 -Install`.
+- On the **rooted** console the shell also re-applies the system settings
+  at every start (landscape, wireless display, location, frozen MIUI apps),
+  keeps the battery charge limit (80 %), connects TVs (Diffusion app) and
+  powers off or restarts the console. See `docs/REBUILD.md`.
 - **Apps** are separate projects. maOS lists them in its Boutique
   (`ui/js/apps.js`) and opens them, for now as web apps served on the home
   network. "Installing" one only puts it on the shelf: nothing is downloaded.
@@ -68,8 +82,17 @@ The repository is private, so the console needs a read-only key:
 
 ## Publish a new version
 
+UI (most changes):
+
 ```powershell
 powershell -ExecutionPolicy Bypass -File release.ps1 -Version 0.2.0 -Notes "What changed"
+```
+
+Android shell (raise `versionName` and `versionCode` in `android/AndroidManifest.xml`,
+commit `android/`, then):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File build.ps1 -Publish
 ```
 
 ## Preview the UI on the PC
@@ -102,6 +125,8 @@ copies `roms/` and `art/` to the console. Each profile has its own saves
 (`/sdcard/maOS/saves/<profile>`).
 
 ## Phone preparation
+
+Full procedure, from a bare phone to a rooted console: `docs/REBUILD.md`.
 
 `phone/debloat.ps1` removes MIUI bloatware for the user (reversible with
 `-Restore`).
