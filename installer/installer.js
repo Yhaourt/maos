@@ -89,7 +89,8 @@ const HOWTO = {
     'Connectez le téléphone à votre <b>Wi-Fi</b> (Paramètres › Wi-Fi) : la console en aura besoin, et elle le gardera.',
     'Sur le téléphone, ouvrez <b>Paramètres › À propos du téléphone</b>, puis touchez <b>7 fois</b> « Version MIUI » (ou « Version de HyperOS »), jusqu\'au message « Vous êtes maintenant développeur ».',
     'Revenez à <b>Paramètres › Paramètres supplémentaires › Options pour les développeurs</b>.',
-    'Activez <b>Débogage USB</b>, puis <b>Installer via USB</b> s\'il est là.',
+    'Activez <b>Débogage USB</b>, <b>Installer via USB</b> et <b>Débogage USB (paramètres de sécurité)</b>. Pour ces deux derniers, Xiaomi demande un <b>compte Mi</b> connecté (Paramètres › Compte Mi) : connectez-en un le temps de les activer.',
+    'Puis <b>déconnectez le compte Mi</b> (Paramètres › Compte Mi › Se déconnecter) : les options restent activées, et la console ne doit garder aucun compte.',
     'Branchez le téléphone à l\'ordinateur avec son câble.',
   ],
   samsung: [
@@ -278,7 +279,7 @@ async function saveChoices() {
 // Android's refusals, in plain words.
 function installError(out) {
   if (/USER_RESTRICTED/.test(out)) {
-    return 'le téléphone a refusé. Dans Options pour les développeurs, activez « Installer via USB », puis réessayez';
+    return 'le téléphone a refusé. Dans Options pour les développeurs, activez « Installer via USB » (sur Xiaomi, connectez un compte Mi le temps de l\'activer, puis déconnectez-le), puis réessayez';
   }
   if (/INSUFFICIENT_STORAGE/.test(out)) return 'le téléphone est plein : libérez un peu de place, puis réessayez';
   return 'le téléphone a refusé (' + (out.split('\n')[0] || 'sans raison') + ')';
