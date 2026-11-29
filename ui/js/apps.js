@@ -32,7 +32,7 @@ window.MAOS_APPS = [
   {
     id: 'elon',
     name: 'Elon',
-    category: 'Compagnon',
+    category: 'Application',
     size: '8 Mo',
     colors: ['#ff8a8a', '#ff5d73'],
     // Served by the home server (old PC, Yhaourt/elon website/server.py, systemd

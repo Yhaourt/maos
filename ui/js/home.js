@@ -32,6 +32,7 @@
       tile.addEventListener('click', function () {
         if (managing) {
           if (app.system) M.showToast('<span><b>' + M.esc(app.name) + '</b> fait partie de maOS</span>');
+          else if (app.open === 'game') M.openGameSheet(app);   // its saves, or uninstall
           else M.uninstallApp(app);      // redraws the shelf
           return;
         }
@@ -58,7 +59,7 @@
     tilesEl.appendChild(end);
     tilesEl.scrollLeft = scroll;
     nowEl.classList.toggle('no-play', managing);
-    if (managing) { titleEl.textContent = 'Désinstaller'; nowEl.style.opacity = 1; }
+    if (managing) { titleEl.textContent = 'Gérer'; nowEl.style.opacity = 1; }
   };
 
   // Manage mode, from the dock: the same shelf, where a tap uninstalls.

@@ -97,7 +97,6 @@
           }).join('') +
         '</span></div>';
     } },
-    { id: 'saves', label: 'Sauvegardes', render: function () { return renderSaves(); } },
     { id: 'updates', label: 'Système', render: function () {
       var limit = rooted() && bridge.getChargeLimit ? bridge.getChargeLimit() : -1;
       // Two parts, two versions: the interface (this page) and the Android shell
@@ -192,111 +191,6 @@
     if (page.hidden || currentSection !== 'screen' || !M.systemVolume()) return;
     window.maosVolumeEvent(M.bridge.getVolume());
   }, 330);
-
-  // ------------------------------------------------------------ Saves ----
-  // Each profile's game saves (RetroArch, see android Games.java), grouped by
-  // game, newest first. The admin can look at every profile's saves.
-
-  var savesOf = null;                  // profile id shown (admin's choice), null = current
-  var SHORT_MONTHS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
-  function savesAvailable() { return !!(bridge && bridge.listSaves); }
-  function savesProfile() {
-    var me = M.currentProfile();
-    return me.admin && savesOf && M.profileById(savesOf) ? M.profileById(savesOf) : me;
-  }
-  // The catalog game whose ROM a save belongs to ("Tetris.gb" -> "Tetris").
-  function gameOf(rom) {
-    return M.CATALOG.filter(function (a) {
-      return a.game && a.game.rom && a.game.rom.replace(/\.[^.]+$/, '').toLowerCase() === rom.toLowerCase();
-    })[0] || null;
-  }
-  function saveLabel(s) {
-    if (s.kind === 'save') return 'Sauvegarde du jeu';
-    return 'Sauvegarde rapide ' + (s.slot < 0 ? 'auto' : 'n° ' + s.slot);
-  }
-  function saveDate(t) {
-    var d = new Date(t);
-    var now = new Date();
-    var hm = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
-    if (d.toDateString() === now.toDateString()) return 'Aujourd\'hui ' + hm;
-    var y = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
-    if (d.toDateString() === y.toDateString()) return 'Hier ' + hm;
-    return d.getDate() + ' ' + SHORT_MONTHS[d.getMonth()] + (d.getFullYear() !== now.getFullYear() ? ' ' + d.getFullYear() : '') + ' ' + hm;
-  }
-  function saveSize(bytes) {
-    if (bytes < 1024) return bytes + ' o';
-    if (bytes < 1024 * 1024) return Math.round(bytes / 1024) + ' Ko';
-    return (bytes / 1024 / 1024).toFixed(1).replace('.', ',') + ' Mo';
-  }
-  function readSaves(profile) {
-    try { return JSON.parse(bridge.listSaves(profile.id)) || []; } catch (e) { return []; }
-  }
-  function renderSaves() {
-    if (!savesAvailable()) {
-      return '<div class="row"><span>Sauvegardes</span><span class="row-value">Sur la console uniquement</span></div>';
-    }
-    var me = M.currentProfile();
-    var who = savesProfile();
-    // Admin: whose saves (one choice per profile).
-    var picker = me.admin && M.profiles().length > 1
-      ? '<div class="row"><span>Profil</span><span class="segmented">' + M.profiles().map(function (p) {
-          return '<button class="seg' + (p.id === who.id ? ' on' : '') + '" data-action="saves-profile" data-id="' + p.id + '">' + M.esc(p.name) + '</button>';
-        }).join('') + '</span></div>'
-      : '';
-    var saves = readSaves(who);
-    if (!saves.length) {
-      return picker + '<div class="row"><span class="row-value">Aucune sauvegarde' + (who.id === me.id ? '' : ' pour ' + M.esc(who.name)) + '</span></div>';
-    }
-    // Group by game, the most recently saved game first (saves come newest first).
-    var groups = [];
-    var total = 0;
-    saves.forEach(function (s) {
-      total += s.size || 0;
-      var g = groups.filter(function (x) { return x.rom === s.rom; })[0];
-      if (!g) groups.push(g = { rom: s.rom, app: gameOf(s.rom), saves: [] });
-      g.saves.push(s);
-    });
-    groups.forEach(function (g) {   // in a game: its own save, then quick saves by slot (auto last)
-      g.saves.sort(function (a, b) {
-        if (a.kind !== b.kind) return a.kind === 'save' ? -1 : 1;
-        return (a.slot < 0 ? 1e9 : a.slot) - (b.slot < 0 ? 1e9 : b.slot);
-      });
-    });
-    return picker +
-      '<div class="row"><span>' + saves.length + ' sauvegarde' + (saves.length > 1 ? 's' : '') + '</span>' +
-        '<span class="row-value">' + saveSize(total) + '</span></div>' +
-      groups.map(function (g) {
-        var name = g.app ? g.app.name : g.rom;
-        return '<div class="save-game">' + (g.app ? M.appIcon(g.app, 'tiny') : '') +
-            '<span>' + M.esc(name) + '</span></div>' +
-          g.saves.map(function (s) {
-            return '<div class="row save-row"><span class="save-info">' + saveLabel(s) +
-                '<small>' + saveDate(s.time) + ' · ' + saveSize(s.size || 0) + '</small></span>' +
-              '<button class="pill-btn row-btn" data-action="delete-save" data-path="' + M.esc(s.path) + '" ' +
-                'data-name="' + M.esc(name) + '">Supprimer</button></div>';
-          }).join('');
-      }).join('');
-  }
-  function confirmDeleteSave(btn) {
-    var who = savesProfile();
-    var path = btn.getAttribute('data-path');
-    var name = btn.getAttribute('data-name');
-    M.haptic(15);
-    M.showToast('<span>Supprimer cette sauvegarde de <b>' + M.esc(name) + '</b> ?</span>' +
-      '<button class="toast-btn" id="toast-delete-save">Supprimer</button>');
-    $('toast-delete-save').addEventListener('click', function () {
-      M.hideToast();
-      if (!bridge.deleteSave(window.maosKey, who.id, path)) {
-        M.haptic(30);
-        M.showToast('<span>Impossible de supprimer cette sauvegarde</span>');
-        return;
-      }
-      M.sfx.back();
-      M.haptic(15);
-      M.showToast('<span>Sauvegarde de <b>' + M.esc(name) + '</b> supprimée</span>');
-      if (currentSection === 'saves') showSection('saves');
-    });
-  }
 
   // ------------------------------------------------------------ Wi-Fi ----
   // The shell scans and joins networks (device owner only). The list
@@ -502,16 +396,6 @@
       M.sfx.back();
       showSection('wifi');
     },
-    'saves-profile': function (btn) {
-      savesOf = btn.getAttribute('data-id');
-      M.sfx.select();
-      M.haptic(8);
-      showSection('saves');
-    },
-    'delete-save': function (btn) {
-      M.sfx.select();
-      confirmDeleteSave(btn);
-    },
     'auto-sleep': function (btn) {
       M.setAutoSleep(Number(btn.getAttribute('data-min')));
       var all = btn.parentNode.querySelectorAll('.seg');
@@ -574,7 +458,6 @@
 
   M.openSettings = function (sectionId) {
     renderMenu();
-    savesOf = null;                    // the admin starts on their own saves
     wifiJoin = null;
     if (sectionId === 'wifi' && wifiAvailable()) scanWifi();
     showSection(sectionId || SECTIONS[0].id);

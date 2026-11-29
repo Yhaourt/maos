@@ -981,18 +981,6 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .row-profile { display: flex; align-items: center; }
 .row-profile .avatar { margin-right: 1.8vw; }
 
-/* Settings > Sauvegardes: one small title per game, then its saves. */
-.save-game {
-  display: flex;
-  align-items: center;
-  margin-top: 3.4vh;
-  padding-bottom: 1vh;
-  color: var(--text-2);
-  font-size: 3.6vh;
-  font-weight: 600;
-}
-.save-game .app-icon { margin-right: 1.8vw; }
-.save-game + .row { border-top: 1px solid var(--line); }
 .save-info { display: flex; flex-direction: column; min-width: 0; }
 .save-info small { margin-top: 0.4vh; color: var(--text-3); font-size: 3.1vh; }
 
@@ -1045,3 +1033,46 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 /* ---------------------------------------------------------- Diffusion ---- */
 
 #cast-content .row { padding-right: 0; }
+
+/* ------------------------------------------------- Game sheet (Gérer) ---- */
+/* A card over the dimmed home: the game, its saves, "Désinstaller le jeu". */
+
+.sheet {
+  position: fixed;
+  top: 0; right: 0; bottom: 0; left: 0;
+  z-index: 26;                         /* above the home, below the toast (35) */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(20, 22, 28, 0.32);
+  animation: sheet-in 0.25s var(--ease) both;
+}
+.sheet.closing { animation: sheet-out 0.22s var(--ease) both; }
+@keyframes sheet-in { from { opacity: 0; } }
+@keyframes sheet-out { to { opacity: 0; } }
+.sheet-card {
+  width: 62vw;
+  max-height: 86vh;
+  display: flex;
+  flex-direction: column;
+  padding: 4vh 3.4vw 3.4vh;
+  border-radius: 6vh;
+  background: var(--surface);
+  box-shadow: 0 24px 60px -20px rgba(20, 22, 28, 0.35);
+  animation: sheet-card-in 0.3s var(--ease) both;
+}
+@keyframes sheet-card-in { from { transform: translateY(4vh) scale(0.97); } }
+.sheet-head {
+  display: flex;
+  align-items: center;
+  margin-bottom: 3vh;
+  font-size: 5vh;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+.sheet-head .app-icon { margin-right: 1.8vw; }
+.sheet-list { min-height: 0; overflow-y: auto; scrollbar-width: none; }
+.sheet-list::-webkit-scrollbar { display: none; }
+.sheet-list .row { padding-right: 0; }
+.sheet-uninstall { align-self: flex-end; margin-top: 3vh; }
+.pill-btn.confirm { background: #ef5a5a; border-color: transparent; color: #fff; }   /* second tap deletes */

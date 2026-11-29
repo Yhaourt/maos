@@ -227,6 +227,7 @@
     if (M.isProfilesOpen()) { M.profilesBack(); return; }
     if (M.isStoreOpen()) { M.storeBack(); return; }
     if (M.isCastOpen()) { M.closeCast(); return; }
+    if (M.isGameSheetOpen()) { M.closeGameSheet(); return; }
     if (M.isManaging()) { M.setManaging(false); return; }
     if (M.isSettingsOpen()) { M.closeSettings(); }
   };
