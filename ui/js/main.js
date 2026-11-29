@@ -11,7 +11,7 @@
   // ---------------------------------------------------------------- Dock ----
 
   var DOCK = [
-    { id: 'library', label: 'Bibliothèque', icon: M.ICONS.library, action: M.openLibrary },
+    { id: 'manage', label: 'Gérer', icon: M.ICONS.edit, action: M.toggleManaging },
     { id: 'settings', label: 'Paramètres', icon: M.ICONS.settings, action: M.openSettings },
     { id: 'sleep', label: 'Veille', icon: M.ICONS.sleep, action: sleep },
   ];
@@ -220,7 +220,7 @@
     if (M.isAppOpen()) { M.closeApp(); return; }
     if (M.isProfilesOpen()) { M.profilesBack(); return; }
     if (M.isStoreOpen()) { M.storeBack(); return; }
-    if (M.isLibraryOpen()) { M.closeLibrary(); return; }
+    if (M.isManaging()) { M.setManaging(false); return; }
     if (M.isSettingsOpen()) { M.closeSettings(); }
   };
 

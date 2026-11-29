@@ -1,7 +1,7 @@
 // apps.js: the maOS Boutique catalog.
 //
 // Every app listed here appears in the Boutique. "Installing" one only adds it to
-// the home shelf and the library (remembered on the console): nothing is
+// the home shelf (for the whole console): nothing is
 // downloaded, the app already ships with maOS.
 //
 // Each app:

@@ -1,4 +1,5 @@
-// home.js: the home shelf (installed apps) and the full-screen app view.
+// home.js: the home shelf (installed apps, with a manage mode to uninstall
+// them) and the full-screen app view.
 
 (function () {
   'use strict';
@@ -11,23 +12,32 @@
   var tilesEl = $('tiles');
   var titleEl = $('shelf-title');
   var selected = null;
+  var managing = false;                // the dock's "Gérer": a tap uninstalls
 
   M.renderShelf = function () {
     var apps = M.installedApps();
+    var scroll = tilesEl.scrollLeft;    // a redraw (uninstall, profile) keeps the place
     tilesEl.innerHTML = '';
+    tilesEl.classList.toggle('managing', managing);
     selected = null;
     apps.forEach(function (app, i) {
       var tile = document.createElement('button');
-      tile.className = 'tile';
+      tile.className = 'tile' + (managing && app.system ? ' locked' : '');
       tile.setAttribute('role', 'option');
-      tile.setAttribute('aria-label', app.name);
+      tile.setAttribute('aria-label', (managing && !app.system ? 'Désinstaller ' : '') + app.name);
       tile.style.background = M.gradient(app);
-      tile.innerHTML = '<span class="tile-icon">' + app.icon + '</span>' + M.appArt(app);
+      tile.innerHTML = '<span class="tile-icon">' + app.icon + '</span>' + M.appArt(app) +
+        (managing && !app.system ? '<span class="remove-badge" aria-hidden="true"></span>' : '');
       tile.addEventListener('click', function () {
+        if (managing) {
+          if (app.system) M.showToast('<span><b>' + M.esc(app.name) + '</b> fait partie de maOS</span>');
+          else M.uninstallApp(app);      // redraws the shelf
+          return;
+        }
         if (selected === tile) M.openApp(app, tile); else select(tile, app.name);
       });
       tilesEl.appendChild(tile);
-      if (i === 0) select(tile, app.name, true);
+      if (i === 0 && !managing) select(tile, app.name, true);
     });
     // Empty slots: room for MAOS_EMPTY_SLOTS more apps, and always enough
     // columns to reach the right edge of the screen (two rows, full columns).
@@ -45,7 +55,26 @@
     var end = document.createElement('div');
     end.className = 'tiles-end';
     tilesEl.appendChild(end);
+    tilesEl.scrollLeft = scroll;
+    if (managing) { titleEl.textContent = 'Touche un jeu pour le désinstaller'; titleEl.style.opacity = 1; }
   };
+
+  // Manage mode, from the dock: the same shelf, where a tap uninstalls.
+  M.isManaging = function () { return managing; };
+  M.setManaging = function (on) {
+    if (managing === on) return;
+    managing = on;
+    M.sfx.select();
+    M.haptic(10);
+    var btn = $('dock-manage');
+    if (btn) {
+      btn.classList.toggle('on', on);
+      btn.innerHTML = on ? M.ICONS.check : M.ICONS.edit;
+      btn.setAttribute('aria-label', on ? 'Terminé' : 'Gérer');
+    }
+    M.renderShelf();
+  };
+  M.toggleManaging = function () { M.setManaging(!managing); };
 
   function select(tile, name, silent) {
     if (selected) selected.classList.remove('selected');

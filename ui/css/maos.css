@@ -122,8 +122,8 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   align-items: center;
   justify-content: center;
   flex: none;
-  width: 7.4vh;
-  height: 7.4vh;
+  width: 6.4vh;
+  height: 6.4vh;
   min-width: 28px;
   min-height: 28px;
   border-radius: 50%;
@@ -227,8 +227,6 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   overflow-y: hidden;
   padding: 2.4vh var(--m) 4vh;
   margin-bottom: -2vh;
-  scroll-snap-type: x mandatory;
-  scroll-padding-left: var(--m);
   scrollbar-width: none;
 }
 .tiles::-webkit-scrollbar { display: none; }
@@ -240,7 +238,6 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   width: var(--shelf-tile);
   height: var(--shelf-tile);
   border-radius: calc(var(--shelf-tile) * 0.22);
-  scroll-snap-align: start;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -295,6 +292,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 }
 .dock-btn svg { width: 40%; height: 40%; }
 .dock-btn:active { transform: scale(0.92); background: var(--surface-2); }
+.dock-btn.on { background: var(--accent); border-color: transparent; color: #fff; }   /* manage mode is on */
 
 /* ------------------------------------------------------------- App view ---- */
 
@@ -563,7 +561,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   padding: 3.4vh 0 3.4vh 4vw;
   overflow-y: auto;
 }
-/* Small uppercase title above a list (settings, store, library). */
+/* Small uppercase title above a list (settings, Boutique). */
 .section-title {
   margin: 0 0 2.4vh;
   color: var(--text-3);
@@ -769,33 +767,17 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .detail-actions > * + * { margin-left: 1.8vw; }
 .detail-actions .pill-btn { margin-top: 0; height: 10vh; padding: 0 3.4vw; }
 
-/* Library: every installed app, as tiles with their name. */
-.library-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, 24vh);   /* many games: denser grid */
-  grid-gap: 3.4vh 2.4vw;
-}
-.library-item {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  font-size: 3.4vh;
-  font-weight: 500;
-  position: relative;
-}
-.library-item .app-icon { width: 24vh; height: 24vh; transition: transform 0.25s var(--ease); }
-.library-item:active .app-icon { transform: scale(0.96); }
-.library-name { max-width: 24vh; margin-top: 1.4vh; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-
-/* Manage mode: icons wear a remove badge. */
-.library-item.locked { opacity: 0.45; }               /* part of maOS: cannot be removed */
-.library-grid.managing .library-item:active .app-icon { transform: scale(0.94); }
+/* Home manage mode (dock "Gérer"): every removable tile wears a remove
+   badge, maOS's own apps fade. */
+.tiles.managing .tile.locked { opacity: 0.45; }   /* part of maOS: cannot be removed */
+.tiles.managing .tile:active { transform: scale(0.94); }
 .remove-badge {
   position: absolute;
+  z-index: 2;                          /* above the box art */
   top: -1.4vh;
   right: -1.4vh;
-  width: 7.4vh;
-  height: 7.4vh;
+  width: 6.4vh;
+  height: 6.4vh;
   border-radius: 50%;
   border: 0.6vh solid var(--bg);
   background: #ef5a5a;
@@ -814,10 +796,6 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 }
 @keyframes badge-in { from { opacity: 0; transform: scale(0.5); } }
 
-/* A section title with a small action on the right. */
-.section-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 2.4vh; }
-.section-head .section-title { margin: 0; }
-.section-head .pill-btn { margin-top: 0; }
 
 
 /* ------------------------------------------------------------- Profiles ---- */
