@@ -89,30 +89,16 @@
 
   // ----------------------------------------------------------- Rendering ----
 
-  // A game in a category row: its cover (box art, else its icon), its name,
-  // and the install / open button.
+  // Every app the same way: a banner in its colours, its box art fading in
+  // on the right (else its icon), its name and button on the left (the
+  // category is the title above its group).
   function card(app) {
-    return '<div class="store-card" data-detail="' + app.id + '">' + M.appIcon(app, 'cover') +
-      '<strong>' + M.esc(app.name) + '</strong>' +
-      getButton(app) + '</div>';
-  }
-
-  // "À la une": one app in a big banner, first on the shelf. Not installed ones first,
-  // a different one each day.
-  function featured(apps) {
-    var pool = apps.filter(function (a) { return !M.isInstalled(a.id); });
-    if (!pool.length) pool = apps;
-    var day = Math.floor(Date.now() / 86400000);
-    return pool[day % pool.length];
-  }
-  function hero(app) {
-    return '<section class="store-hero" data-detail="' + app.id + '" style="background:' + M.gradient(app) + '">' +
-      '<div class="hero-art">' + (M.appArt(app) || '<span class="tile-icon">' + app.icon + '</span>') + '</div>' +
-      '<div class="hero-text">' +
-        '<small>À la une · ' + M.esc(app.category || 'Application') + '</small>' +
-        '<h2>' + M.esc(app.name) + '</h2>' +
+    return '<div class="store-card" data-detail="' + app.id + '" style="background:' + M.gradient(app) + '">' +
+      '<div class="card-art">' + (M.appArt(app) || '<span class="tile-icon">' + app.icon + '</span>') + '</div>' +
+      '<div class="card-text">' +
+        '<strong>' + M.esc(app.name) + '</strong>' +
         getButton(app, 'light') +
-      '</div></section>';
+      '</div></div>';
   }
 
   function detail(app) {
@@ -138,8 +124,8 @@
     } else {
       detailId = null;
       var apps = M.CATALOG.filter(function (a) { return !a.system; });
-      // One shelf that scrolls sideways: the banner, then every category side
-      // by side (Application, NES, Game Boy...), in catalog order, under its name.
+      // One shelf that scrolls sideways: every category side by side
+      // (Application, NES, Game Boy...), in catalog order, under its name.
       var groups = [];
       apps.forEach(function (a) {
         var name = a.category || 'Applications';
@@ -147,7 +133,7 @@
         if (!g) groups.push(g = { name: name, apps: [] });
         g.apps.push(a);
       });
-      content.innerHTML = '<div class="store-row">' + (apps.length ? hero(featured(apps)) : '') + groups.map(function (g) {
+      content.innerHTML = '<div class="store-row">' + groups.map(function (g) {
         return '<section class="store-group"><h2 class="section-title">' + M.esc(g.name) + '</h2>' +
           '<div class="store-group-apps">' + g.apps.map(card).join('') + '</div></section>';
       }).join('') + '</div>';

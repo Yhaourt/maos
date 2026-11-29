@@ -752,13 +752,13 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 }
 .get-label { position: relative; }
 
-/* Catalog: the banner, then one shelf that scrolls sideways like the home:
+/* Catalog: one shelf that scrolls sideways like the home:
    every category side by side, each under its name. The shelf runs edge to
    edge; its padding keeps the first game on the margin. */
 #store-content.store-list { display: flex; flex-direction: column; justify-content: center; padding-left: 0; padding-right: 0; }   /* the shelf, centred */
 .store-row {
   display: flex;
-  align-items: stretch;                /* the banner as tall as a category */
+  align-items: flex-start;
   overflow-x: auto;
   overflow-y: hidden;
   padding: 0 var(--m) var(--s2);
@@ -773,72 +773,51 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .store-group-apps { display: flex; }
 .store-group-apps > * + * { margin-left: var(--gap); }
 .store-row::after { content: ''; flex: none; width: var(--m); }   /* right margin at the end */
-/* A game in a row: its cover, then its name and button, no box around:
-   the covers carry the colour, like a shelf of game boxes. */
+/* Every app the same way: a banner in its colours, its box art fading in on
+   the right, its name and button on the left. */
 .store-card {
-  flex: none;
-  width: var(--shelf-tile);
-  scroll-snap-align: start;
-  display: flex;
-  flex-direction: column;
-  cursor: pointer;
-  transition: transform 0.25s var(--ease);
-}
-.store-card:active { transform: scale(0.97); }
-.app-icon.cover { width: var(--shelf-tile); height: var(--shelf-tile); border-radius: calc(var(--shelf-tile) * 0.22); }
-.app-icon.cover .tile-icon { width: 30%; height: 30%; }
-.store-card strong {
-  margin: var(--s2) 0 var(--s1);
-  overflow: hidden;
-  font-size: var(--fs-s);
-  font-weight: 600;
-  letter-spacing: -0.015em;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-.store-card .get-btn { width: 100%; min-width: 0; height: var(--h-btn-s); font-size: var(--fs-s); }
-
-/* "À la une": a banner in the app's colours, its box art fading in on the
-   right, its name and button on the left. */
-.store-hero {
   position: relative;
   flex: none;
   display: flex;
   align-items: center;
-  width: 96vh;
-  margin-right: var(--s5);
+  width: 66vh;
+  height: 56vh;
   border-radius: var(--r-l);
   overflow: hidden;
   color: #fff;
+  scroll-snap-align: start;
   cursor: pointer;
+  transition: transform 0.25s var(--ease);
 }
-.hero-art {
+.store-card:active { transform: scale(0.98); }
+.card-art {
   position: absolute;
   top: 0; right: 0; bottom: 0;
-  width: 58%;
+  width: 62%;
   display: flex;
   align-items: center;
   justify-content: center;
   -webkit-mask-image: linear-gradient(to right, transparent, #000 45%);
   mask-image: linear-gradient(to right, transparent, #000 45%);
 }
-.hero-art .tile-art { border-radius: 0; }
-.hero-art .tile-icon { width: 34%; height: 34%; opacity: 0.5; }   /* no box art: the icon, big and soft */
-.hero-text { position: relative; max-width: 62%; padding: 0 var(--s4); }
-.hero-text small {
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  opacity: 0.85;
+.card-art .tile-art { border-radius: 0; }
+.card-art .tile-icon { width: 34%; height: 34%; opacity: 0.5; }   /* no box art: the icon, big and soft */
+.card-text {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  max-width: 64%;
+  padding: 0 var(--s4);
 }
-.hero-text h2 {
-  margin: var(--s1) 0 var(--s3);
-  font-size: var(--fs-xl);
+.card-text strong {
+  margin: 0 0 var(--s3);
+  font-size: var(--fs-l);
   font-weight: 600;
-  letter-spacing: -0.025em;
-  line-height: 1.05;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
 }
+.card-text .get-btn { min-width: 0; height: var(--h-btn-s); font-size: var(--fs-s); }
 .get-btn.light { background: #fff; color: var(--text); }
 .get-btn.light.open { color: var(--accent); }
 .get-btn.light.busy { background: rgba(255, 255, 255, 0.85); }
