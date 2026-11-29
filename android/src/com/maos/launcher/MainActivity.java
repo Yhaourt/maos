@@ -119,6 +119,7 @@ public class MainActivity extends Activity {
         screen.addAction(Intent.ACTION_SCREEN_ON);
         registerReceiver(screenReceiver, screen);
         ((DisplayManager) getSystemService(Context.DISPLAY_SERVICE)).registerDisplayListener(castListener, handler);
+        SystemSetup.apply(getPackageName());   // landscape & co, whatever happened since
     }
 
     // A TV joins or leaves (screen mirroring): tell the page.
