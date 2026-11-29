@@ -58,6 +58,13 @@ class Kiosk {
         home.addCategory(Intent.CATEGORY_DEFAULT);
         dpm.addPersistentPreferredActivity(admin, home, new ComponentName(activity, MainActivity.class));
 
+        // The phone's own home screen stays hidden: if a game (RetroArch) dies,
+        // Android must not fall back to it. Undo from the PC:
+        //   adb shell pm unhide com.miui.home
+        try {
+            dpm.setApplicationHidden(admin, "com.miui.home", true);
+        } catch (Exception e) { /* not on this phone */ }
+
         if (!isLocked()) activity.startLockTask();
     }
 
