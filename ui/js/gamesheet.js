@@ -67,7 +67,7 @@
               }).join('')
             : '<div class="row"><span class="row-value">Aucune sauvegarde</span></div>') +
       '</div>' +
-      '<button class="pill-btn sheet-uninstall" data-action="uninstall">Désinstaller le jeu</button>';
+      '<button class="pill-btn sheet-uninstall" data-action="uninstall">' + (app.library ? 'Supprimer le jeu' : 'Désinstaller le jeu') + '</button>';
   }
 
   card.addEventListener('click', function (e) {

@@ -322,13 +322,95 @@
     b.addEventListener('click', action);
   };
 
-  // ------------------------------------------------------- Installed apps ----
-  // The catalog comes with maOS (js/apps.js). Like on the Switch, apps are
-  // installed for the whole console: every profile sees them (each profile
-  // keeps its own settings and game saves). System apps (the Boutique) are
-  // always installed and come after the others.
+  // ------------------------------------------------------------ Catalog ----
+  // What this console offers comes from three places:
+  //   - js/apps.js: maOS's own apps and the free Boutique games;
+  //   - the console's config (/sdcard/maOS/config.json, written by the maOS
+  //     installer, see docs/INSTALLER.md): modules on or off, personal apps
+  //     (a web address), names of personal games;
+  //   - the automatic library: every game file in /sdcard/maOS/roms
+  //     (shell 0.4.22+), its platform from its extension.
+  // Like on the Switch, apps are installed for the whole console: every
+  // profile sees them. System apps (the Boutique) come after the others.
 
-  M.CATALOG = window.MAOS_APPS || [];
+  M.config = (function () {
+    try {
+      var text = M.bridge && M.bridge.getConfig ? M.bridge.getConfig() : '';
+      var c = text ? JSON.parse(text) : {};
+      return c && typeof c === 'object' ? c : {};
+    } catch (e) { return {}; }
+  })();
+  // Modules: retro (games in RetroArch), freeGames (Boutique downloads),
+  // apps (personal web apps), cast (Diffusion). All on unless the config says no.
+  M.hasModule = function (name) { return !M.config.modules || M.config.modules[name] !== false; };
+
+  var PLATFORMS = {
+    nes: { name: 'NES', core: 'fceumm', colors: ['#ff8f7a', '#e2453b'] },
+    gb: { name: 'Game Boy', core: 'gambatte', colors: ['#a8b5a0', '#5f7360'] },
+    gbc: { name: 'Game Boy', core: 'gambatte', colors: ['#b18cff', '#7a55e6'] },
+    md: { name: 'Mega Drive', core: 'genesis_plus_gx', colors: ['#6aa8ff', '#2f5fd0'] },
+    gen: { name: 'Mega Drive', core: 'genesis_plus_gx', colors: ['#6aa8ff', '#2f5fd0'] },
+    bin: { name: 'Mega Drive', core: 'genesis_plus_gx', colors: ['#6aa8ff', '#2f5fd0'] },
+    sms: { name: 'Master System', core: 'genesis_plus_gx', colors: ['#ff8a8a', '#d93a4a'] },
+    gg: { name: 'Game Gear', core: 'genesis_plus_gx', colors: ['#7fd3a8', '#2e9e6e'] },
+  };
+  // A cartridge, for games without box art.
+  var CARTRIDGE = '<svg viewBox="0 0 40 40" fill="none"><path d="M6 4a4 4 0 0 1 4-4h20a4 4 0 0 1 4 4v32a4 4 0 0 1-4 4H10a4 4 0 0 1-4-4z" fill="white" opacity=".95"/><rect x="11" y="6" width="18" height="14" rx="2.5" fill="currentColor" opacity=".35"/><path d="M12 31h16" stroke="currentColor" stroke-width="3" stroke-linecap="round" opacity=".35"/></svg>';
+  // Personal apps: a few drawings to pick from (config "icon"), else the first letter.
+  var APP_ICONS = {
+    smile: '<svg viewBox="10 10 44 44" fill="none"><rect x="10" y="10" width="44" height="44" rx="14" fill="white" opacity=".95"/><rect x="20" y="22" width="8" height="9" rx="3" fill="currentColor"/><rect x="36" y="22" width="8" height="9" rx="3" fill="currentColor"/><path d="M22 40c3 4 7 6 10 6s7-2 10-6" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg>',
+    globe: '<svg viewBox="0 0 40 40" fill="none" stroke="white" stroke-width="3.4"><circle cx="20" cy="20" r="17"/><path d="M3 20h34M20 3c-6 6-6 28 0 34M20 3c6 6 6 28 0 34"/></svg>',
+  };
+  function letterIcon(name) {
+    return '<svg viewBox="0 0 40 40"><text x="20" y="29" text-anchor="middle" font-family="Inter, sans-serif" font-size="28" font-weight="600" fill="white">' +
+      M.esc((name || '?').charAt(0).toUpperCase()) + '</text></svg>';
+  }
+  function slug(s) { return String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); }
+  // "super-mario_bros" -> "Super Mario Bros"
+  function prettyName(base) {
+    return base.replace(/[-_.]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/\b\w/g, function (c) { return c.toUpperCase(); });
+  }
+  function sizeLabel(bytes) {
+    return bytes < 1024 * 1024 ? Math.max(1, Math.round(bytes / 1024)) + ' Ko' : (bytes / 1024 / 1024).toFixed(1).replace('.', ',') + ' Mo';
+  }
+
+  function personalApps() {
+    if (!M.hasModule('apps') || !Array.isArray(M.config.apps)) return [];
+    return M.config.apps.filter(function (a) { return a && a.name && /^https?:\/\//.test(a.url || ''); }).map(function (a) {
+      var colors = Array.isArray(a.colors) && a.colors.length === 2 ? a.colors : ['#8fa3bf', '#5b6f8f'];
+      var icon = APP_ICONS[a.icon] || letterIcon(a.name);
+      return { id: slug(a.id || a.name), name: String(a.name), category: 'Application', open: 'url', url: a.url,
+        colors: colors, icon: icon.replace(/currentColor/g, colors[1]) };
+    });
+  }
+
+  function library(builtIn) {
+    if (!M.hasModule('retro') || !M.bridge || !M.bridge.listGames) return [];
+    var files;
+    try { files = JSON.parse(M.bridge.listGames()) || []; } catch (e) { return []; }
+    var taken = {};
+    builtIn.forEach(function (a) { taken[a.id] = true; if (a.game) taken['rom:' + a.game.rom.toLowerCase()] = true; });
+    var names = M.config.games || {};
+    return files.filter(function (f) { return !taken['rom:' + f.file.toLowerCase()]; }).map(function (f) {
+      var ext = f.file.split('.').pop().toLowerCase();
+      var base = f.file.slice(0, -(ext.length + 1));
+      var p = PLATFORMS[ext];
+      if (!p) return null;
+      var info = names[base] || {};
+      var id = taken[slug(base)] ? 'rom-' + slug(base) : slug(base);
+      return { id: id, name: info.name || prettyName(base), category: p.name, size: sizeLabel(f.size || 0),
+        library: true, open: 'game', game: { core: p.core, rom: f.file },
+        art: base + '.png', artPosition: info.artPosition, colors: p.colors, icon: CARTRIDGE.replace(/currentColor/g, p.colors[1]) };
+    }).filter(Boolean);
+  }
+
+  var builtIn = (window.MAOS_APPS || []).filter(function (a) {
+    if (a.open === 'cast') return M.hasModule('cast');
+    if (a.download) return M.hasModule('freeGames') && M.hasModule('retro');
+    if (a.open === 'game') return M.hasModule('retro');
+    return true;
+  });
+  M.CATALOG = builtIn.concat(personalApps(), library(builtIn));
   M.appById = function (id) { return M.CATALOG.filter(function (a) { return a.id === id; })[0]; };
   function isUserApp(id) { var a = M.appById(id); return !!a && !a.system; }
   var systemApps = M.CATALOG.filter(function (a) { return a.system; });
@@ -345,6 +427,8 @@
     store('maos.installed', merged);
   }
   var installed = load('maos.installed', []).filter(isUserApp);   // in install order; drops apps removed from the catalog
+  // The library's games are on the console, so installed (new ones go last).
+  M.CATALOG.forEach(function (a) { if (a.library && installed.indexOf(a.id) === -1) installed.push(a.id); });
   M.isInstalled = function (id) {
     var a = M.appById(id);
     return !!a && (a.system || installed.indexOf(id) !== -1);
@@ -377,7 +461,9 @@
     if (app.system) return;
     M.setInstalled(app.id, false);
     // A downloaded game: its file goes too (the profiles' saves stay).
-    if (app.download && app.game && M.bridge && M.bridge.deleteGame) M.bridge.deleteGame(window.maosKey, app.game.rom);
+    if ((app.download || app.library) && app.game && M.bridge && M.bridge.deleteGame) M.bridge.deleteGame(window.maosKey, app.game.rom);
+    // A library game is its file: gone from the console, gone from the catalog.
+    if (app.library) M.CATALOG = M.CATALOG.filter(function (a) { return a.id !== app.id; });
     M.renderShelf();
     M.sfx.back();
     M.haptic(15);

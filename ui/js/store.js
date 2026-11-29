@@ -163,7 +163,7 @@
       content.innerHTML = detail(app);
     } else {
       detailId = null;
-      var apps = M.CATALOG.filter(function (a) { return !a.system; });
+      var apps = M.CATALOG.filter(function (a) { return !a.system && !a.library; });   // library games are already on the console
       // One shelf that scrolls sideways: every category side by side
       // (Application, NES, Game Boy...), in catalog order, under its name.
       var groups = [];
