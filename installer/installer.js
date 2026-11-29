@@ -73,24 +73,43 @@ if (!('usb' in navigator)) {
   $('connect').disabled = true;
 }
 
+// A line under the button: what is happening, or what went wrong.
+function status(text, isError) {
+  $('status').textContent = text;
+  $('status').classList.toggle('error', !!isError);
+}
+
 $('connect').addEventListener('click', async () => {
   $('connect').disabled = true;
   try {
     const device = await AdbDaemonWebUsbDeviceManager.BROWSER.requestDevice();
     if (!device) return;                // the user closed the picker
+    status('Connexion au téléphone…');
     const connection = await device.connect();
-    const transport = await AdbDaemonTransport.authenticate({
-      serial: device.serial,
-      connection,
-      credentialStore: new AdbWebCredentialStore('maOS'),
-    });
+    // The phone asks "Allow USB debugging?" the first time: say so, and after
+    // a while, why it may not show (a phone locked in kiosk mode hides it).
+    status('Sur le téléphone, acceptez « Autoriser le débogage USB » (cochez « Toujours »).');
+    const slow = setTimeout(() => status('Rien ne s\'affiche sur le téléphone ? S\'il est déjà verrouillé sur maOS, ' +
+      'passez-le d\'abord en mode maintenance (Paramètres › Maintenance › Basculer), puis recommencez.', true), 15000);
+    let transport;
+    try {
+      transport = await AdbDaemonTransport.authenticate({
+        serial: device.serial,
+        connection,
+        credentialStore: new AdbWebCredentialStore('maOS'),
+      });
+    } finally {
+      clearTimeout(slow);
+    }
+    status('Lecture du téléphone…');
     adb = new Adb(transport);
     await readPhone();
     show('step-phone');
+    status('');
   } catch (e) {
     console.error(e);
-    alert('Connexion impossible : ' + (e.message || e) +
-      '\n\nVérifiez le câble et le débogage USB, et fermez tout autre outil Android (adb) sur l\'ordinateur.');
+    status('Connexion impossible : ' + (e.message || e) + '. Vérifiez le câble et le débogage USB, ' +
+      'et fermez tout autre outil Android (adb) sur l\'ordinateur.', true);
   } finally {
     $('connect').disabled = false;
   }

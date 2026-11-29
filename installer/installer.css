@@ -97,3 +97,5 @@ h2 { margin: var(--s4) 0 var(--s2); color: var(--text-3); font-size: 13px; font-
 .drop { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 200px; padding: var(--s4); border-radius: var(--r-m); border: 2px dashed var(--line-strong); background: var(--surface); color: var(--text-2); font-size: 18px; }
 .drop.over { border-color: var(--accent); background: #eef9fd; }
 .drop .btn { margin-top: var(--s2); }
+.status { min-height: 24px; margin: var(--s2) 0 0; color: var(--text-2); }
+.status.error { color: #b13a3a; }
