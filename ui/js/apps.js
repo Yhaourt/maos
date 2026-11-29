@@ -254,7 +254,8 @@ window.MAOS_APPS = [
     colors: ['#5ee0e6', '#18a6b8'],
     open: 'game',
     game: { core: 'gambatte', rom: 'waternet.gbc' },
-    download: { url: 'https://raw.githubusercontent.com/gbdev/database/6c488eaa5ca687f3bc4772067c9aae967afd8a50/entries/waternet/waternet.gbc' },
+    download: { url: 'https://raw.githubusercontent.com/gbdev/database/6c488eaa5ca687f3bc4772067c9aae967afd8a50/entries/waternet/waternet.gbc',
+      sha256: '76bfa37e0db237d5d50a3084fca9a876592aaabfd6a9533adadd2d356998423d' },
     icon: `<svg viewBox="0 0 40 40" fill="none">
       <path d="M20 2C20 2 7 17 7 26a13 13 0 0 0 26 0C33 17 20 2 20 2z" fill="white" opacity=".95"/>
       <path d="M14 27a6 6 0 0 0 6 6" stroke="#18a6b8" stroke-width="3" stroke-linecap="round"/>
@@ -271,7 +272,8 @@ window.MAOS_APPS = [
     colors: ['#a0a9b8', '#5d6778'],
     open: 'game',
     game: { core: 'gambatte', rom: 'ucity.gbc' },
-    download: { url: 'https://codeberg.org/SkyLyrac/ucity/releases/download/v1.3/ucity.gbc' },
+    download: { url: 'https://codeberg.org/SkyLyrac/ucity/releases/download/v1.3/ucity.gbc',
+      sha256: '9422ee2ca7b7ea1d46b58b2a429fff3f354dfd3e732dee1e7ae6220f148ce6e0' },
     icon: `<svg viewBox="0 0 40 40" fill="none">
       <rect x="2" y="16" width="11" height="24" rx="2.5" fill="white" opacity=".8"/>
       <rect x="15" y="2" width="11" height="38" rx="2.5" fill="white"/>
