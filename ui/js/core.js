@@ -72,7 +72,6 @@
   // deleted, and entering it asks for a code (see profiles.js).
   if (!profiles.some(function (p) { return p.admin; })) {
     profiles.push({ id: 'admin', name: 'Admin', color: 'purple', admin: true });
-    store('maos.p.admin.installed', []);
     store('maos.profiles', profiles);
   }
   var currentId = load('maos.profile', null);
@@ -112,7 +111,6 @@
     else {
       p.id = p.id || 'p' + Date.now().toString(36);
       profiles.push(p);
-      store('maos.p.' + p.id + '.installed', []);   // a new profile starts with no apps
     }
     saveProfiles();
     profileChanged();
@@ -123,7 +121,7 @@
     var players = profiles.filter(function (p) { return !p.admin; });
     if (players.length < 2) return;                                // keep at least one player
     profiles = profiles.filter(function (p) { return p.id !== id; });
-    ['installed'].concat(Object.keys(DEFAULTS)).forEach(function (k) { forget('maos.p.' + id + '.' + k); });
+    Object.keys(DEFAULTS).forEach(function (k) { forget('maos.p.' + id + '.' + k); });
     saveProfiles();
     if (id === currentId) M.switchProfile(profiles.filter(function (p) { return !p.admin; })[0].id);   // never into admin without the code
     else profileChanged();
@@ -134,7 +132,6 @@
     M.profileById(id).lastUsed = Date.now();
     saveProfiles();
     store('maos.profile', id);
-    installed = loadInstalled(id);
     profileChanged();
   };
 
@@ -299,38 +296,38 @@
   };
 
   // ------------------------------------------------------- Installed apps ----
-  // The catalog comes with maOS (js/apps.js). Each profile has its own
-  // installed apps: the console's first profile starts with the preinstalled
-  // ones, profiles created later start empty.
-  // System apps (the Boutique) are always installed and come after the others.
+  // The catalog comes with maOS (js/apps.js). Like on the Switch, apps are
+  // installed for the whole console: every profile sees them (each profile
+  // keeps its own settings and game saves). System apps (the Boutique) are
+  // always installed and come after the others.
 
   M.CATALOG = window.MAOS_APPS || [];
   M.appById = function (id) { return M.CATALOG.filter(function (a) { return a.id === id; })[0]; };
   function isUserApp(id) { var a = M.appById(id); return !!a && !a.system; }
   var systemApps = M.CATALOG.filter(function (a) { return a.system; });
 
-  function loadInstalled(profileId) {   // user apps only, in install order
-    var ids = load('maos.p.' + profileId + '.installed', null);
-    if (!Array.isArray(ids)) {
-      ids = M.CATALOG.filter(function (a) { return a.preinstalled; }).map(function (a) { return a.id; });
-    }
-    return ids.filter(isUserApp);       // forget apps removed from the catalog
+  // Before maOS 0.9.11 each profile had its own list: they are merged once,
+  // so nobody loses an app.
+  if (!Array.isArray(load('maos.installed', null))) {
+    var merged = M.CATALOG.filter(function (a) { return a.preinstalled; }).map(function (a) { return a.id; });
+    profiles.forEach(function (p) {
+      var key = 'maos.p.' + p.id + '.installed';
+      (load(key, []) || []).forEach(function (id) { if (merged.indexOf(id) === -1) merged.push(id); });
+      forget(key);
+    });
+    store('maos.installed', merged);
   }
-  var installed = loadInstalled(currentId);
+  var installed = load('maos.installed', []).filter(isUserApp);   // in install order; drops apps removed from the catalog
   M.isInstalled = function (id) {
     var a = M.appById(id);
     return !!a && (a.system || installed.indexOf(id) !== -1);
   };
   M.installedApps = function () { return installed.map(M.appById).concat(systemApps); };
-  // profileId: the profile that asked (an install ends seconds later, maybe
-  // after a profile switch); the current one by default.
-  M.setInstalled = function (id, yes, profileId) {
+  M.setInstalled = function (id, yes) {
     if (!isUserApp(id)) return;
-    var pid = profileId || currentId;
-    var list = (pid === currentId ? installed : loadInstalled(pid)).filter(function (x) { return x !== id; });
-    if (yes) list.push(id);
-    store('maos.p.' + pid + '.installed', list);
-    if (pid === currentId) installed = list;
+    installed = installed.filter(function (x) { return x !== id; });
+    if (yes) installed.push(id);
+    store('maos.installed', installed);
   };
   // Uninstalling is the same from the Boutique and the Library.
   M.uninstallApp = function (app) {

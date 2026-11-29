@@ -61,7 +61,6 @@
     if (M.isInstalled(app.id) || installing[app.id] != null) return;
     M.sfx.select();
     M.haptic(10);
-    var profileId = M.currentProfile().id;   // installs for whoever tapped, even after a switch
     var start = Date.now();
     var duration = 2600 + Math.random() * 1200;
     installing[app.id] = 0;
@@ -72,7 +71,7 @@
       progress(app);
       if (t < 1) { setTimeout(step, 80); return; }
       delete installing[app.id];
-      M.setInstalled(app.id, true, profileId);
+      M.setInstalled(app.id, true);
       M.renderShelf();
       refresh(app);
       M.sfx.installed();
