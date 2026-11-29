@@ -48,6 +48,8 @@ Step 'Copying the maOS UI into the APK assets'
 Copy-Item -Recurse "$root\ui" "$out\assets\ui"
 # RetroArch touch controls (neo-retropad, CC BY 4.0): maOS puts them in place itself (RetroSetup.java).
 Copy-Item -Recurse "$root\android\overlay" "$out\assets\overlay"
+# The root keeper: a maOS that has root puts it in place itself (SystemSetup.java).
+Copy-Item "$root\tools\magisk-grant\maos-root.sh" "$out\assets\maos-root.sh"
 
 Step 'Compiling resources'
 Run "$bt\aapt2.exe" @('compile', '--dir', "$root\android\res", '-o', "$out\res.zip")

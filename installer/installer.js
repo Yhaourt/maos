@@ -141,7 +141,73 @@ async function readPhone() {
   $('apps').innerHTML = '';
   (config.apps || []).forEach(addAppRow);
   retroNote();
+  await readComplete();
 }
+
+// ------------------------------------------------------- maOS complet ----
+// Root, the advanced level (docs/INSTALLER.md). Today: a phone that already
+// has Magisk gives root to maOS in one tap. Unlocking and installing Magisk
+// come next (per model).
+
+async function readComplete() {
+  phone.unlocked = (await sh('getprop ro.boot.flash.locked')) === '0' ||
+    (await sh('getprop ro.boot.verifiedbootstate')) === 'orange';
+  phone.magisk = (await sh('pm list packages com.topjohnwu.magisk')).indexOf('magisk') !== -1 &&
+    (await sh('command -v su')).length > 0;
+  $('complete-box').hidden = !phone.maos;
+  $('complete-facts').innerHTML = [
+    ['Téléphone déverrouillé', phone.unlocked ? 'oui' : 'non'],
+    ['Magisk (le root)', phone.magisk ? 'installé' : 'absent'],
+  ].map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('');
+  $('give-root').hidden = !phone.magisk;
+  $('complete-text').textContent = phone.magisk
+    ? 'Magisk est là : maOS peut recevoir le root, et il le gardera même s\'il est réinstallé. ' +
+      'Le téléphone doit être en mode maintenance (Magisk va vous demander l\'accord).'
+    : 'Rooter le téléphone (le déverrouiller, puis installer Magisk) arrive dans une prochaine ' +
+      'version de l\'installateur, modèle par modèle. maOS fonctionne très bien sans.';
+}
+
+// Magisk asks "Shell demande l'accès superutilisateur": with that one yes, the
+// root keeper (tools/magisk-grant/maos-root.sh) goes where Magisk runs it at
+// every boot; it gives root to maOS now and after every reinstall. The shell's
+// own root is taken back at once: only maOS keeps it.
+$('give-root').addEventListener('click', async () => {
+  const say = (text, isError) => {
+    $('root-status').textContent = text;
+    $('root-status').classList.toggle('error', !!isError);
+  };
+  $('give-root').disabled = true;
+  try {
+    say('Préparation…');
+    const keeper = await fetch('../tools/magisk-grant/maos-root.sh', { cache: 'no-store' });
+    if (!keeper.ok) throw new Error('fichier maos-root.sh introuvable');
+    await push(await keeper.blob(), '/data/local/tmp/maos-root.sh');
+    await push(new Blob([[
+      'mkdir -p /data/adb/service.d',
+      'cp /data/local/tmp/maos-root.sh /data/adb/service.d/maos-root.sh',
+      'chmod 755 /data/adb/service.d/maos-root.sh',
+      'kill $(cat /data/adb/maos-root.pid 2>/dev/null) 2>/dev/null',
+      '(setsid sh /data/adb/service.d/maos-root.sh </dev/null >/dev/null 2>&1 &)',
+      'magisk --sqlite "DELETE FROM policies WHERE uid=2000"',
+      'echo maos-root-ok',
+      '',
+    ].join('\n')], { type: 'text/plain' }), '/data/local/tmp/maos-setup-root.sh');
+    say('Sur le téléphone, Magisk demande l\'accès : touchez « Accorder ».');
+    const out = await sh('su -c "sh /data/local/tmp/maos-setup-root.sh" 2>&1');
+    await sh('rm -f /data/local/tmp/maos-root.sh /data/local/tmp/maos-setup-root.sh');
+    if (out.indexOf('maos-root-ok') === -1) {
+      throw new Error('Magisk a refusé (' + (out.split('\n')[0] || 'pas de réponse') + '). ' +
+        'Vérifiez que le téléphone est en mode maintenance, et dans Magisk › Réglages › ' +
+        'Accès superutilisateur, choisissez « Applis et ADB », puis réessayez.');
+    }
+    say('C\'est fait : maOS a le root, et le gardera même s\'il est réinstallé.');
+  } catch (e) {
+    console.error(e);
+    say(e.message || String(e), true);
+  } finally {
+    $('give-root').disabled = false;
+  }
+});
 
 // RetroArch: maOS installs it by itself once started (it downloads the
 // official app, silently, as device owner), so only a note; a warning when
@@ -302,7 +368,7 @@ $('uninstall').addEventListener('click', async () => {
   const restore = $('lighten-restore').checked && BLOAT[phone.brand];
   const steps = [
     ['maOS rend la main', async () => {
-      await sh(`am start -n ${PKG}/.MainActivity --ez maos_uninstall true`);
+      await sh(`am start -n ${PKG}/.MainActivity --ez maos_uninstall true --ez maos_keep_root ${keepFiles}`);
       await new Promise((r) => setTimeout(r, 4000));   // its kiosk released, root changes undone
     }],
     ['Fin du verrouillage', async () => {

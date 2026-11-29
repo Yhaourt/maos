@@ -1,6 +1,6 @@
 id=maos-root-grant
-name=maOS root grant
+name=maOS root
 version=1
 versionCode=1
 author=maOS
-description=One-shot: allows maOS to use root (TV casting). Installs nothing.
+description=Once per phone: lets maOS use root, even after a reinstall. Installs nothing.

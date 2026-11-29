@@ -233,7 +233,14 @@ public class MainActivity extends Activity {
         if (intent != null && intent.getBooleanExtra("maos_uninstall", false)) {
             intent.removeExtra("maos_uninstall");
             kiosk.release();
-            SystemSetup.undo(this);
+            SystemSetup.undo(this, intent.getBooleanExtra("maos_keep_root", false));
+        }
+        // The root keeper (maos-root.sh) just gave root to this maOS (it was
+        // reinstalled): set up what needs root now rather than at next start.
+        if (intent != null && intent.getBooleanExtra("maos_root", false)) {
+            intent.removeExtra("maos_root");
+            SystemSetup.apply(this);
+            Battery.ensure();
         }
     }
 

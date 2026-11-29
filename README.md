@@ -21,7 +21,7 @@ new versions whenever you want; consoles download them by themselves.
 | `tools/games.ps1` | Names the retro games' files and copies them to the console |
 | `tools/setup-retroarch.ps1` | Installs and configures RetroArch for maOS games |
 | `tools/root.ps1`  | Roots the console with Magisk (patch, test boot, flash)      |
-| `tools/magisk-grant/` | One-shot Magisk module: lets maOS use root            |
+| `tools/magisk-grant/` | Once per rooted phone: lets maOS use root, even after a reinstall |
 | `docs/REBUILD.md` | Rebuild a console from a bare phone, step by step            |
 
 ## How it works

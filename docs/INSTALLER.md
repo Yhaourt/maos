@@ -95,3 +95,31 @@ bootloader:
 Root only: TV connected in one tap (CastHelper), battery charge limit,
 switching off. The maOS self-update without root is not tested yet (this
 console is rooted, root goes first).
+
+## Two levels: maOS and maOS complet (vision, 2026-11-29)
+
+**maOS (basic)**: the web installer above. A cable, a few clicks, no root, no
+unlocked bootloader. The console then does everything by itself (kiosk,
+RetroArch, games, updates). This is the door for the curious with no technical
+background, and it must be excellent on its own: root features are bonuses,
+never something a basic user feels is missing.
+
+**maOS complet (advanced)**: for those who liked it and want more. Root gives
+the TV in one tap, the battery charge limit, a lighter phone (frozen apps),
+real switching off. An advanced installer automates what can be:
+
+| Step | Automated? |
+|---|---|
+| Unlock the bootloader | Pixel, Motorola, Sony, OnePlus: yes (`fastboot flashing unlock`, WebUSB fastboot like Google's flash tool). Xiaomi: no, Mi Unlock (Windows tool, Xiaomi account, imposed wait): guided step by step. Samsung: hard (Odin, no US models). Recent Huawei: impossible |
+| Back up the console first | yes: unlocking wipes the phone, so `/sdcard/maOS` (games, saves) goes to the PC and comes back |
+| Install Magisk | yes per supported model: official firmware, its boot image patched by Magisk on the phone (works without root), flashed over WebUSB fastboot |
+| Give maOS root | yes: the installer asks su (one "Accorder" tap in Magisk) and puts the root keeper in place (`tools/magisk-grant/maos-root.sh`), which gives root back to maOS after every reinstall |
+
+Rules: downloads only from official sources (Magisk from its GitHub, firmware
+from the maker), nothing hosted (no server); a list of tested models rather
+than "works everywhere" (a wrong boot image can block a phone); the Redmi Note
+7 first (`tools/root.ps1` does it by hand today), then models one by one.
+
+Status: the last step (Magisk already there → maOS gets root) is in the
+installer's "maOS complet" section. Flashing comes next, tested on a phone
+that is not rooted yet.

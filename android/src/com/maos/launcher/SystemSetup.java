@@ -68,8 +68,37 @@ final class SystemSetup {
         java.util.List<String> all = new java.util.ArrayList<>(java.util.Arrays.asList(LANDSCAPE));
         for (String c : OTHERS) all.add(String.format(c, ctx.getPackageName()));
         for (String p : FROZEN) all.add("pm disable-user --user 0 " + p + " >/dev/null 2>&1");
+        all.addAll(rootKeeper(ctx));
         all.add("true");                       // a missing frozen app is not a failure
         Root.runAsync("system setup", all.toArray(new String[0]));
+    }
+
+    // The root keeper (tools/magisk-grant/maos-root.sh, shipped in the APK):
+    // Magisk runs it at every boot, and it gives root back to maOS after a
+    // reinstall (a new uid), so root is set up once per phone. Restarted only
+    // when it is not there yet or changed (it pokes maOS when it grants).
+    static final String KEEPER = "/data/adb/service.d/maos-root.sh";
+    static final String KEEPER_PID = "/data/adb/maos-root.pid";
+
+    private static java.util.List<String> rootKeeper(Context ctx) {
+        java.util.List<String> c = new java.util.ArrayList<>();
+        String body;
+        try (java.io.InputStream in = ctx.getAssets().open("maos-root.sh")) {
+            java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+            byte[] buf = new byte[4096];
+            for (int n; (n = in.read(buf)) > 0; ) out.write(buf, 0, n);
+            body = out.toString("UTF-8");
+        } catch (java.io.IOException e) {
+            return c;
+        }
+        c.add("mkdir -p /data/adb/service.d");
+        c.add("cat > " + KEEPER + ".new <<'MAOS_EOF'\n" + body + "MAOS_EOF");
+        c.add("if ! cmp -s " + KEEPER + ".new " + KEEPER + " || ! kill -0 $(cat " + KEEPER_PID + " 2>/dev/null) 2>/dev/null; then " +
+              "mv " + KEEPER + ".new " + KEEPER + "; chmod 755 " + KEEPER + "; " +
+              "kill $(cat " + KEEPER_PID + " 2>/dev/null) 2>/dev/null; " +
+              "(setsid sh " + KEEPER + " </dev/null >/dev/null 2>&1 &); " +
+              "else rm " + KEEPER + ".new; fi");
+        return c;
     }
 
     /** Maintenance on: portrait; off: fixed landscape again. */
@@ -81,8 +110,9 @@ final class SystemSetup {
     /**
      * Uninstall: back to a normal phone. Portrait and auto-rotate again; as
      * root, the frozen apps back and the battery script gone (charging on).
+     * The root keeper stays when the user keeps things for a next install.
      */
-    static void undo(Context ctx) {
+    static void undo(Context ctx, boolean keepRoot) {
         ContentResolver cr = ctx.getContentResolver();
         put(() -> Settings.System.putInt(cr, Settings.System.USER_ROTATION, 0), "rotation");
         put(() -> Settings.System.putInt(cr, Settings.System.ACCELEROMETER_ROTATION, 1), "rotation");
@@ -93,6 +123,10 @@ final class SystemSetup {
         all.add("rm -rf /data/adb/service.d/maos-battery.sh /data/adb/maos");
         all.add("B=/sys/class/power_supply/battery; [ -e $B/charging_enabled ] && echo 1 > $B/charging_enabled; " +
                 "[ -e $B/input_suspend ] && echo 0 > $B/input_suspend");
+        if (!keepRoot) {
+            all.add("kill $(cat " + KEEPER_PID + " 2>/dev/null) 2>/dev/null");
+            all.add("rm -f " + KEEPER + " " + KEEPER_PID);
+        }
         all.add("true");
         Root.runAsync("undo", all.toArray(new String[0]));
     }
