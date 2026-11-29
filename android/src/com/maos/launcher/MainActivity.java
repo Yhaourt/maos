@@ -127,8 +127,18 @@ public class MainActivity extends Activity {
         @Override public void onDisplayChanged(int id) { }
     };
 
+    // True while Android's mirroring list (portrait) is open over maOS.
+    private boolean castPicking = false;
+
     private void castChanged() {
         if (web != null) web.evaluateJavascript("window.maosCastEvent && window.maosCastEvent('change')", null);
+        // The TV is connected: come straight back to maOS (landscape on the TV
+        // too), closing the list above it in the maOS task.
+        DisplayManager dm = (DisplayManager) getSystemService(Context.DISPLAY_SERVICE);
+        if (castPicking && dm.getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION).length > 0) {
+            castPicking = false;
+            startActivity(new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP));
+        }
     }
 
     /**
@@ -190,6 +200,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        castPicking = false;               // back from the mirroring list, TV or not
         kiosk.apply();
     }
 
@@ -357,6 +368,7 @@ public class MainActivity extends Activity {
             if (!allowed(key)) return false;
             runOnUiThread(() -> {
                 try {
+                    castPicking = true;
                     startActivity(new Intent(Settings.ACTION_CAST_SETTINGS));
                 } catch (RuntimeException e) {
                     web.evaluateJavascript("window.maosCastEvent && window.maosCastEvent('error')", null);
