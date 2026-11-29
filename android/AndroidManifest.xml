@@ -65,5 +65,13 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
+        <!-- A retro game inside maOS (LibretroDroid, docs/EMULATORS.md). Exported
+             for now so the spike can be started from a PC (adb). -->
+        <activity
+            android:name=".GameActivity"
+            android:exported="true"
+            android:screenOrientation="sensorLandscape"
+            android:resizeableActivity="false"
+            android:configChanges="orientation|screenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode" />
     </application>
 </manifest>

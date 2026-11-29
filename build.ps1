@@ -51,26 +51,63 @@ Copy-Item -Recurse "$root\android\overlay" "$out\assets\overlay"
 # The root keeper: a maOS that has root puts it in place itself (SystemSetup.java).
 Copy-Item "$root\tools\magisk-grant\maos-root.sh" "$out\assets\maos-root.sh"
 
+Step 'Unpacking the libraries (android\libs: LibretroDroid and what it needs)'
+# Fetched by tools/fetch-libs.ps1 (checked against tools/libs.sha256). A JAR is
+# code; an AAR is a zip with code (classes.jar), maybe resources and native
+# libraries (jni/<abi>/*.so).
+if (-not (Test-Path "$root\android\libs\libretrodroid-0.14.0.aar")) {
+  & "$root\tools\fetch-libs.ps1"
+}
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+$libJars = @()
+$libRes = @()
+$libPackages = @()
+$abis = @('arm64-v8a', 'armeabi-v7a')                 # phones; old ones may be 32-bit
+foreach ($lib in Get-ChildItem "$root\android\libs") {
+  if ($lib.Extension -eq '.jar') { $libJars += $lib.FullName; continue }
+  if ($lib.Extension -ne '.aar') { continue }
+  $dir = "$out\aar\$($lib.BaseName)"
+  [IO.Compression.ZipFile]::ExtractToDirectory($lib.FullName, $dir)
+  if (Test-Path "$dir\classes.jar") { $libJars += "$dir\classes.jar" }
+  if (Test-Path "$dir\res") {
+    Run "$bt\aapt2.exe" @('compile', '--dir', "$dir\res", '-o', "$out\aar\$($lib.BaseName)-res.zip")
+    $libRes += "$out\aar\$($lib.BaseName)-res.zip"
+    $libPackages += ([xml](Get-Content "$dir\AndroidManifest.xml")).manifest.package   # its own R class
+  }
+}
+
 Step 'Compiling resources'
 Run "$bt\aapt2.exe" @('compile', '--dir', "$root\android\res", '-o', "$out\res.zip")
-Run "$bt\aapt2.exe" @('link', '-o', "$out\base.apk", '-I', $androidJar,
+$linkArgs = @('link', '-o', "$out\base.apk", '-I', $androidJar,
   '--manifest', "$root\android\AndroidManifest.xml", '-R', "$out\res.zip",
   '--java', "$out\gen",
   '--min-sdk-version', '29', '--target-sdk-version', '29', '--auto-add-overlay')
+foreach ($r in $libRes) { $linkArgs += @('-R', $r) }
+if ($libPackages) { $linkArgs += @('--extra-packages', (($libPackages | Select-Object -Unique) -join ':')) }
+Run "$bt\aapt2.exe" $linkArgs
 
 Step 'Compiling Java'
 $sources = @(Get-ChildItem -Recurse "$root\android\src", "$out\gen" -Filter *.java | ForEach-Object FullName)
-Run 'javac' (@('--release', '11', '-encoding', 'UTF-8', '-nowarn', '-classpath', $androidJar, '-d', "$out\classes") + $sources)
+$classpath = (@($androidJar) + $libJars) -join ';'
+Run 'javac' (@('--release', '11', '-encoding', 'UTF-8', '-nowarn', '-classpath', $classpath, '-d', "$out\classes") + $sources)
 
 Step 'Converting to Android bytecode (d8)'
 $classes = @(Get-ChildItem -Recurse "$out\classes" -Filter *.class | ForEach-Object FullName)
-Run $d8 (@('--release', '--lib', $androidJar, '--min-api', '29', '--output', "$out\dex") + $classes)
+Run $d8 (@('--release', '--lib', $androidJar, '--min-api', '29', '--output', "$out\dex") + $classes + $libJars)
 
 Step 'Packaging'
 Copy-Item "$out\base.apk" "$out\unsigned.apk"
-Add-Type -AssemblyName System.IO.Compression.FileSystem
 $zip = [IO.Compression.ZipFile]::Open("$out\unsigned.apk", 'Update')
-[IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, "$out\dex\classes.dex", 'classes.dex') | Out-Null
+# d8 may split the code into several files (classes.dex, classes2.dex...).
+Get-ChildItem "$out\dex" -Filter *.dex | ForEach-Object {
+  [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $_.FullName, $_.Name) | Out-Null
+}
+# Native libraries from the AARs (LibretroDroid's emulation engine).
+foreach ($abi in $abis) {
+  Get-ChildItem "$out\aar\*\jni\$abi\*.so" -ErrorAction SilentlyContinue | ForEach-Object {
+    [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $_.FullName, "lib/$abi/$($_.Name)") | Out-Null
+  }
+}
 # Assets are added here rather than with "aapt2 link -A": on Windows aapt2 stores
 # them with backslashes ("assets/ui\css\maos.css"), which Android cannot find.
 $assetsRoot = (Resolve-Path "$out\assets").Path
