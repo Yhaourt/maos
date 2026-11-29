@@ -18,6 +18,11 @@ import java.io.InputStreamReader;
 import java.io.OutputStreamWriter;
 import java.io.Writer;
 import java.nio.charset.StandardCharsets;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
 
 /**
  * Retro games: maOS starts RetroArch (installed next to it, allowed in kiosk
@@ -32,6 +37,9 @@ import java.nio.charset.StandardCharsets;
  * /sdcard/maOS/retroarch/<profile>.cfg, a copy of RetroArch's own settings
  * whose save folders are /sdcard/maOS/saves/<profile>/, and starts RetroArch
  * with it.
+ *
+ * Paramètres > Sauvegardes lists a profile's files there (listSaves) and
+ * deletes them (deleteSave).
  */
 class Games {
 
@@ -135,6 +143,85 @@ class Games {
             return out.getAbsolutePath();
         } catch (Exception e) {
             return null;
+        }
+    }
+
+    // ---------------------------------------------------------------- Saves ----
+    // RetroArch names them after the ROM: "<rom>.srm" for the game's own save,
+    // "<rom>.state", "<rom>.state1"... "<rom>.state.auto" for save states (each
+    // with an optional "<file>.png" thumbnail, deleted with it).
+
+    private static final Pattern SAVE = Pattern.compile("(.+)\\.srm");
+    private static final Pattern STATE = Pattern.compile("(.+)\\.state(\\d*|\\.auto)");
+
+    private static File savesDir(String profile) {
+        return new File(maosDir(), "saves/" + profile);
+    }
+
+    /**
+     * The profile's saves, as JSON: [{"path": "states/Tetris.state1",
+     * "rom": "Tetris", "kind": "save" | "state", "slot": 1 (-1 = auto),
+     * "size": bytes, "time": ms}], newest first. "[]" when there are none.
+     */
+    String listSaves(String profile) {
+        JSONArray out = new JSONArray();
+        if (!safeName(profile)) return out.toString();
+        File base = savesDir(profile);
+        java.util.List<JSONObject> found = new java.util.ArrayList<>();
+        collect(base, "", 0, found);
+        found.sort((a, b) -> Long.compare(b.optLong("time"), a.optLong("time")));
+        for (JSONObject o : found) out.put(o);
+        return out.toString();
+    }
+
+    /** Walks the folder (RetroArch may sort saves into sub-folders by core). */
+    private static void collect(File dir, String prefix, int depth, java.util.List<JSONObject> found) {
+        File[] files = dir.listFiles();
+        if (files == null) return;
+        for (File f : files) {
+            String rel = prefix + f.getName();
+            if (f.isDirectory()) {
+                if (depth < 3) collect(f, rel + "/", depth + 1, found);
+                continue;
+            }
+            JSONObject o = describe(f.getName());
+            if (o == null) continue;
+            try {
+                o.put("path", rel);
+                o.put("size", f.length());
+                o.put("time", f.lastModified());
+                found.add(o);
+            } catch (Exception e) { /* skip it */ }
+        }
+    }
+
+    /** {"rom", "kind", "slot"} for a save file's name, or null for anything else. */
+    private static JSONObject describe(String name) {
+        try {
+            Matcher m = SAVE.matcher(name);
+            if (m.matches()) return new JSONObject().put("rom", m.group(1)).put("kind", "save").put("slot", 0);
+            m = STATE.matcher(name);
+            if (m.matches()) {
+                String n = m.group(2);
+                int slot = n.isEmpty() ? 0 : ".auto".equals(n) ? -1 : Integer.parseInt(n);
+                return new JSONObject().put("rom", m.group(1)).put("kind", "state").put("slot", slot);
+            }
+        } catch (Exception e) { /* not a save */ }
+        return null;
+    }
+
+    /** Delete one of the profile's saves (a path from listSaves) and its thumbnail. */
+    boolean deleteSave(String profile, String path) {
+        if (!safeName(profile) || path == null) return false;
+        try {
+            File base = savesDir(profile).getCanonicalFile();
+            File f = new File(base, path).getCanonicalFile();
+            if (!f.getPath().startsWith(base.getPath() + File.separator)) return false;   // stays in the profile's folder
+            if (!f.isFile() || describe(f.getName()) == null) return false;               // only save files
+            new File(f.getPath() + ".png").delete();
+            return f.delete();
+        } catch (Exception e) {
+            return false;
         }
     }
 

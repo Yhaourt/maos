@@ -203,6 +203,19 @@
   M.getAutoSleep = function () { return M.getGlobal('autoSleep', 0); };
   M.setAutoSleep = function (min) { M.setGlobal('autoSleep', min); if (M.onAutoSleepChange) M.onAutoSleepChange(); };
 
+  // --------------------------------------------------------------- Volume ----
+  // The phone's media volume (shell 0.4.17+): maOS sounds, RetroArch games
+  // and casting all play on it, so Paramètres > Écran et son sets it for real.
+  // Older shells and browsers only have the interface sounds' own volume.
+
+  M.systemVolume = function () { return !!(M.bridge && M.bridge.getVolume && M.bridge.setVolume); };
+  M.getVolume = function () { return M.systemVolume() ? M.bridge.getVolume() : M.getSetting('volume'); };
+  // keep: false while the slider moves (the phone's volume follows anyway).
+  M.setVolume = function (pct, keep) {
+    if (M.systemVolume()) M.bridge.setVolume(window.maosKey, pct);
+    else M.setSetting('volume', pct, keep);
+  };
+
   // --------------------------------------------------------------- Sounds ----
   // Soft UI sounds made with the Web Audio API (no audio files to ship).
 
@@ -219,7 +232,9 @@
       osc.frequency.setValueAtTime(freq, t);
       if (glideTo) osc.frequency.exponentialRampToValueAtTime(glideTo, t + ms / 1000);
       gain.gain.setValueAtTime(0.0001, t);
-      var level = (volume || 0.05) * M.getSetting('volume') / 60;   // the profile's volume
+      // On the console (shell 0.4.17+) the phone's media volume sets the level;
+      // in a browser (older shells too) the profile's own volume scales it.
+      var level = (volume || 0.05) * (M.systemVolume() ? 1 : M.getSetting('volume') / 60);
       gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, level), t + 0.01);
       gain.gain.exponentialRampToValueAtTime(0.0001, t + ms / 1000);
       osc.connect(gain);

@@ -7,6 +7,7 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.graphics.Color;
 import android.hardware.display.DisplayManager;
+import android.media.AudioManager;
 import android.media.MediaRouter;
 import android.net.ConnectivityManager;
 import android.net.NetworkCapabilities;
@@ -282,6 +283,35 @@ public class MainActivity extends Activity {
             });
         }
 
+        // ------------------------------------------------------- Volume ----
+        // The phone's media volume: maOS sounds, RetroArch games and casting
+        // all play on it.
+
+        /** Media volume, 0 to 100. */
+        @JavascriptInterface
+        public int getVolume() {
+            AudioManager am = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+            int max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
+            return max <= 0 ? 0 : Math.round(am.getStreamVolume(AudioManager.STREAM_MUSIC) * 100f / max);
+        }
+
+        /** Set the media volume, 0 to 100 (no Android volume panel). */
+        @JavascriptInterface
+        public boolean setVolume(String key, int percent) {
+            if (!allowed(key)) return false;
+            AudioManager am = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+            int max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
+            int p = Math.max(0, Math.min(percent, 100));
+            int index = Math.round(p * max / 100f);
+            if (p > 0 && index == 0) index = 1;            // a low level is never silent
+            try {
+                am.setStreamVolume(AudioManager.STREAM_MUSIC, index, 0);
+                return true;
+            } catch (SecurityException e) {
+                return false;                              // Do Not Disturb
+            }
+        }
+
         // ------------------------------------------------------ Updates ----
 
         /** Look for a new release now; progress comes back through maosUpdateEvent. */
@@ -357,6 +387,18 @@ public class MainActivity extends Activity {
             if (!"ok".equals(status)) return status;
             runOnUiThread(() -> games.launch(core, rom, profile));
             return "ok";
+        }
+
+        /** A profile's game saves, as JSON (see Games.listSaves). */
+        @JavascriptInterface
+        public String listSaves(String profile) {
+            return games.listSaves(profile);
+        }
+
+        /** Delete one save file of a profile (a path from listSaves). */
+        @JavascriptInterface
+        public boolean deleteSave(String key, String profile, String path) {
+            return allowed(key) && games.deleteSave(profile, path);
         }
 
         // --------------------------------------------------------- Cast ----

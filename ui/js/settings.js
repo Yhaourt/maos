@@ -66,21 +66,25 @@
       var b = M.getBrightness();
       var pct = Math.round((b === null ? 0.7 : b) * 100);   // the phone's own level is unknown: start at 70 %
       var on = M.getSetting('sound');
-      var vol = M.getSetting('volume');
+      // The phone's volume (games too) goes down to silence; the interface
+      // sounds' own volume (older shells) stops at 10 %.
+      var vol = M.getVolume();
+      var volMin = volumeMin();
       var volume = '<div class="row slider-row"><span>Volume</span>' +
           '<span class="slider-wrap">' + SPEAKER.small +
-            '<input class="slider" type="range" data-input="volume" min="10" max="100" step="1" ' +
-              'value="' + vol + '" style="--fill:' + fillFrom(vol, 10) + '%" aria-label="Volume">' +
+            '<input class="slider" type="range" data-input="volume" min="' + volMin + '" max="100" step="1" ' +
+              'value="' + vol + '" style="--fill:' + fillFrom(vol, volMin) + '%" aria-label="Volume">' +
             SPEAKER.big + '<span class="slider-value" id="volume-value">' + vol + ' %</span>' +
           '</span></div>';
-      // Brightness, then volume (shown while the sounds are on), sleep last.
+      // Brightness, then volume (the phone's: always; the interface sounds'
+      // own: while they are on), sleep last.
       return '<div class="row slider-row"><span>Luminosité</span>' +
         '<span class="slider-wrap">' + SUN.small +
           '<input class="slider" type="range" data-input="brightness" min="' + Math.round(M.BRIGHTNESS_MIN * 100) + '" max="100" step="1" ' +
             'value="' + pct + '" style="--fill:' + fillOf(pct) + '%" aria-label="Luminosité">' +
           SUN.big + '<span class="slider-value" id="brightness-value">' + pct + ' %</span>' +
         '</span></div>' +
-        (on ? volume : '') +
+        (on || M.systemVolume() ? volume : '') +
         '<div class="row"><span>Sons de l\'interface</span>' +
         '<button class="switch' + (on ? ' on' : '') + '" data-action="toggle-sound" role="switch" aria-checked="' + on + '"><span></span></button></div>' +
         // Sleep: the screen goes off after this long without a touch.
@@ -91,6 +95,7 @@
           }).join('') +
         '</span></div>';
     } },
+    { id: 'saves', label: 'Sauvegardes', render: function () { return renderSaves(); } },
     { id: 'updates', label: 'Système', render: function () {
       var limit = rooted() && bridge.getChargeLimit ? bridge.getChargeLimit() : -1;
       // Two parts, two versions: the interface (this page) and the Android shell
@@ -139,6 +144,7 @@
     small: '<svg class="slider-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9.5h3l4-3.5v12l-4-3.5H5z"/></svg>',
     big: '<svg class="slider-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9.5h3l4-3.5v12l-4-3.5H3z"/><path d="M14.5 9a4 4 0 0 1 0 6M17.5 6.5a8 8 0 0 1 0 11"/></svg>',
   };
+  function volumeMin() { return M.systemVolume() ? 0 : 10; }
   // Where the blue part of the track ends, for a value between min and 100.
   function fillFrom(pct, min) { return Math.round((pct - min) / (100 - min) * 100); }
   function fillOf(pct) { return fillFrom(pct, M.BRIGHTNESS_MIN * 100); }
@@ -159,12 +165,117 @@
     },
     volume: function (input, done) {
       var pct = Number(input.value);
-      input.style.setProperty('--fill', fillFrom(pct, 10) + '%');
+      input.style.setProperty('--fill', fillFrom(pct, volumeMin()) + '%');
       $('volume-value').textContent = pct + ' %';
-      M.setSetting('volume', pct, done);
+      M.setVolume(pct, done);
       if (!done && Date.now() - lastVolumePreview > 150) { lastVolumePreview = Date.now(); M.sfx.select(); }   // hear the level
     },
   };
+
+  // ------------------------------------------------------------ Saves ----
+  // Each profile's game saves (RetroArch, see android Games.java), grouped by
+  // game, newest first. The admin can look at every profile's saves.
+
+  var savesOf = null;                  // profile id shown (admin's choice), null = current
+  var SHORT_MONTHS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+  function savesAvailable() { return !!(bridge && bridge.listSaves); }
+  function savesProfile() {
+    var me = M.currentProfile();
+    return me.admin && savesOf && M.profileById(savesOf) ? M.profileById(savesOf) : me;
+  }
+  // The catalog game whose ROM a save belongs to ("Tetris.gb" -> "Tetris").
+  function gameOf(rom) {
+    return M.CATALOG.filter(function (a) {
+      return a.game && a.game.rom && a.game.rom.replace(/\.[^.]+$/, '').toLowerCase() === rom.toLowerCase();
+    })[0] || null;
+  }
+  function saveLabel(s) {
+    if (s.kind === 'save') return 'Sauvegarde du jeu';
+    return 'Sauvegarde rapide ' + (s.slot < 0 ? 'auto' : 'n° ' + s.slot);
+  }
+  function saveDate(t) {
+    var d = new Date(t);
+    var now = new Date();
+    var hm = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+    if (d.toDateString() === now.toDateString()) return 'Aujourd\'hui ' + hm;
+    var y = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+    if (d.toDateString() === y.toDateString()) return 'Hier ' + hm;
+    return d.getDate() + ' ' + SHORT_MONTHS[d.getMonth()] + (d.getFullYear() !== now.getFullYear() ? ' ' + d.getFullYear() : '') + ' ' + hm;
+  }
+  function saveSize(bytes) {
+    if (bytes < 1024) return bytes + ' o';
+    if (bytes < 1024 * 1024) return Math.round(bytes / 1024) + ' Ko';
+    return (bytes / 1024 / 1024).toFixed(1).replace('.', ',') + ' Mo';
+  }
+  function readSaves(profile) {
+    try { return JSON.parse(bridge.listSaves(profile.id)) || []; } catch (e) { return []; }
+  }
+  function renderSaves() {
+    if (!savesAvailable()) {
+      return '<div class="row"><span>Sauvegardes</span><span class="row-value">Sur la console uniquement</span></div>';
+    }
+    var me = M.currentProfile();
+    var who = savesProfile();
+    // Admin: whose saves (one choice per profile).
+    var picker = me.admin && M.profiles().length > 1
+      ? '<div class="row"><span>Profil</span><span class="segmented">' + M.profiles().map(function (p) {
+          return '<button class="seg' + (p.id === who.id ? ' on' : '') + '" data-action="saves-profile" data-id="' + p.id + '">' + M.esc(p.name) + '</button>';
+        }).join('') + '</span></div>'
+      : '';
+    var saves = readSaves(who);
+    if (!saves.length) {
+      return picker + '<div class="row"><span class="row-value">Aucune sauvegarde' + (who.id === me.id ? '' : ' pour ' + M.esc(who.name)) + '</span></div>';
+    }
+    // Group by game, the most recently saved game first (saves come newest first).
+    var groups = [];
+    var total = 0;
+    saves.forEach(function (s) {
+      total += s.size || 0;
+      var g = groups.filter(function (x) { return x.rom === s.rom; })[0];
+      if (!g) groups.push(g = { rom: s.rom, app: gameOf(s.rom), saves: [] });
+      g.saves.push(s);
+    });
+    groups.forEach(function (g) {   // in a game: its own save, then quick saves by slot (auto last)
+      g.saves.sort(function (a, b) {
+        if (a.kind !== b.kind) return a.kind === 'save' ? -1 : 1;
+        return (a.slot < 0 ? 1e9 : a.slot) - (b.slot < 0 ? 1e9 : b.slot);
+      });
+    });
+    return picker +
+      '<div class="row"><span>' + saves.length + ' sauvegarde' + (saves.length > 1 ? 's' : '') + '</span>' +
+        '<span class="row-value">' + saveSize(total) + '</span></div>' +
+      groups.map(function (g) {
+        var name = g.app ? g.app.name : g.rom;
+        return '<div class="save-game">' + (g.app ? M.appIcon(g.app, 'tiny') : '') +
+            '<span>' + M.esc(name) + '</span></div>' +
+          g.saves.map(function (s) {
+            return '<div class="row save-row"><span class="save-info">' + saveLabel(s) +
+                '<small>' + saveDate(s.time) + ' · ' + saveSize(s.size || 0) + '</small></span>' +
+              '<button class="pill-btn row-btn" data-action="delete-save" data-path="' + M.esc(s.path) + '" ' +
+                'data-name="' + M.esc(name) + '">Supprimer</button></div>';
+          }).join('');
+      }).join('');
+  }
+  function confirmDeleteSave(btn) {
+    var who = savesProfile();
+    var path = btn.getAttribute('data-path');
+    var name = btn.getAttribute('data-name');
+    M.haptic(15);
+    M.showToast('<span>Supprimer cette sauvegarde de <b>' + M.esc(name) + '</b> ?</span>' +
+      '<button class="toast-btn" id="toast-delete-save">Supprimer</button>');
+    $('toast-delete-save').addEventListener('click', function () {
+      M.hideToast();
+      if (!bridge.deleteSave(window.maosKey, who.id, path)) {
+        M.haptic(30);
+        M.showToast('<span>Impossible de supprimer cette sauvegarde</span>');
+        return;
+      }
+      M.sfx.back();
+      M.haptic(15);
+      M.showToast('<span>Sauvegarde de <b>' + M.esc(name) + '</b> supprimée</span>');
+      if (currentSection === 'saves') showSection('saves');
+    });
+  }
 
   // ------------------------------------------------------------ Wi-Fi ----
   // The shell scans and joins networks (device owner only). The list
@@ -370,6 +481,16 @@
       M.sfx.back();
       showSection('wifi');
     },
+    'saves-profile': function (btn) {
+      savesOf = btn.getAttribute('data-id');
+      M.sfx.select();
+      M.haptic(8);
+      showSection('saves');
+    },
+    'delete-save': function (btn) {
+      M.sfx.select();
+      confirmDeleteSave(btn);
+    },
     'auto-sleep': function (btn) {
       M.setAutoSleep(Number(btn.getAttribute('data-min')));
       var all = btn.parentNode.querySelectorAll('.seg');
@@ -432,6 +553,7 @@
 
   M.openSettings = function (sectionId) {
     renderMenu();
+    savesOf = null;                    // the admin starts on their own saves
     wifiJoin = null;
     if (sectionId === 'wifi' && wifiAvailable()) scanWifi();
     showSection(sectionId || SECTIONS[0].id);

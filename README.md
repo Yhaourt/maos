@@ -28,7 +28,8 @@ new versions whenever you want; consoles download them by themselves.
 
 - The **shell** (`com.maos.launcher`) is a tiny Android app set as the home
   screen. It shows the UI full screen, keeps the screen on, hides the Android
-  bars and exposes battery, Wi-Fi, vibration and brightness to the UI
+  bars and exposes battery, Wi-Fi, vibration, brightness, media volume and
+  the game saves to the UI
   (`window.MaOS`).
 - **Two parts, two version numbers**: the **UI** (`ui/`, `0.9.x`, shown as
   "Interface" in Paramètres > Système) and the **shell** (`android/`,

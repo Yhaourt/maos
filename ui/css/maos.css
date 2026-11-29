@@ -706,6 +706,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   box-shadow: var(--tile-shadow);
 }
 .app-icon.big { width: 58vh; height: 58vh; }
+.app-icon.tiny { width: 7.4vh; height: 7.4vh; border-radius: 24%; box-shadow: none; }
 
 /* Install / open button. While installing, a fill grows behind the label. */
 .get-btn {
@@ -979,6 +980,21 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .row-button:active { background: var(--surface-2); }
 .row-profile { display: flex; align-items: center; }
 .row-profile .avatar { margin-right: 1.8vw; }
+
+/* Settings > Sauvegardes: one small title per game, then its saves. */
+.save-game {
+  display: flex;
+  align-items: center;
+  margin-top: 3.4vh;
+  padding-bottom: 1vh;
+  color: var(--text-2);
+  font-size: 3.6vh;
+  font-weight: 600;
+}
+.save-game .app-icon { margin-right: 1.8vw; }
+.save-game + .row { border-top: 1px solid var(--line); }
+.save-info { display: flex; flex-direction: column; min-width: 0; }
+.save-info small { margin-top: 0.4vh; color: var(--text-3); font-size: 3.1vh; }
 
 /* --------------------------------------------------------------- Slider ---- */
 /* A thick rounded track, blue up to the value (--fill), and a white knob. */
