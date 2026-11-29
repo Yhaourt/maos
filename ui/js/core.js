@@ -376,6 +376,8 @@
   M.uninstallApp = function (app) {
     if (app.system) return;
     M.setInstalled(app.id, false);
+    // A downloaded game: its file goes too (the profiles' saves stay).
+    if (app.download && app.game && M.bridge && M.bridge.deleteGame) M.bridge.deleteGame(window.maosKey, app.game.rom);
     M.renderShelf();
     M.sfx.back();
     M.haptic(15);

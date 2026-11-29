@@ -59,10 +59,24 @@
 
   // -------------------------------------------------- Install / uninstall ----
 
+  // Apps that ship with maOS: a short progress animation, then the shelf.
+  // Free games with `download` (shell 0.4.21+): the console really downloads
+  // them; the button shows the real progress (maosDownloadEvent below).
   function install(app) {
     if (M.isInstalled(app.id) || installing[app.id] != null) return;
     M.sfx.select();
     M.haptic(10);
+    if (app.download) {
+      var b = M.bridge;
+      if (!b || !b.downloadGame) { M.showToast('<span>Les jeux se téléchargent sur la <b>console</b></span>'); return; }
+      if (!b.downloadGame(window.maosKey, app.id, app.download.url, app.game.rom, app.download.sha256 || '')) {
+        M.showToast('<span>Impossible de télécharger <b>' + M.esc(app.name) + '</b></span>');
+        return;
+      }
+      installing[app.id] = 0;
+      refresh(app);
+      return;
+    }
     var start = Date.now();
     var duration = 2600 + Math.random() * 1200;
     installing[app.id] = 0;
@@ -72,15 +86,37 @@
       installing[app.id] = Math.round(100 * (1 - Math.pow(1 - t, 2.2)));   // fast, then slows down
       progress(app);
       if (t < 1) { setTimeout(step, 80); return; }
-      delete installing[app.id];
-      M.setInstalled(app.id, true);
-      M.renderShelf();
-      refresh(app);
-      M.sfx.installed();
-      M.haptic(25);
-      M.showToast('<span><b>' + M.esc(app.name) + '</b> est installé</span>');
+      installed(app);
     })();
   }
+
+  function installed(app) {
+    delete installing[app.id];
+    M.setInstalled(app.id, true);
+    M.renderShelf();
+    refresh(app);
+    M.sfx.installed();
+    M.haptic(25);
+    M.showToast('<span><b>' + M.esc(app.name) + '</b> est installé</span>');
+  }
+
+  // The shell's download progress for a free game.
+  window.maosDownloadEvent = function (json) {
+    var e;
+    try { e = JSON.parse(json); } catch (err) { return; }
+    var app = M.appById(e.id);
+    if (!app || installing[app.id] == null) return;
+    if (e.state === 'progress') {
+      if (e.percent >= 0) { installing[app.id] = e.percent; progress(app); }
+    } else if (e.state === 'done') {
+      installed(app);
+    } else {
+      delete installing[app.id];
+      refresh(app);
+      M.haptic(30);
+      M.showToast('<span>Échec du téléchargement de <b>' + M.esc(app.name) + '</b></span>');
+    }
+  };
 
   function uninstall(app) {
     M.uninstallApp(app);
@@ -109,6 +145,10 @@
         '<div class="detail-meta">' +
           '<span>Taille<b>' + M.esc(app.size || '—') + '</b></span>' +
           '<span>État<b data-state="' + app.id + '">' + (M.isInstalled(app.id) ? 'Installé' : 'Disponible') + '</b></span>' +
+          // Free games: their author and licence (the licence asks to credit them).
+          (app.author ? '<span>Auteur<b>' + M.esc(app.author) + '</b></span>' : '') +
+          (app.license ? '<span>Licence<b>' + M.esc(app.license) + '</b></span>' : '') +
+          (app.source ? '<span>Code source<b>' + M.esc(app.source) + '</b></span>' : '') +
         '</div>' +
         '<div class="detail-actions">' + getButton(app, 'wide') +
           '<button class="pill-btn" data-uninstall="' + app.id + '"' + (M.isInstalled(app.id) ? '' : ' hidden') + '>Désinstaller</button>' +
