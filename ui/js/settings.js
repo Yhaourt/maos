@@ -82,7 +82,7 @@
               ? '<div class="row"><span>Télévision</span><span class="row-value">' + M.esc(castDisplay()) + '</span></div>' +
                 '<div class="row row-button" data-action="cast-stop"><span>Diffusion</span><span class="row-value">Arrêter</span></div>'
               : '<div class="row row-button" data-action="cast"><span>Télévision</span><span class="row-value">' +
-                  (castDisplay() ? M.esc(castDisplay()) : 'Diffuser') + '</span></div>')
+                  (castDisplay() ? M.esc(castDisplay()) : castSearching ? 'Recherche…' : 'Diffuser') + '</span></div>')
           : '');
     } },
     { id: 'sound', label: 'Son', render: function () {
@@ -259,7 +259,19 @@
 
   function castDisplay() { return bridge && bridge.getCastDisplay ? bridge.getCastDisplay() : ''; }
 
+  // Rooted console (shell 0.4.12+): maOS connects the TV itself and opens
+  // Android's list only when it has to choose between several new TVs.
+  function castDirect() { return !!(bridge && bridge.canCastDirect && bridge.canCastDirect()); }
+  var castSearching = false;
+
   window.maosCastEvent = function (type) {
+    if (castSearching && type !== 'change') {
+      castSearching = false;
+      if (type === 'none') M.showToast('<span>Aucune <b>télévision</b> trouvée</span>');
+      else if (type.indexOf('connected') !== 0) bridge.openCast(window.maosKey);   // choose, or failed: Android's list
+      if (!page.hidden && currentSection === 'screen') showSection('screen');
+      return;
+    }
     if (type === 'error') { M.showToast('<span>La diffusion n\'est pas disponible</span>'); return; }
     var name = castDisplay();
     if (name) M.showToast('<span>Diffusion sur <b>' + M.esc(name) + '</b></span>');
@@ -268,8 +280,14 @@
 
   var ACTIONS = {
     'cast': function () {
+      if (castSearching) return;
       M.sfx.select();
       M.haptic(10);
+      if (castDirect() && bridge.castDirect(window.maosKey)) {
+        castSearching = true;
+        showSection('screen');
+        return;
+      }
       bridge.openCast(window.maosKey);
     },
     'cast-stop': function () {
