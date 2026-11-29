@@ -102,6 +102,14 @@ class Wifi {
         return wm != null && isOwner();
     }
 
+    private boolean onWifi() {
+        android.net.ConnectivityManager cm = (android.net.ConnectivityManager) ctx.getSystemService(Context.CONNECTIVITY_SERVICE);
+        if (cm == null) return false;
+        android.net.NetworkCapabilities caps = cm.getNetworkCapabilities(cm.getActiveNetwork());
+        return caps != null && caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI)
+                && caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET);
+    }
+
     /** {"enabled":bool,"connected":bool,"ssid":"...","level":0-3,"connecting":"..."} */
     String status() {
         return statusEvent(null);
@@ -116,6 +124,12 @@ class Wifi {
             boolean connected = info != null && info.getNetworkId() != -1
                     && info.getSupplicantState() == SupplicantState.COMPLETED && info.getIpAddress() != 0;
             String ssid = connected ? unquote(info.getSSID()) : "";
+            // Without location (permission or setting), Android hides the
+            // network's name and id: still connected if a Wi-Fi network is up.
+            if (!connected && onWifi()) {
+                connected = true;
+                if (info != null && info.getSSID() != null && !info.getSSID().contains("unknown ssid")) ssid = unquote(info.getSSID());
+            }
             o.put("connected", connected);
             o.put("ssid", ssid);
             o.put("level", connected ? Math.max(1, WifiManager.calculateSignalLevel(info.getRssi(), 4)) : 0);

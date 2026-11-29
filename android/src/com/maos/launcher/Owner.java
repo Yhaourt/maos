@@ -71,6 +71,11 @@ final class Owner {
         if (!is(ctx)) return;
         DevicePolicyManager dpm = dpm(ctx);
         ComponentName admin = admin(ctx);
+        // Any permission maOS (or RetroArch) asks for is granted at once,
+        // without a question: MainActivity asks for the missing ones.
+        try {
+            dpm.setPermissionPolicy(admin, DevicePolicyManager.PERMISSION_POLICY_AUTO_GRANT);
+        } catch (Exception e) { /* older Android */ }
         for (String p : new String[] {
                 android.Manifest.permission.ACCESS_FINE_LOCATION,
                 android.Manifest.permission.READ_EXTERNAL_STORAGE,
@@ -83,6 +88,21 @@ final class Owner {
             dpm.setSecureSetting(admin, android.provider.Settings.Secure.LOCATION_MODE,
                     String.valueOf(android.provider.Settings.Secure.LOCATION_MODE_HIGH_ACCURACY));
         } catch (Exception e) { /* not allowed on this Android */ }
+    }
+
+    static final String[] PERMISSIONS = {
+        android.Manifest.permission.ACCESS_FINE_LOCATION,
+        android.Manifest.permission.READ_EXTERNAL_STORAGE,
+        android.Manifest.permission.WRITE_EXTERNAL_STORAGE,
+    };
+
+    /** Asks for what is still missing; as device owner (auto-grant), Android says yes silently. */
+    static void askMissing(android.app.Activity activity) {
+        java.util.List<String> missing = new java.util.ArrayList<>();
+        for (String p : PERMISSIONS) {
+            if (activity.checkSelfPermission(p) != android.content.pm.PackageManager.PERMISSION_GRANTED) missing.add(p);
+        }
+        if (!missing.isEmpty()) activity.requestPermissions(missing.toArray(new String[0]), 7);
     }
 
     /** The screen goes off (the power button brings back maOS's lock screen). */

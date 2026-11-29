@@ -182,6 +182,7 @@ public class MainActivity extends Activity {
         if (cm != null) cm.registerDefaultNetworkCallback(networkCallback);
         ((DisplayManager) getSystemService(Context.DISPLAY_SERVICE)).registerDisplayListener(castListener, handler);
         Owner.prepare(this);                   // own permissions, location (device owner)
+        if (Owner.is(this)) Owner.askMissing(this);   // granted silently (auto-grant policy)
         SystemSetup.apply(this);               // landscape & co, whatever happened since
         Battery.ensure();                      // charge limit script (rooted console)
     }
