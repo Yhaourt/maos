@@ -71,6 +71,7 @@ try {
   Step 'Creating the GitHub Release'
   $releaseNotes = if ($Notes) { $Notes } else { "maOS $Version" }
   Run gh @('release', 'create', $tag, $zip, '--title', "maOS $Version", '--notes', $releaseNotes)
+  & "$root\tools\prune-releases.ps1"                  # only the newest releases stay
 
   Write-Host "maOS $Version is published. Consoles will install it automatically." -ForegroundColor Green
 } finally {

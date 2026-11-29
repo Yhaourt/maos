@@ -113,6 +113,7 @@ if ($Publish) {
   Run 'git' @('-C', $root, 'push', 'origin', $tag)
   Run 'gh' @('release', 'create', $tag, $asset, '--repo', 'maattisc/maos', '--title', "maOS shell $version",
     '--notes', 'Android shell: rooted consoles install it by themselves.', '--latest=false')
+  & "$root\tools\prune-releases.ps1"                  # only the newest releases stay
 }
 
 if ($Install) {
