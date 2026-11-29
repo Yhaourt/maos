@@ -51,6 +51,7 @@ public class MainActivity extends Activity {
     private Updater updater;
     private Kiosk kiosk;
     private Wifi wifi;
+    private Games games;
     // Power button: maOS shows its lock screen when the screen goes off, and
     // again when it comes back on (in case the page was paused in between).
     private final BroadcastReceiver screenReceiver = new BroadcastReceiver() {
@@ -104,6 +105,7 @@ public class MainActivity extends Activity {
         wifi = new Wifi(this, json -> runOnUiThread(() -> web.evaluateJavascript(
                 "window.maosWifiEvent && window.maosWifiEvent(" + JSONObject.quote(json) + ")", null)));
         wifi.prepare();
+        games = new Games(this);
 
         web.loadUrl(uiUrl());
         hideSystemUi();
@@ -301,6 +303,24 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public boolean connectWifi(String key, String ssid, String password) {
             return allowed(key) && wifi.connect(ssid, password);
+        }
+
+        // -------------------------------------------------------- Games ----
+
+        /** "ok", "no-retroarch" or "no-rom" (see Games.java). */
+        @JavascriptInterface
+        public String checkGame(String core, String rom) {
+            return games.check(core, rom);
+        }
+
+        /** Start a retro game in RetroArch; same answers as checkGame. */
+        @JavascriptInterface
+        public String launchGame(String key, String core, String rom) {
+            if (!allowed(key)) return "denied";
+            String status = games.check(core, rom);
+            if (!"ok".equals(status)) return status;
+            runOnUiThread(() -> games.launch(core, rom));
+            return "ok";
         }
 
         // ------------------------------------------------------- Kiosk ----
