@@ -74,7 +74,12 @@
             return '<button class="seg' + (min === M.getAutoSleep() ? ' on' : '') + '" data-action="auto-sleep" data-min="' + min + '">' +
               (min ? min + ' min' : 'Jamais') + '</button>';
           }).join('') +
-        '</span></div>';
+        '</span></div>' +
+        // Screen mirroring to a TV (Miracast): Android's own list picks or stops it.
+        (bridge && bridge.openCast
+          ? '<div class="row row-button" data-action="cast"><span>Télévision</span><span class="row-value">' +
+              (castDisplay() ? M.esc(castDisplay()) : 'Diffuser') + '</span></div>'
+          : '');
     } },
     { id: 'sound', label: 'Son', render: function () {
       var on = M.getSetting('sound');
@@ -239,7 +244,25 @@
   function kioskAvailable() { return !!(bridge && bridge.isKioskAvailable && bridge.isKioskAvailable()); }
   function kioskPaused() { return kioskAvailable() && bridge.isKioskPaused(); }
 
+  // ------------------------------------------------------------- Cast ----
+  // The shell opens Android's screen mirroring list, inside maOS (the
+  // kiosk lets it in); back comes home. The TV's name shows once it mirrors.
+
+  function castDisplay() { return bridge && bridge.getCastDisplay ? bridge.getCastDisplay() : ''; }
+
+  window.maosCastEvent = function (type) {
+    if (type === 'error') { M.showToast('<span>La diffusion n\'est pas disponible</span>'); return; }
+    var name = castDisplay();
+    if (name) M.showToast('<span>Diffusion sur <b>' + M.esc(name) + '</b></span>');
+    if (!page.hidden && currentSection === 'screen') showSection('screen');
+  };
+
   var ACTIONS = {
+    'cast': function () {
+      M.sfx.select();
+      M.haptic(10);
+      bridge.openCast(window.maosKey);
+    },
     'edit-profile': function (row) {
       M.sfx.select();
       M.editProfile(row.getAttribute('data-id'));
