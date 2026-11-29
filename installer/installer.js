@@ -127,7 +127,6 @@ async function readPhone() {
   const warnings = [];
   if (parseInt(phone.android, 10) < 10) warnings.push('maOS demande Android 10 ou plus récent.');
   if (!phone.owner && phone.accounts > 0) warnings.push(`Ce téléphone a encore ${phone.accounts} compte(s) : retirez-les (Paramètres › Comptes) pour pouvoir le verrouiller sur maOS.`);
-  if (!phone.retroarch) warnings.push('RetroArch n\'est pas installé : les jeux rétro ne se lanceront pas (son installation arrive dans une prochaine version de l\'installateur).');
   $('phone-warn').hidden = !warnings.length;
   $('phone-warn').innerHTML = warnings.map(esc).join('<br>');
 
@@ -141,7 +140,23 @@ async function readPhone() {
   $('uninstall-box').hidden = !phone.maos;     // maOS is on it: offer to remove it
   $('apps').innerHTML = '';
   (config.apps || []).forEach(addAppRow);
+  retroNote();
 }
+
+// RetroArch: maOS installs it by itself once started (it downloads the
+// official app, silently, as device owner), so only a note; a warning when
+// that cannot happen (no kiosk, so not device owner).
+function retroNote() {
+  const retro = document.querySelector('[data-module="retro"]').checked;
+  const note = $('retro-note');
+  note.hidden = phone.retroarch || !retro;
+  note.className = $('kiosk').checked ? 'hint' : 'warn';
+  note.textContent = $('kiosk').checked
+    ? 'RetroArch, l\'émulateur des jeux rétro, sera installé par maOS juste après, tout seul (le téléphone doit être connecté au Wi-Fi).'
+    : 'Sans le verrouillage sur maOS, maOS ne peut pas installer RetroArch tout seul : installez-le vous-même (retroarch.com) pour les jeux rétro.';
+}
+$('kiosk').addEventListener('change', retroNote);
+document.querySelector('[data-module="retro"]').addEventListener('change', retroNote);
 
 // ------------------------------------------------------- Personal apps ----
 
