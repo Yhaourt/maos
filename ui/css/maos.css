@@ -1004,11 +1004,12 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .slider-icon { flex: none; width: 4.4vh; height: 4.4vh; }
 .slider-value {
   flex: none;
-  width: 12vh;
+  width: 14vh;                         /* "100 %" on one line */
   margin-left: 1.8vw;
   color: var(--text-2);
   font-variant-numeric: tabular-nums;
   text-align: right;
+  white-space: nowrap;
 }
 .slider {
   -webkit-appearance: none;
