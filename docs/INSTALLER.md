@@ -70,6 +70,11 @@ drop, maOS reloads by itself (`--ez maos_reload true`, shell 0.4.23+).
 - Local preview: launch config `maos-installer` (tools/serve.ps1 on the repo
   root, port 8082; it refuses keystore/, root/, console/ and .git/).
 
-Next: install RetroArch (APK, cores, overlay, settings) from the installer;
+RetroArch: maOS installs it itself (shell 0.4.25, RetroSetup.java): official APK
+from buildbot.libretro.com, silent install as device owner, first start from its
+menu (unpacks its files), then the cores (sideload, RetroArch closed between),
+then the touch controls (in the APK). Tested from scratch on the console.
+
+Next:
 host it (GitHub Pages) once the repo is public, with the APK from the
 releases.
