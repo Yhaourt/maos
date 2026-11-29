@@ -18,7 +18,8 @@ import { BLOAT } from './brands.js';
 
 const PKG = 'com.maos.launcher';
 const RETROARCH = 'com.retroarch.aarch64';
-const MAOS_DIR = '/sdcard/maOS';
+const MAOS_DIR = '/sdcard/maOS';                                   // the old shared folder (and the shelter on uninstall)
+const GAMES_DIR = '/sdcard/Android/data/com.maos.launcher/files';  // maOS's own folder: games, art, saves, config
 const GAME_EXTENSIONS = ['nes', 'gb', 'gbc', 'md', 'bin', 'gen', 'sms', 'gg'];
 
 const $ = (id) => document.getElementById(id);
@@ -54,8 +55,8 @@ function logLine(list, text, kind) {
 }
 
 async function writeConfig() {
-  await sh(`mkdir -p ${MAOS_DIR}`);
-  await push(new Blob([JSON.stringify(config, null, 2)], { type: 'application/json' }), `${MAOS_DIR}/config.json`);
+  await sh(`mkdir -p ${GAMES_DIR}`);
+  await push(new Blob([JSON.stringify(config, null, 2)], { type: 'application/json' }), `${GAMES_DIR}/config.json`);
 }
 
 // Diagnosis (installer/?debug): every adb message exchanged with the phone,
@@ -157,7 +158,7 @@ async function readPhone() {
   // Magisk already there (an advanced user rooted it): maOS gets root too.
   phone.magisk = (await sh('pm list packages com.topjohnwu.magisk')).indexOf('magisk') !== -1 &&
     (await sh('command -v su')).length > 0;
-  try { config = JSON.parse(await sh(`cat ${MAOS_DIR}/config.json 2>/dev/null`)) || {}; } catch (e) { config = {}; }
+  try { config = JSON.parse(await sh(`cat ${GAMES_DIR}/config.json 2>/dev/null || cat ${MAOS_DIR}/config.json 2>/dev/null`)) || {}; } catch (e) { config = {}; }
 }
 
 // maOS already there: what to do with it. Otherwise: the choices, and what
@@ -315,12 +316,13 @@ async function install() {
         // So maOS can put these settings back by itself at every start.
         `pm grant ${PKG} android.permission.WRITE_SECURE_SETTINGS`,
         `appops set ${PKG} WRITE_SETTINGS allow`,
-        // So maOS can cover the game player's screens while it prepares the games.
-        `appops set ${PKG} SYSTEM_ALERT_WINDOW allow`,
       ].join('; '));
       // Lighter phone: for this user only, nothing deleted, back on uninstall.
       const apps = $('lighten').checked && BLOAT[phone.brand];
       if (apps) await sh(apps.map((p) => `pm uninstall -k --user 0 ${p} >/dev/null 2>&1`).join('; ') + '; true');
+      // Games, art and saves kept from an earlier maOS (or the old shared
+      // folder): into maOS's own folder, where it reads them.
+      await sh(`mkdir -p ${GAMES_DIR}; for d in roms art saves; do [ -d ${MAOS_DIR}/$d ] && mkdir -p ${GAMES_DIR}/$d && cp -rn ${MAOS_DIR}/$d/. ${GAMES_DIR}/$d/; done; true`);
       await writeConfig();
     }],
     ['Dernière touche', giveRoot],
@@ -467,7 +469,13 @@ $('remove').addEventListener('click', async () => {
       if (restore) await sh(restore.map((p) => `cmd package install-existing ${p} >/dev/null 2>&1`).join('; ') + '; true');
     }],
     ['Retrait de maOS', async () => {
-      if (!keep) await sh(`pm uninstall ${RETROARCH} >/dev/null 2>&1; true`);   // the game player maOS installed
+      await sh(`pm uninstall ${RETROARCH} >/dev/null 2>&1; true`);   // the game player older maOS installed
+      // Android deletes maOS's own folder with it: games, art, saves and the
+      // config kept go to the shared folder first; a new install brings them back.
+      if (keep) {
+        await sh(`mkdir -p ${MAOS_DIR}; for d in roms art saves; do [ -d ${GAMES_DIR}/$d ] && mkdir -p ${MAOS_DIR}/$d && cp -r ${GAMES_DIR}/$d/. ${MAOS_DIR}/$d/; done; ` +
+          `[ -f ${GAMES_DIR}/config.json ] && cp ${GAMES_DIR}/config.json ${MAOS_DIR}/; true`);
+      }
       const out = await sh(`pm uninstall ${PKG}`);
       if (out.indexOf('Success') === -1 && (await sh(`pm list packages ${PKG}`)).indexOf(PKG) !== -1) {
         throw new Error('le téléphone a refusé, réessayez');
@@ -504,7 +512,7 @@ $('files').addEventListener('change', () => sendGames([...$('files').files]));
 async function sendGames(files) {
   if (!adb) return;
   config.games = config.games || {};
-  await sh(`mkdir -p ${MAOS_DIR}/roms ${MAOS_DIR}/art`);
+  await sh(`mkdir -p ${GAMES_DIR}/roms ${GAMES_DIR}/art`);
   for (const file of files) {
     const ext = file.name.split('.').pop().toLowerCase();
     const name = cleanName(file.name);
@@ -512,10 +520,10 @@ async function sendGames(files) {
     const li = logLine('games-log', `${name}…`);
     try {
       if (GAME_EXTENSIONS.includes(ext)) {
-        await push(file, `${MAOS_DIR}/roms/${id}.${ext}`);
+        await push(file, `${GAMES_DIR}/roms/${id}.${ext}`);
         config.games[id] = Object.assign(config.games[id] || {}, { name });
       } else if (ext === 'png') {
-        await push(file, `${MAOS_DIR}/art/${id}.png`);
+        await push(file, `${GAMES_DIR}/art/${id}.png`);
       } else {
         throw new Error('ce n\'est pas un jeu que la console sait lancer');
       }

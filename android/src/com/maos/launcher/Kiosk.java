@@ -47,7 +47,7 @@ class Kiosk {
     void apply() {
         if (!isOwner() || paused) return;
         String pkg = activity.getPackageName();
-        dpm.setLockTaskPackages(admin, new String[] { pkg, Games.RETROARCH });   // games may run in kiosk mode
+        dpm.setLockTaskPackages(admin, new String[] { pkg });   // games run inside maOS (GameActivity)
         dpm.setLockTaskFeatures(admin, DevicePolicyManager.LOCK_TASK_FEATURE_GLOBAL_ACTIONS);
         dpm.setKeyguardDisabled(admin, true);
         dpm.setStatusBarDisabled(admin, true);

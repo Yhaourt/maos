@@ -94,6 +94,13 @@ public class GameActivity extends Activity implements LifecycleOwner {
         String base = game.contains(".") ? game.substring(0, game.lastIndexOf('.')) : game;
         srm = new File(saves, base + ".srm");
         state = new File(saves, base + ".state");
+        // A game played with RetroArch before (older consoles): its own save
+        // has the same format, so it carries over the first time.
+        File old = new File(Games.maosDir(), "saves/" + (profile == null ? "default" : profile) + "/" + base + ".srm");
+        if (!srm.isFile() && old.canRead()) {
+            byte[] b = read(old);
+            if (b != null) try { write(srm, b); } catch (IOException e) { /* plays without it */ }
+        }
 
         new Thread(() -> {
             try {

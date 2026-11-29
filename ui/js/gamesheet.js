@@ -2,9 +2,9 @@
 // this sheet: the game's saves for the profile playing now (each can be
 // deleted), and "Désinstaller" at the bottom. Other apps uninstall directly.
 //
-// Saves are RetroArch's files in /sdcard/maOS/saves/<profile>/ (see android
-// Games.java, shell 0.4.17+): "<rom>.srm" (the game's own save) and
-// "<rom>.state<n>" (quick saves, by slot; ".state.auto" = automatic).
+// Saves are in maOS's folder, saves/<profile>/ (see android Games.java and
+// GameActivity): "<rom>.srm" (the game's own save) and "<rom>.state" (the
+// pause menu's save; older consoles' RetroArch slots ".state<n>" too).
 
 (function () {
   'use strict';

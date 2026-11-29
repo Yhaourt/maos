@@ -22,7 +22,7 @@ Edge on a computer, and follow the steps (no account, nothing to install).
 | `phone/`          | Phone preparation (MIUI debloat)                             |
 | `tools/serve.ps1` | Tiny local web server to preview the UI on the PC            |
 | `tools/games.ps1` | Names the retro games' files and copies them to the console |
-| `tools/setup-retroarch.ps1` | Installs and configures RetroArch for maOS games |
+| `tools/fetch-libs.ps1` | Downloads the libraries the shell builds with (LibretroDroid) |
 | `tools/root.ps1`  | Roots the console with Magisk (patch, test boot, flash)      |
 | `tools/magisk-grant/` | Once per rooted phone: lets maOS use root, even after a reinstall |
 | `docs/REBUILD.md` | Rebuild a console from a bare phone, step by step            |
@@ -110,25 +110,26 @@ Then open `http://localhost:8081/`.
 
 ## Retro games
 
-Games run in RetroArch (installed next to maOS, allowed in kiosk mode).
+Games run inside maOS: its emulators are built in (libretro cores through
+LibretroDroid, see `docs/EMULATORS.md`), with maOS's touch controls, a pause
+menu and saves per profile. No other app to install.
 
-- **Your own games** (never in git, never in maOS): every game file in
-  `/sdcard/maOS/roms` shows up on the home by itself (the automatic library),
-  its console from the extension (.nes, .gb, .gbc, .md/.bin/.gen, .sms, .gg).
-  Its name comes from the file ("super-mario.nes" -> "Super Mario"), or from
-  the console's `config.json` (below). Box art: `/sdcard/maOS/art/<file name>.png`.
-  A patch `<file name>.ips` next to the game is applied by RetroArch.
+- **Your own games** (never in git, never in maOS): every game file in maOS's
+  folder, `Android/data/com.maos.launcher/files/roms` (visible when the phone
+  is plugged into a computer), shows up on the home by itself (the automatic
+  library), its console from the extension (.nes, .gb, .gbc, .md/.bin/.gen,
+  .sms, .gg). Its name comes from the file ("super-mario.nes" -> "Super Mario"),
+  or from the console's `config.json` (below). Box art: `art/<file name>.png`
+  next to `roms/`. The cable installer drops games there too. The old shared
+  `/sdcard/maOS` is still read on consoles set up before.
 - **Free games** (their authors allow redistribution): listed in
   `ui/js/apps.js` with `download`, the Boutique downloads them.
+- **Emulators**: downloaded once by the console from libretro's own server,
+  into maOS's private storage.
 
-```powershell
-powershell -ExecutionPolicy Bypass -File tools/games.ps1 -Rename "Some Game (Europe).nes" -Id somegame
-powershell -ExecutionPolicy Bypass -File tools/games.ps1
-```
-
-The first renames a dropped file to the rule; the second checks every name and
-copies `roms/` and `art/` (git-ignored folders) to the console. Each profile
-has its own saves (`/sdcard/maOS/saves/<profile>`).
+Each profile has its own saves (`saves/<profile>/` in maOS's folder): the
+game's own save (`.srm`, kept whenever the game stops) and the pause menu's
+save (`.state`).
 
 ## The console's configuration
 
@@ -158,4 +159,4 @@ Full procedure, from a bare phone to a rooted console: `docs/REBUILD.md`.
 
 ## License
 
-maOS is free software under the GNU GPL v3 (`LICENSE`). It embeds LibretroDroid (GPL-3.0) and runs libretro cores; Inter (OFL) and the neo-retropad overlay (CC BY 4.0) keep their own licenses.
+maOS is free software under the GNU GPL v3 (`LICENSE`). It embeds LibretroDroid (GPL-3.0) and runs libretro cores; Inter (OFL) keeps its own license.

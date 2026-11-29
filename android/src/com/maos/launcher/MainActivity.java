@@ -60,7 +60,6 @@ public class MainActivity extends Activity {
     private Wifi wifi;
     private Games games;
     private GameDownloads downloads;
-    private RetroSetup retro;
     // Power button: maOS shows its lock screen when the screen goes off, and
     // again when it comes back on (in case the page was paused in between).
     private final BroadcastReceiver screenReceiver = new BroadcastReceiver() {
@@ -159,25 +158,19 @@ public class MainActivity extends Activity {
         wifi.prepare();
         games = new Games(this);
         // Boutique downloads: progress goes to the UI as window.maosDownloadEvent(json).
-        // Retro games set up by the console itself: progress as window.maosRetroEvent(json).
-        retro = new RetroSetup(this, json -> runOnUiThread(() -> web.evaluateJavascript(
-                "window.maosRetroEvent && window.maosRetroEvent(" + JSONObject.quote(json) + ")", null)));
         downloads = new GameDownloads(json -> runOnUiThread(() -> web.evaluateJavascript(
                 "window.maosDownloadEvent && window.maosDownloadEvent(" + JSONObject.quote(json) + ")", null)));
-        games.prepare();
 
         web.loadUrl(uiUrl());
         hideSystemUi();
         handler.postDelayed(periodicCheck, FIRST_CHECK_DELAY_MS);
-        // "Jeux rétro": RetroArch, its cores and touch controls, once Wi-Fi is up.
-        handler.postDelayed(() -> retro.ensure(), FIRST_CHECK_DELAY_MS + 10000);
 
         IntentFilter screen = new IntentFilter(Intent.ACTION_SCREEN_OFF);
         screen.addAction(Intent.ACTION_SCREEN_ON);
         registerReceiver(screenReceiver, screen);
         registerReceiver(volumeReceiver, new IntentFilter(VOLUME_CHANGED));
         // Connected (just installed and put on Wi-Fi, or back after a cut):
-        // look for updates and finish preparing the games now, not hours later.
+        // look for updates now, not hours later.
         ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
         if (cm != null) cm.registerDefaultNetworkCallback(networkCallback);
         ((DisplayManager) getSystemService(Context.DISPLAY_SERVICE)).registerDisplayListener(castListener, handler);
@@ -188,14 +181,13 @@ public class MainActivity extends Activity {
         Battery.ensure();                      // charge limit script (rooted console)
     }
 
-    // The console got a network: updates and games setup right away (the
+    // The console got a network: look for updates right away (the
     // first start is often before Wi-Fi). Called once per new connection.
     private final ConnectivityManager.NetworkCallback networkCallback = new ConnectivityManager.NetworkCallback() {
         @Override
         public void onAvailable(Network network) {
             handler.postDelayed(() -> {
                 updater.checkAsync();
-                retro.ensure();
             }, 5000);                            // let it settle (DNS, captive checks)
         }
     };
@@ -244,7 +236,6 @@ public class MainActivity extends Activity {
         if (intent != null && intent.getBooleanExtra("maos_reload", false)) {
             intent.removeExtra("maos_reload");
             web.loadUrl(uiUrl());
-            retro.ensure();                    // the config may have turned "Jeux rétro" on
         }
         // The maOS installer is uninstalling maOS: undo the kiosk and, on a
         // rooted console, what maOS set as root (battery script, frozen apps),

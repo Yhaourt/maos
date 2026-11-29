@@ -9,15 +9,18 @@ import java.nio.charset.StandardCharsets;
 
 /**
  * This console's configuration, written by the maOS installer (or by hand):
- * /sdcard/maOS/config.json. Modules, personal apps, game names (see README,
- * "The console's configuration"). The UI reads it too (bridge getConfig).
+ * config.json in maOS's own folder (Android/data/com.maos.launcher/files),
+ * or the old /sdcard/maOS/config.json. Modules, personal apps, game names
+ * (see README, "The console's configuration"). The UI reads it too (bridge
+ * getConfig). A console set up by QR code has none: every module on.
  */
 final class Config {
 
     private Config() { }
 
     static File file() {
-        return new File(Games.maosDir(), "config.json");
+        File mine = new File(Games.gamesDir(), "config.json");
+        return mine.isFile() ? mine : new File(Games.maosDir(), "config.json");
     }
 
     /** The file's text, "" when there is none (or it is unreasonably big). */

@@ -1,7 +1,0 @@
-maOS touch controls for RetroArch: "neo-retropad" from libretro's
-common-overlays (https://github.com/libretro/common-overlays, gamepads/
-neo-retropad), licensed under Creative Commons Attribution 4.0 International
-(https://creativecommons.org/licenses/by/4.0/).
-
-Changed for maOS: the menu button quits the game (back to maOS) instead of
-opening RetroArch's menu, and its image is a cross (maos-retropad.cfg).

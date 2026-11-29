@@ -2,8 +2,8 @@
 <!-- maOS shell: a home-screen (launcher) app that shows the maOS web UI full screen. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.maos.launcher"
-    android:versionCode="41"
-    android:versionName="0.4.36">
+    android:versionCode="42"
+    android:versionName="0.4.37">
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
@@ -13,14 +13,10 @@
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
     <uses-permission android:name="android.permission.VIBRATE" />
-    <!-- Close RetroArch in the background before a game: it ignores a new game while it runs. -->
-    <uses-permission android:name="android.permission.KILL_BACKGROUND_PROCESSES" />
     <!-- Granted by the maOS installer (adb), so maOS keeps landscape, location and
          wireless display on by itself, no root (SystemSetup.java). -->
     <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" />
     <uses-permission android:name="android.permission.WRITE_SETTINGS" />
-    <!-- The setup screen shown over RetroArch while maOS prepares the games (RetroSetup). -->
-    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
 
     <application
         android:label="maOS"
@@ -65,11 +61,10 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
-        <!-- A retro game inside maOS (LibretroDroid, docs/EMULATORS.md). Exported
-             for now so the spike can be started from a PC (adb). -->
+        <!-- A retro game inside maOS (LibretroDroid, docs/EMULATORS.md). -->
         <activity
             android:name=".GameActivity"
-            android:exported="true"
+            android:exported="false"
             android:screenOrientation="sensorLandscape"
             android:resizeableActivity="false"
             android:configChanges="orientation|screenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode" />

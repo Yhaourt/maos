@@ -63,3 +63,13 @@ shell itself (interface updates need no install). Candidates: Android's own
   `GameActivity`; RetroArch is no longer installed (`RetroSetup.needed()` off).
   Left: art in maOS's folder, the cable installer's game drop (still /sdcard),
   step 6 (remove the RetroArch code).
+- 2026-11-30, shell 0.4.37: step 6 done, the RetroArch path is gone (`RetroSetup`,
+  `SetupCover`, the neo-retropad overlay, RetroArch's launch and settings in
+  `Games`, the overlay and kill-background permissions, `tools/setup-retroarch.ps1`).
+  Kiosk allows only maOS. Step 5 finished: box art read from maOS's folder first;
+  the cable installer drops games, art and config there, shelters them in
+  `/sdcard/maOS` before an uninstall that keeps them (Android deletes maOS's folder
+  with maOS) and brings them back on install; a RetroArch `.srm` carries over the
+  first time a game is played. Still to do: test the pause menu and saves by hand,
+  Mega Drive (no free MD game in the Boutique yet), `tools/games.ps1` and
+  `docs/REBUILD.md` still describe the old folder.

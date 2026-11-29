@@ -35,8 +35,8 @@ had, and each phone refused it a different way.
   old 3.1.5 starts but barely shows anything. Fighting the phone's engine.
 **Principle that came out of it:** maOS ships what it needs instead of
 borrowing it from the phone.
-**Replaces:** RetroArch launched as a separate app (`Games.java`,
-`RetroSetup.java`). Kept until the built-in emulators work.
+**Replaces:** RetroArch launched as a separate app. Done in shell 0.4.37:
+the RetroArch code is removed, games and saves live in maOS's own folder.
 
 ## 2026-11-29 — maOS stays a layer on Android (not a separate OS, for now)
 

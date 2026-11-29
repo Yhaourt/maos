@@ -46,8 +46,6 @@ New-Item -ItemType Directory -Force "$out\assets", "$out\gen", "$out\classes", "
 
 Step 'Copying the maOS UI into the APK assets'
 Copy-Item -Recurse "$root\ui" "$out\assets\ui"
-# RetroArch touch controls (neo-retropad, CC BY 4.0): maOS puts them in place itself (RetroSetup.java).
-Copy-Item -Recurse "$root\android\overlay" "$out\assets\overlay"
 # The root keeper: a maOS that has root puts it in place itself (SystemSetup.java).
 Copy-Item "$root\tools\magisk-grant\maos-root.sh" "$out\assets\maos-root.sh"
 
@@ -172,7 +170,6 @@ if ($Install) {
   # maOS puts these settings back by itself at every start, no root needed.
   Run 'adb' @('shell', 'pm', 'grant', $pkg, 'android.permission.WRITE_SECURE_SETTINGS')
   Run 'adb' @('shell', 'appops', 'set', $pkg, 'WRITE_SETTINGS', 'allow')
-  Run 'adb' @('shell', 'appops', 'set', $pkg, 'SYSTEM_ALERT_WINDOW', 'allow')
   if ($Kiosk) {
     Step 'Kiosk mode: making maOS the device owner'
     $owners = & adb shell dumpsys device_policy | Select-String 'Device Owner'
