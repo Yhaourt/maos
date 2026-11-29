@@ -7,6 +7,7 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.graphics.Color;
 import android.hardware.display.DisplayManager;
+import android.media.MediaRouter;
 import android.net.ConnectivityManager;
 import android.net.NetworkCapabilities;
 import android.net.wifi.WifiManager;
@@ -373,6 +374,17 @@ public class MainActivity extends Activity {
                 } catch (RuntimeException e) {
                     web.evaluateJavascript("window.maosCastEvent && window.maosCastEvent('error')", null);
                 }
+            });
+            return true;
+        }
+
+        /** Stop mirroring, right from maOS (Android lets any app end it). */
+        @JavascriptInterface
+        public boolean stopCast(String key) {
+            if (!allowed(key)) return false;
+            runOnUiThread(() -> {
+                MediaRouter router = (MediaRouter) getSystemService(Context.MEDIA_ROUTER_SERVICE);
+                router.selectRoute(MediaRouter.ROUTE_TYPE_LIVE_VIDEO, router.getDefaultRoute());
             });
             return true;
         }
