@@ -20,9 +20,9 @@
   --tile-shadow: 0 14px 28px -14px rgba(29, 32, 40, 0.30), 0 2px 5px rgba(29, 32, 40, 0.05);
 
   --m: 5.5vw;                         /* one margin for every edge */
-  --gap: 2.4vw;                       /* between shelf tiles and dock buttons */
+  --gap: 4.4vh;                       /* between tiles (across and down), cards and dock buttons; clears the selection ring */
   --tile: min(44vh, 26vw);            /* a big tile (lock screen) */
-  --shelf-tile: 25vh;                 /* home: two rows of these */
+  --shelf-tile: 24vh;                 /* home: two rows of these */
   --radius-tile: calc(var(--tile) * 0.22);
   --radius-pill: 999px;
   --ease: cubic-bezier(.22, 1, .36, 1);
@@ -222,7 +222,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   grid-auto-flow: column;              /* two rows, filled column by column */
   grid-template-rows: repeat(2, var(--shelf-tile));
   grid-auto-columns: max-content;
-  grid-gap: 2.6vh var(--gap);
+  grid-gap: var(--gap);
   overflow-x: auto;
   overflow-y: hidden;
   padding: 2.4vh var(--m) 4vh;
@@ -261,6 +261,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .tile:active { transform: scale(0.97); }
 /* Selection: a crisp ring, separated from the tile by a thin gap. */
 .tile.selected {
+  z-index: 1;                          /* its ring above the neighbours */
   transform: scale(1.03);
   box-shadow: 0 0 0 4px var(--bg), 0 0 0 7px var(--accent), var(--tile-shadow);
 }

@@ -29,9 +29,12 @@
       tilesEl.appendChild(tile);
       if (i === 0) select(tile, app.name, true);
     });
-    // Empty slots: room for MAOS_EMPTY_SLOTS more apps (at least one free
-    // column), and the last column of the two rows always full.
-    var cells = Math.max(apps.length + (window.MAOS_EMPTY_SLOTS || 0), 10);
+    // Empty slots: room for MAOS_EMPTY_SLOTS more apps, and always enough
+    // columns to reach the right edge of the screen (two rows, full columns).
+    var probe = tilesEl.firstChild ? tilesEl.firstChild.getBoundingClientRect().width : 0;
+    var gap = parseFloat(getComputedStyle(tilesEl).columnGap) || 0;
+    var screenCols = probe ? Math.ceil(window.innerWidth / (probe + gap)) : 5;
+    var cells = Math.max(apps.length + (window.MAOS_EMPTY_SLOTS || 0), 2 * screenCols);
     if (cells % 2) cells++;
     for (var k = apps.length; k < cells; k++) {
       var empty = document.createElement('div');
