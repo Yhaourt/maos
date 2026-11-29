@@ -5,6 +5,9 @@ MIUI 12, Android 10): turn the phone on and maOS shows up full screen, with a
 Switch-like menu, very rounded and soft, and the apps you choose. You publish
 new versions whenever you want; consoles download them by themselves.
 
+**Install it on a phone:** open https://maattisc.github.io/maos/ in Chrome or
+Edge on a computer, and follow the steps (no account, nothing to install).
+
 ## Layout
 
 | Path              | Content                                                      |

@@ -75,9 +75,9 @@ from buildbot.libretro.com, silent install as device owner, first start from its
 menu (unpacks its files), then the cores (sideload, RetroArch closed between),
 then the touch controls (in the APK). Tested from scratch on the console.
 
-Next:
-host it (GitHub Pages) once the repo is public, with the APK from the
-releases.
+Online: https://maattisc.github.io/maos/ (GitHub Pages, built by
+`.github/workflows/installer.yml` with the newest `shell-v*` release APK; it
+runs again on every push to the installer and every published release).
 
 ## Without root (shell 0.4.26)
 
