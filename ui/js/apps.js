@@ -15,6 +15,9 @@
 //   open         'url'   -> opens `url` full screen
 //                'soon'  -> placeholder screen
 //                'store' -> opens the Boutique page
+//                'game'  -> retro game: RetroArch starts `game.rom` (a file in
+//                           /sdcard/maOS/roms on the console) with the
+//                           `game.core` emulator (fceumm = NES...)
 //   preinstalled true -> already installed on a new console (none for now)
 //   system       true -> always installed, cannot be uninstalled, not listed
 //                in the Boutique, shown after the other apps
@@ -39,6 +42,19 @@ window.MAOS_APPS = [
       <rect x="20" y="22" width="8" height="9" rx="3" fill="#ff5d73"/>
       <rect x="36" y="22" width="8" height="9" rx="3" fill="#ff5d73"/>
       <path d="M22 40c3 4 7 6 10 6s7-2 10-6" stroke="#ff5d73" stroke-width="4" stroke-linecap="round"/>
+    </svg>`,
+  },
+  {
+    id: 'pacman',
+    name: 'Pac-Man',
+    category: 'NES',
+    size: '24 Ko',
+    colors: ['#ffd84d', '#ffab1f'],
+    open: 'game',
+    game: { core: 'fceumm', rom: 'pacman.nes' },
+    icon: `<svg viewBox="0 0 40 40" fill="none">
+      <path d="M20 20L37.3 10A20 20 0 1 0 37.3 30z" fill="white" opacity=".95"/>
+      <circle cx="19" cy="9.5" r="3" fill="#ffab1f"/>
     </svg>`,
   },
   {

@@ -55,6 +55,7 @@
 
   M.openApp = function (app, fromEl) {
     if (app.open === 'store') { M.haptic(18); M.openStore(); return; }
+    if (app.open === 'game') { launchGame(app); return; }
     if (app.open === 'url' && M.needsWifi()) return;   // web apps (Elon) need Wi-Fi
     var r = fromEl.getBoundingClientRect();
     appView.style.setProperty('--ox', (r.left + r.width / 2) + 'px');
@@ -75,6 +76,24 @@
     M.sfx.open();
     M.haptic(18);
   };
+
+  // Retro games run in RetroArch, outside maOS (see android Games.java);
+  // quitting RetroArch comes back here.
+  var GAME_ERRORS = {
+    'no-retroarch': 'L\'émulateur n\'est pas installé sur la console',
+    'no-rom': 'Le jeu est introuvable',
+  };
+  function launchGame(app) {
+    var b = M.bridge;
+    if (!b || !b.launchGame) {
+      M.showToast('<span>Les jeux se lancent sur la <b>console</b></span>');
+      return;
+    }
+    var res = b.launchGame(window.maosKey, app.game.core, app.game.rom);
+    if (res === 'ok') { M.sfx.open(); M.haptic(18); return; }
+    M.haptic(30);
+    M.showToast('<span>' + (GAME_ERRORS[res] || 'Impossible de lancer <b>' + M.esc(app.name) + '</b>') + '</span>');
+  }
 
   var openedApp = null;
   var closeTimer = null;
