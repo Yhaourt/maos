@@ -11,7 +11,7 @@
   // ---------------------------------------------------------------- Dock ----
 
   var DOCK = [
-    { id: 'manage', label: 'Gérer', icon: M.ICONS.library, action: M.toggleManaging },
+    { id: 'manage', label: 'Gérer', icon: M.ICONS.manage, action: M.toggleManaging },
     { id: 'settings', label: 'Paramètres', icon: M.ICONS.settings, action: M.openSettings },
     { id: 'sleep', label: 'Veille', icon: M.ICONS.sleep, action: sleep },
   ];
@@ -59,13 +59,14 @@
     lockEl.hidden = true;
     sleepEl.classList.remove('unlocking');
     sleepEl.hidden = false;
-    if (bridge && bridge.setBrightness) bridge.setBrightness(0.02);
-    if (screenStays !== true && bridge && bridge.power && bridge.isRooted && bridge.isRooted()) {
+    M.shellBrightness(0.02);
+    if (screenStays !== true && bridge && bridge.power && M.isRooted()) {
       bridge.power(window.maosKey, 'screen');
     }
   }
 
-  function showLock() {
+  // quiet: the screen is going off (power button, sleep): no buzz, no brightness change.
+  function showLock(quiet) {
     var d = new Date();
     $('lock-time').textContent = $('clock').textContent;
     $('lock-date').textContent = DAYS[d.getDay()] + ' ' + d.getDate() + ' ' + MONTHS[d.getMonth()];
@@ -82,6 +83,7 @@
     }
     setTaps(0);
     lockEl.hidden = false;
+    if (quiet) return;
     M.applyBrightness();             // back to the brightness chosen in Settings
     M.haptic(10);
   }
@@ -134,14 +136,14 @@
 
   // Phone's power button (sent by the shell, 0.4.0+): the screen comes back on
   // the lock screen, even over an open app.
-  function lockNow() {
+  function lockNow(screenOff) {
     if (unlocking) return;
     sleep(true);
-    showLock();
+    showLock(screenOff === true);
     idleTimer = setTimeout(sleep, 10000);
   }
-  window.maosScreenOff = lockNow;
-  window.maosScreenOn = lockNow;
+  window.maosScreenOff = function () { lockNow(true); };
+  window.maosScreenOn = function () { lockNow(false); };
 
   // Auto sleep (Paramètres > Écran): after that long without a touch, sleep.
   // Never over an open app: its touches stay inside its frame, unseen here.
@@ -163,7 +165,7 @@
 
   function updateClock() {
     var d = new Date();
-    $('clock').textContent = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+    $('clock').textContent = M.hhmm(d);
   }
 
   var webBattery = null;
@@ -201,15 +203,14 @@
     }
   }
 
-  // ---------------------------------------------------------------- Boot ----
-
-
   // Never keep a button focused after a tap: the old WebView would draw its
   // orange focus outline around it.
   document.addEventListener('click', function (e) {
     var b = e.target && e.target.closest ? e.target.closest('button') : null;
     if (b) b.blur();
   }, true);
+
+  // ---------------------------------------------------------------- Boot ----
 
   M.renderShelf();
   M.applyBrightness();

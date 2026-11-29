@@ -6,7 +6,7 @@
 //
 // The phone's WebView 83 cannot load ES modules from files, so the scripts
 // share one object, `window.maos`, and are loaded in order by index.html:
-// version, apps, core, home, store, profiles, settings, main.
+// version, apps, core, home, gamesheet, store, cast, profiles, settings, main.
 
 (function () {
   'use strict';
@@ -157,20 +157,32 @@
 
   // --------------------------------------------------------- Brightness ----
   // Screen brightness for maOS, 0.05 to 1, kept for the whole console. Until
-  // it is set, the phone's own brightness is used.
+  // it is set, the phone's own brightness is used. Shell 0.4.20+ takes the key
+  // (then sets the phone's brightness, games included); older shells don't.
 
   M.BRIGHTNESS_MIN = 0.05;
   M.getBrightness = function () { return M.getGlobal('brightness', null); };
+  // -1: the phone's own level; under 0.05: only maOS's window is dimmed (sleep).
+  M.shellBrightness = function (v) {
+    if (!M.bridge || !M.bridge.setBrightness) return;
+    try { M.bridge.setBrightness(window.maosKey, v); } catch (e) { M.bridge.setBrightness(v); }
+  };
   // keep: false while the slider moves (shown, not saved yet).
   M.setBrightness = function (value, keep) {
     var v = Math.max(M.BRIGHTNESS_MIN, Math.min(1, value));
     if (keep !== false) M.setGlobal('brightness', v);
-    if (M.bridge && M.bridge.setBrightness) M.bridge.setBrightness(v);
+    M.shellBrightness(v);
   };
   M.applyBrightness = function () {
     var v = M.getBrightness();
-    if (M.bridge && M.bridge.setBrightness) M.bridge.setBrightness(v === null ? -1 : v);
+    M.shellBrightness(v === null ? -1 : v);
   };
+
+  // A rooted console (Magisk): TV, battery limit, power, real sleep.
+  // "09:05"
+  M.hhmm = function (d) { return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+
+  M.isRooted = function () { return !!(M.bridge && M.bridge.isRooted && M.bridge.isRooted()); };
 
   // ------------------------------------------------------------ Wi-Fi ----
   // Last Wi-Fi status from the shell (updated by its events, see settings.js).
@@ -261,7 +273,7 @@
     sleep: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 3v8"/><path d="M6.3 6.8a7.5 7.5 0 1 0 11.4 0"/></svg>',
     back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',
     lock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2.6"/><path d="M8.5 11V8a3.5 3.5 0 0 1 7 0v3"/></svg>',
-    library: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="4" y="4" width="7" height="7" rx="2.2"/><rect x="13" y="4" width="7" height="7" rx="2.2"/><rect x="4" y="13" width="7" height="7" rx="2.2"/><rect x="13" y="13" width="7" height="7" rx="2.2"/></svg>',
+    manage: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="4" y="4" width="7" height="7" rx="2.2"/><rect x="13" y="4" width="7" height="7" rx="2.2"/><rect x="4" y="13" width="7" height="7" rx="2.2"/><rect x="13" y="13" width="7" height="7" rx="2.2"/></svg>',
     wifi: function (level) {
       var c = function (i) { return i <= level ? 'currentColor' : 'rgba(127,127,127,.3)'; };
       return '<svg viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round">' +

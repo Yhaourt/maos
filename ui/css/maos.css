@@ -25,6 +25,25 @@
   --shelf-tile: 24vh;                 /* home: two rows of these */
   --radius-tile: calc(var(--tile) * 0.22);
   --radius-pill: 999px;
+
+  /* One scale for everything (vh: the same on both axes, so a gap next to
+     an icon matches the gap below it). Pick from these, never a new value. */
+  --fs-xs: 3.1vh;                     /* captions, small uppercase titles */
+  --fs-s: 3.6vh;                      /* secondary text, small buttons */
+  --fs-m: 4.1vh;                      /* body: rows, menus, buttons, chips */
+  --fs-l: 5.2vh;                      /* titles: page bar, selected app, sheet */
+  --fs-xl: 6.4vh;                     /* big titles */
+  --fs-hero: 8vh;                     /* Boutique: a game's name */
+  --s1: 1.2vh;                        /* inside a control (icon to its label) */
+  --s2: 2.4vh;                        /* between close items */
+  --s3: 3.6vh;                        /* between items of a row, a title and its list */
+  --s4: 4.8vh;                        /* between groups, inside cards */
+  --s5: 7.2vh;                        /* between big blocks */
+  --r-s: 2.8vh;                       /* fields, menu items */
+  --r-m: 4.4vh;                       /* cards */
+  --r-l: 6vh;                         /* sheets, banners */
+  --h-btn: 8.4vh;                     /* every button with a label */
+  --h-btn-s: 7vh;                     /* a button inside a row or a card */
   --ease: cubic-bezier(.22, 1, .36, 1);
   --font: 'Inter', Roboto, system-ui, -apple-system, 'Segoe UI', sans-serif;
 }
@@ -113,7 +132,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 var(--m) 2.6vh;
+  padding: 0 var(--m) var(--s2);
   border-bottom: 1px solid var(--line);
 }
 /* Profile avatar: the first letter on the profile's colour, at any size. */
@@ -129,7 +148,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   border-radius: 50%;
   background: linear-gradient(135deg, #5ccbf2, #2f8fe0);
   color: #fff;
-  font-size: 3.4vh;
+  font-size: var(--fs-s);
   font-weight: 600;
 }
 .avatar.small { width: 6.4vh; height: 6.4vh; min-width: 0; min-height: 0; font-size: 2.9vh; }
@@ -140,14 +159,14 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .profile-chip {
   display: flex;
   align-items: center;
-  padding: 0.8vh 2.6vw 0.8vh 0.8vh;
+  padding: 0.8vh var(--s3) 0.8vh 0.8vh;
   border-radius: var(--radius-pill);
   border: 1px solid var(--line-strong);
   background: var(--surface);
   transition: background 0.2s var(--ease), transform 0.2s var(--ease);
 }
 .profile-chip:active { background: var(--surface-2); transform: scale(0.97); }
-.profile-chip-name { margin-left: 1.4vw; font-size: 4vh; font-weight: 500; }
+.profile-chip-name { margin-left: var(--s2); font-size: var(--fs-m); font-weight: 500; }
 .status {
   display: flex;
   align-items: center;
@@ -158,15 +177,15 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   display: flex;
   align-items: center;
   height: 100%;
-  padding: 0 1.8vw;
+  padding: 0 var(--s3);
 }
 .status > :last-child { padding-right: 0; }
 .status > * + * { border-left: 1px solid var(--line-strong); }
 /* Same size and colour as the battery percentage next to it. */
-.clock { font-size: 3.8vh; font-weight: 500; font-variant-numeric: tabular-nums; }
+.clock { font-size: var(--fs-m); font-weight: 500; font-variant-numeric: tabular-nums; }
 .status-icon svg { width: 4.2vh; height: 4.2vh; }
-.battery { font-size: 3.8vh; font-weight: 500; font-variant-numeric: tabular-nums; }
-.battery > * + * { margin-left: 0.7vw; }
+.battery { font-size: var(--fs-m); font-weight: 500; font-variant-numeric: tabular-nums; }
+.battery > * + * { margin-left: var(--s1); }
 .battery-body {
   position: relative;
   width: 5.6vh;
@@ -228,7 +247,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   flex: none;
   width: 7.6vh;
   height: 7.6vh;
-  margin-right: 1.8vw;
+  margin-right: var(--s2);
   border-radius: 50%;
   background: var(--accent);
   color: #fff;
@@ -241,7 +260,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  font-size: 5.2vh;
+  font-size: var(--fs-l);
   font-weight: 500;
   letter-spacing: -0.02em;
   color: var(--text);
@@ -305,7 +324,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   display: flex;
   justify-content: flex-end;
   flex: none;
-  padding: 0 var(--m) 0 3vw;
+  padding: 0 var(--m) 0 var(--s4);
 }
 .dock > * + * { margin-left: var(--gap); }
 .dock-btn {
@@ -350,24 +369,24 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   align-items: center;
   justify-content: center;
   color: var(--text-3);
-  font-size: 4vh;
+  font-size: var(--fs-m);
 }
-.app-placeholder strong { margin-bottom: 1vh; color: var(--text); font-size: 6vh; font-weight: 500; }
+.app-placeholder strong { margin-bottom: var(--s1); color: var(--text); font-size: var(--fs-xl); font-weight: 500; }
 .home-pill {
   position: absolute;
   top: max(3vh, env(safe-area-inset-top));
   left: var(--m);
   display: flex;
   align-items: center;
-  padding: 1.3vh 2.2vw;
+  padding: var(--s1) var(--s3);
   border-radius: var(--radius-pill);
   border: 1px solid var(--line-strong);
   background: var(--surface);
   color: var(--text);
-  font-size: 3.8vh;
+  font-size: var(--fs-m);
   font-weight: 500;
 }
-.home-pill > * + * { margin-left: 0.9vw; }
+.home-pill > * + * { margin-left: var(--s1); }
 .home-pill-dot { width: 1.3vh; height: 1.3vh; border-radius: 50%; background: var(--accent); }
 
 /* ---------------------------------------------------------------- Toast ---- */
@@ -381,26 +400,26 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   align-items: center;
   max-width: calc(100vw - 2 * var(--m));
   min-height: 11vh;
-  padding: 2.4vh 4vw 2.4vh 3vw;
+  padding: var(--s2) var(--s5) var(--s2) var(--s4);
   border-radius: var(--radius-pill);
   border: 1px solid var(--line);
   background: var(--surface);
   box-shadow: 0 18px 40px -18px rgba(29, 32, 40, 0.35), 0 2px 6px rgba(29, 32, 40, 0.05);
   color: var(--text-2);
-  font-size: 3.9vh;
+  font-size: var(--fs-m);
   line-height: 1.3;
   white-space: nowrap;
   transform: translateX(-50%);
   animation: toast-up 0.45s var(--ease) both;
 }
-.toast.with-action { padding-top: 1.4vh; padding-bottom: 1.4vh; padding-right: 1.4vh; }
+.toast.with-action { padding-top: var(--s1); padding-bottom: var(--s1); padding-right: var(--s1); }
 .toast b { color: var(--text); font-weight: 600; }
-.toast > * + * { margin-left: 1.6vw; }
-.toast > .toast-btn { margin-left: 3vw; }
+.toast > * + * { margin-left: var(--s2); }
+.toast > .toast-btn { margin-left: var(--s4); }
 .toast-dot { flex: none; width: 1.6vh; height: 1.6vh; border-radius: 50%; background: var(--accent); }
 .toast-btn {
-  height: 8.4vh;
-  padding: 0 3vw;
+  height: var(--h-btn);
+  padding: 0 var(--s4);
   border-radius: var(--radius-pill);
   background: var(--accent);
   color: #fff;
@@ -442,7 +461,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   padding: 0.8vh;                     /* same spot as the home chip */
   border: 1px solid transparent;
 }
-.lock-user-name { margin-left: 1.4vw; color: var(--text); font-size: 4vh; font-weight: 500; }
+.lock-user-name { margin-left: var(--s2); color: var(--text); font-size: var(--fs-m); font-weight: 500; }
 /* The app left open: its home tile, centred behind the clock, faded so the
    time stays easy to read. */
 .lock-app {
@@ -468,9 +487,9 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   letter-spacing: -0.02em;
 }
 .lock-date {
-  margin-top: 2vh;
+  margin-top: var(--s2);
   color: var(--text-2);
-  font-size: 4.6vh;
+  font-size: var(--fs-l);
   font-weight: 500;
 }
 .lock-date::first-letter { text-transform: uppercase; }
@@ -482,10 +501,10 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   flex-direction: column;
   align-items: center;
   color: var(--text-3);
-  font-size: 3.6vh;
+  font-size: var(--fs-s);
   font-weight: 500;
 }
-.lock-dots { display: flex; margin-bottom: 2.4vh; }
+.lock-dots { display: flex; margin-bottom: var(--s2); }
 .lock-dots i {
   width: 2.6vh;
   height: 2.6vh;
@@ -493,7 +512,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   border: 2px solid var(--text-3);
   transition: background 0.15s var(--ease), border-color 0.15s var(--ease), transform 0.15s var(--ease);
 }
-.lock-dots i + i { margin-left: 2.4vh; }
+.lock-dots i + i { margin-left: var(--s2); }
 .lock-dots i.on { background: var(--accent); border-color: var(--accent); transform: scale(1.15); }
 
 @media (prefers-reduced-motion: reduce) {
@@ -522,12 +541,12 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   display: flex;
   align-items: center;
   flex: none;
-  padding: max(3.4vh, env(safe-area-inset-top)) var(--m) 2.6vh;
+  padding: max(3.4vh, env(safe-area-inset-top)) var(--m) var(--s2);
   border-bottom: 1px solid var(--line);
 }
 .page-bar h1 {
-  margin: 0 0 0 1.8vw;
-  font-size: 5.4vh;
+  margin: 0 0 0 var(--s3);
+  font-size: var(--fs-l);
   font-weight: 500;
   letter-spacing: -0.015em;
 }
@@ -556,7 +575,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .page-menu {
   flex: none;
   width: 33vw;
-  padding: 2.6vh 2vw 2.6vh var(--m);
+  padding: var(--s3) var(--s3) var(--s3) var(--m);
   border-right: 1px solid var(--line);
   overflow-y: auto;
 }
@@ -565,10 +584,10 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   align-items: center;
   width: 100%;
   height: 11vh;
-  padding: 0 1.8vw;
-  border-radius: 2.8vh;
+  padding: 0 var(--s3);
+  border-radius: var(--r-s);
   color: var(--text-2);
-  font-size: 4.1vh;
+  font-size: var(--fs-m);
   text-align: left;
   transition: background 0.2s var(--ease), color 0.2s var(--ease);
 }
@@ -583,46 +602,45 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   content: '';
   width: 0.6vh;
   height: 4vh;
-  margin-right: 1.4vw;
+  margin-right: var(--s2);
   border-radius: 1vh;
   background: var(--accent);
 }
 .page-content {
   flex: 1;
   min-width: 0;
-  padding: 3.4vh 0 3.4vh 4vw;
+  padding: var(--s3) 0 var(--s3) var(--s5);
   overflow-y: auto;
 }
 /* Small uppercase title above a list (settings, Boutique). */
 .section-title {
-  margin: 0 0 2.4vh;
+  margin: 0 0 var(--s2);
   color: var(--text-3);
-  font-size: 3.1vh;
+  font-size: var(--fs-xs);
   font-weight: 500;
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
-.page-content .section-title { margin-bottom: 1.4vh; }   /* rows below have their own height */
+.page-content .section-title { margin-bottom: var(--s1); }   /* rows below have their own height */
 .row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  min-height: 11.5vh;
-  padding-right: var(--m);
-  font-size: 4.2vh;
+  min-height: 11.5vh;                  /* every list row; the list's container gives the side margins */
+  font-size: var(--fs-m);
 }
 .row + .row { border-top: 1px solid var(--line); }   /* lines only between rows */
-.row > * + * { margin-left: 2vw; }
+.row > * + * { margin-left: var(--s3); }
 .row-value { color: var(--text-2); text-align: right; }
-.row .pill-btn.row-btn { flex: none; margin-top: 0; padding: 1.6vh 3vw; }   /* a button inside a row */
+.row .pill-btn.row-btn { flex: none; margin-top: 0; height: var(--h-btn-s); padding: 0 var(--s4); }   /* a button inside a row */
 /* Wi-Fi: network rows (name, lock, signal) and the password form. */
 .wifi-name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .wifi-meta { display: flex; align-items: center; flex: none; }
-.wifi-lock { display: flex; margin-left: 1.6vw; }
+.wifi-lock { display: flex; margin-left: var(--s2); }
 .wifi-lock svg { width: 3.6vh; height: 3.6vh; }
-.wifi-bars { display: flex; margin-left: 1.6vw; color: var(--text); }
+.wifi-bars { display: flex; margin-left: var(--s2); color: var(--text); }
 .wifi-bars svg { width: 4.4vh; height: 4.4vh; }
-.wifi-join { padding: 2vh var(--m) 0 0; }
+.wifi-join { padding-top: var(--s2); }
 .wifi-join .text-field { max-width: none; }
 /* A choice of a few values on one row (auto sleep). */
 .segmented {
@@ -632,30 +650,30 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   background: var(--surface-2);
 }
 .seg {
-  padding: 1.4vh 2.2vw;
+  padding: var(--s1) var(--s3);
   border-radius: var(--radius-pill);
   color: var(--text-2);
-  font-size: 3.6vh;
+  font-size: var(--fs-s);
   font-weight: 500;
   transition: background 0.2s var(--ease), color 0.2s var(--ease);
 }
 .seg.on { background: var(--surface); color: var(--text); box-shadow: 0 1px 4px rgba(29, 32, 40, 0.12); }
 .pill-btn {
-  margin-top: 3.4vh;
-  padding: 2.4vh 3.4vw;
+  margin-top: var(--s3);
+  height: var(--h-btn);
+  padding: 0 var(--s4);
   border-radius: var(--radius-pill);
   border: 1px solid var(--line-strong);
   background: var(--surface);
   color: var(--text);
-  font-size: 3.9vh;
+  font-size: var(--fs-m);
   font-weight: 500;
 }
 .pill-btn:active { background: var(--surface-2); }
-.pill-btn + .pill-btn { margin-left: 1.6vw; }
+.pill-btn + .pill-btn { margin-left: var(--s2); }
 /* Settings: the lines stop as far from the right edge as from the menu; a
    button under the rows sits on the right. */
-#settings-content { padding-right: 4vw; }
-#settings-content .row { padding-right: 0; }
+#settings-content { padding-right: var(--s5); }
 #settings-content > .pill-btn { display: block; margin-left: auto; }
 
 /* On/off switch */
@@ -682,12 +700,12 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .switch.on { background: var(--accent); }
 .switch.on span { transform: translateX(4.6vh); }
 
-/* ------------------------------------------------------ Store & Library ---- */
+/* ------------------------------------------------------------ Boutique ---- */
 
 .page-scroll {
   flex: 1;
   min-height: 0;
-  padding: 4vh var(--m) 5vh;
+  padding: var(--s4) var(--m) var(--s4);
   overflow-y: auto;
   scrollbar-width: none;
 }
@@ -713,19 +731,19 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   position: relative;
   overflow: hidden;
   min-width: 22vh;
-  height: 8.4vh;
-  padding: 0 2.6vw;
+  height: var(--h-btn);
+  padding: 0 var(--s4);
   border-radius: var(--radius-pill);
   background: var(--accent);
   color: #fff;
-  font-size: 3.7vh;
+  font-size: var(--fs-s);
   font-weight: 600;
   transition: background 0.25s var(--ease), transform 0.2s var(--ease);
 }
 .get-btn:active { transform: scale(0.96); }
 .get-btn.open { background: var(--surface-2); color: var(--accent); }
 .get-btn.busy { background: var(--surface-2); color: var(--text); font-variant-numeric: tabular-nums; }
-.get-btn.wide { min-width: 34vh; height: 10vh; font-size: 4.1vh; }
+.get-btn.wide { min-width: 34vh; font-size: var(--fs-m); }
 .get-fill {
   position: absolute;
   top: 0; bottom: 0; left: 0;
@@ -734,71 +752,115 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 }
 .get-label { position: relative; }
 
-/* Catalog: one section per category, each a row of cards that scrolls
-   sideways like the home shelf; the page scrolls down through categories.
-   Rows run edge to edge; their padding keeps the first card on the margin. */
-#store-content.store-list { padding-left: 0; padding-right: 0; }
-.store-group + .store-group { margin-top: 2.6vh; }
-.store-list .section-title { margin: 0 var(--m) 1.6vh; }
+/* Catalog: the banner, then one shelf that scrolls sideways like the home:
+   every category side by side, each under its name. The shelf runs edge to
+   edge; its padding keeps the first game on the margin. */
+#store-content.store-list { display: flex; flex-direction: column; justify-content: center; padding-left: 0; padding-right: 0; }   /* the shelf, centred */
 .store-row {
   display: flex;
+  align-items: stretch;                /* the banner as tall as a category */
   overflow-x: auto;
   overflow-y: hidden;
-  padding: 0.6vh var(--m) 1.4vh;
-  scroll-snap-type: x mandatory;
+  padding: 0 var(--m) var(--s2);
+  scroll-snap-type: x proximity;
   scroll-padding-left: var(--m);
   scrollbar-width: none;
 }
 .store-row::-webkit-scrollbar { display: none; }
-.store-row > * + * { margin-left: var(--gap); }
+.store-group { flex: none; }
+.store-group + .store-group { margin-left: var(--s5); }
+.store-group .section-title { margin: 0 0 var(--s2); }
+.store-group-apps { display: flex; }
+.store-group-apps > * + * { margin-left: var(--gap); }
 .store-row::after { content: ''; flex: none; width: var(--m); }   /* right margin at the end */
+/* A game in a row: its cover, then its name and button, no box around:
+   the covers carry the colour, like a shelf of game boxes. */
 .store-card {
   flex: none;
-  width: 32vh;
+  width: var(--shelf-tile);
   scroll-snap-align: start;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  padding: 3.4vh 3vh 3vh;
-  border-radius: 4.4vh;
-  border: 1px solid var(--line);
-  background: var(--surface);
-  text-align: center;
   cursor: pointer;
   transition: transform 0.25s var(--ease);
 }
-.store-card:active { transform: scale(0.98); }
-.store-card .app-icon { width: 19vh; height: 19vh; }
+.store-card:active { transform: scale(0.97); }
+.app-icon.cover { width: var(--shelf-tile); height: var(--shelf-tile); border-radius: calc(var(--shelf-tile) * 0.22); }
+.app-icon.cover .tile-icon { width: 30%; height: 30%; }
 .store-card strong {
-  max-width: 100%;
-  margin: 2.4vh 0 2.4vh;
+  margin: var(--s2) 0 var(--s1);
   overflow: hidden;
-  font-size: 4vh;
+  font-size: var(--fs-s);
   font-weight: 600;
   letter-spacing: -0.015em;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-.store-card .get-btn { width: 100%; min-width: 0; height: 7.6vh; font-size: 3.4vh; }
+.store-card .get-btn { width: 100%; min-width: 0; height: var(--h-btn-s); font-size: var(--fs-s); }
+
+/* "À la une": a banner in the app's colours, its box art fading in on the
+   right, its name and button on the left. */
+.store-hero {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+  width: 96vh;
+  margin-right: var(--s5);
+  border-radius: var(--r-l);
+  overflow: hidden;
+  color: #fff;
+  cursor: pointer;
+}
+.hero-art {
+  position: absolute;
+  top: 0; right: 0; bottom: 0;
+  width: 58%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 45%);
+  mask-image: linear-gradient(to right, transparent, #000 45%);
+}
+.hero-art .tile-art { border-radius: 0; }
+.hero-art .tile-icon { width: 34%; height: 34%; opacity: 0.5; }   /* no box art: the icon, big and soft */
+.hero-text { position: relative; max-width: 62%; padding: 0 var(--s4); }
+.hero-text small {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  opacity: 0.85;
+}
+.hero-text h2 {
+  margin: var(--s1) 0 var(--s3);
+  font-size: var(--fs-xl);
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  line-height: 1.05;
+}
+.get-btn.light { background: #fff; color: var(--text); }
+.get-btn.light.open { color: var(--accent); }
+.get-btn.light.busy { background: rgba(255, 255, 255, 0.85); }
 
 /* One app's page: big icon on the left, details on the right. */
 .store-detail { display: flex; align-items: center; min-height: 100%; }
-.detail-info { flex: 1; min-width: 0; margin-left: 5vw; }
-.detail-cat { color: var(--accent); font-size: 3.4vh; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
-.detail-name { margin: 0.6vh 0 0; font-size: 8vh; font-weight: 600; letter-spacing: -0.03em; line-height: 1.05; }
-.detail-meta { display: flex; margin: 3.4vh 0; }
+.detail-info { flex: 1; min-width: 0; margin-left: var(--m); }
+.detail-cat { color: var(--accent); font-size: var(--fs-s); font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
+.detail-name { margin: var(--s1) 0 0; font-size: var(--fs-hero); font-weight: 600; letter-spacing: -0.03em; line-height: 1.05; }
+.detail-meta { display: flex; margin: var(--s3) 0; }
 .detail-meta span {
   display: flex;
   flex-direction: column;
-  padding-right: 3vw;
+  padding-right: var(--s4);
   color: var(--text-3);
-  font-size: 3vh;
+  font-size: var(--fs-xs);
 }
-.detail-meta span + span { padding-left: 3vw; border-left: 1px solid var(--line-strong); }
-.detail-meta b { margin-top: 0.4vh; color: var(--text); font-size: 3.9vh; font-weight: 500; }
+.detail-meta span + span { padding-left: var(--s4); border-left: 1px solid var(--line-strong); }
+.detail-meta b { margin-top: 0.4vh; color: var(--text); font-size: var(--fs-m); font-weight: 500; }
 .detail-actions { display: flex; align-items: center; }
-.detail-actions > * + * { margin-left: 1.8vw; }
-.detail-actions .pill-btn { margin-top: 0; height: 10vh; padding: 0 3.4vw; }
+.detail-actions > * + * { margin-left: var(--s2); }
+.detail-actions .pill-btn { margin-top: 0; padding: 0 var(--s4); }
 
 /* Home manage mode (dock "Gérer"): every removable tile wears a remove
    badge, maOS's own apps fade. */
@@ -837,8 +899,6 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   box-shadow: -1.25vh 0 0 #fff, 1.25vh 0 0 #fff;
 }
 
-
-
 /* ------------------------------------------------------------- Profiles ---- */
 
 /* "Qui joue ?": big round avatars in a row, centred. */
@@ -853,14 +913,14 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
-  margin: 1.6vh 2.2vw;
-  font-size: 4.2vh;
+  margin: var(--s2) var(--s3);
+  font-size: var(--fs-m);
   font-weight: 500;
 }
 .profile-item .avatar { transition: transform 0.3s var(--ease), box-shadow 0.3s var(--ease); box-shadow: var(--tile-shadow); }
 .profile-item:active .avatar { transform: scale(0.95); }
 .profile-item.current .avatar { box-shadow: 0 0 0 4px var(--bg), 0 0 0 7px var(--accent), var(--tile-shadow); }
-.profile-item-name { margin-top: 2.6vh; }
+.profile-item-name { margin-top: var(--s2); }
 /* The admin profile wears a small lock. */
 .avatar-wrap { position: relative; display: block; }
 .admin-badge {
@@ -882,7 +942,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 /* Code pad: title and dots on the left, keys on the right. */
 .code-pad { display: flex; align-items: center; justify-content: center; min-height: 100%; }
 .code-info { flex: 1; min-width: 0; max-width: 70vh; }
-.code-title { margin: 0 0 4.4vh; font-size: 6.4vh; font-weight: 600; letter-spacing: -0.02em; }
+.code-title { margin: 0 0 var(--s4); font-size: var(--fs-xl); font-weight: 600; letter-spacing: -0.02em; }
 .code-dots { display: flex; }
 .code-dots i {
   width: 3.6vh;
@@ -891,7 +951,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   border: 2px solid var(--text-3);
   transition: background 0.15s var(--ease), border-color 0.15s var(--ease), transform 0.15s var(--ease);
 }
-.code-dots i + i { margin-left: 2.8vh; }
+.code-dots i + i { margin-left: var(--s3); }
 .code-dots i.on { background: var(--accent); border-color: var(--accent); transform: scale(1.1); }
 .code-dots.shake { animation: shake 0.4s var(--ease); }
 @keyframes shake {
@@ -906,13 +966,13 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   grid-template-columns: repeat(3, 13vh);
   grid-auto-rows: 13vh;
   grid-gap: 2vh 2.4vh;
-  margin-left: 6vw;
+  margin-left: var(--m);
 }
 .code-key {
   border-radius: 50%;
   border: 1px solid var(--line);
   background: var(--surface);
-  font-size: 5.2vh;
+  font-size: var(--fs-l);
   font-weight: 500;
   transition: transform 0.15s var(--ease), background 0.15s var(--ease);
 }
@@ -942,12 +1002,12 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 
 /* Editor: the avatar preview on the left, the form on the right. */
 .profile-editor { display: flex; align-items: center; min-height: 100%; }
-.profile-form { flex: 1; min-width: 0; margin-left: 5vw; }
+.profile-form { flex: 1; min-width: 0; margin-left: var(--m); }
 .field-label {
   display: block;
-  margin: 0 0 2.2vh;
+  margin: 0 0 var(--s2);
   color: var(--text-3);
-  font-size: 3vh;
+  font-size: var(--fs-xs);
   font-weight: 500;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -957,14 +1017,14 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   width: 100%;
   max-width: 80vh;
   height: 10vh;
-  margin-bottom: 5vh;
-  padding: 0 2.4vw;
-  border-radius: 2.8vh;
+  margin-bottom: var(--s4);
+  padding: 0 var(--s3);
+  border-radius: var(--r-s);
   border: 1px solid var(--line-strong);   /* same as the buttons */
   background: var(--surface);
   color: var(--text);
   font: inherit;
-  font-size: 4.4vh;
+  font-size: var(--fs-m);
   font-weight: 500;
   transition: border-color 0.2s var(--ease);
   -webkit-user-select: text;
@@ -972,14 +1032,14 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 }
 .text-field:focus { border-color: var(--accent); }
 .text-field::placeholder { color: var(--text-3); }
-.swatches { display: flex; margin-bottom: 6.4vh; padding: 1.8vh 0 0 6px; }   /* padding: room for the ring */
+.swatches { display: flex; margin-bottom: var(--s5); padding: var(--s2) 0 0 6px; }   /* padding: room for the ring */
 .swatch {
   width: 8vh;
   height: 8vh;
   border-radius: 50%;
   transition: transform 0.2s var(--ease), box-shadow 0.2s var(--ease);
 }
-.swatch + .swatch { margin-left: 2.6vw; }
+.swatch + .swatch { margin-left: var(--s3); }
 .swatch:active { transform: scale(0.9); }
 .swatch.selected { box-shadow: 0 0 0 3px var(--bg), 0 0 0 6px var(--text); }
 
@@ -987,10 +1047,10 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .row-button { cursor: pointer; }
 .row-button:active { background: var(--surface-2); }
 .row-profile { display: flex; align-items: center; }
-.row-profile .avatar { margin-right: 1.8vw; }
+.row-profile .avatar { margin-right: var(--s2); }
 
 .save-info { display: flex; flex-direction: column; min-width: 0; }
-.save-info small { margin-top: 0.4vh; color: var(--text-3); font-size: 3.1vh; }
+.save-info small { margin-top: 0.4vh; color: var(--text-3); font-size: var(--fs-xs); }
 
 /* --------------------------------------------------------------- Slider ---- */
 /* A thick rounded track, blue up to the value (--fill), and a white knob. */
@@ -1001,7 +1061,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .slider-value {
   flex: none;
   width: 14vh;                         /* "100 %" on one line */
-  margin-left: 1.8vw;
+  margin-left: var(--s2);
   color: var(--text-2);
   font-variant-numeric: tabular-nums;
   text-align: right;
@@ -1013,7 +1073,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   flex: 1;
   min-width: 0;
   height: 8vh;
-  margin: 0 2vw;
+  margin: 0 var(--s3);
   background: transparent;
 }
 .slider::-webkit-slider-runnable-track {
@@ -1034,13 +1094,9 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .slider:active::-webkit-slider-thumb { transform: scale(1.08); }
 
 /* A text field with a small button on its right (show the password). */
-.field-with-btn { display: flex; align-items: center; margin-bottom: 5vh; }
+.field-with-btn { display: flex; align-items: center; margin-bottom: var(--s4); }
 .field-with-btn .text-field { flex: 1; margin-bottom: 0; }
-.field-with-btn .row-btn { margin-left: 1.6vw; }
-
-/* ---------------------------------------------------------- Diffusion ---- */
-
-#cast-content .row { padding-right: 0; }
+.field-with-btn .row-btn { margin-left: var(--s2); }
 
 /* ------------------------------------------------- Game sheet (Gérer) ---- */
 /* A card over the dimmed home: the game, its saves, "Désinstaller le jeu". */
@@ -1063,8 +1119,8 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   max-height: 86vh;
   display: flex;
   flex-direction: column;
-  padding: 4vh 3.4vw 3.4vh;
-  border-radius: 6vh;
+  padding: var(--s4) var(--s5);
+  border-radius: var(--r-l);
   background: var(--surface);
   box-shadow: 0 24px 60px -20px rgba(20, 22, 28, 0.35);
   animation: sheet-card-in 0.3s var(--ease) both;
@@ -1073,18 +1129,17 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .sheet-head {
   display: flex;
   align-items: center;
-  margin-bottom: 3vh;
-  font-size: 5vh;
+  margin-bottom: var(--s3);
+  font-size: var(--fs-l);
   font-weight: 500;
   letter-spacing: -0.02em;
 }
-.sheet-head .app-icon { margin-right: 1.8vw; }
+.sheet-head .app-icon { margin-right: var(--s2); }
 .sheet-list { min-height: 0; overflow-y: auto; scrollbar-width: none; }
 .sheet-list::-webkit-scrollbar { display: none; }
-.sheet-list .row { padding-right: 0; }
-.sheet-uninstall { align-self: flex-end; margin-top: 3vh; }
+.sheet-uninstall { align-self: flex-end; margin-top: var(--s3); }
 .pill-btn.confirm { background: #ef5a5a; border-color: transparent; color: #fff; }   /* second tap deletes */
 
 /* Top bar: the maOS logo, then the profile chip. */
 .topbar-left { display: flex; align-items: center; }
-.topbar-logo { width: 6.4vh; height: 6.4vh; margin-right: 2.4vw; }   /* as tall as the avatar */
+.topbar-logo { width: 6.4vh; height: 6.4vh; margin-right: var(--s3); }   /* as tall as the avatar */

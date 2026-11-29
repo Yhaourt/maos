@@ -20,7 +20,7 @@
   var connecting = null;               // address being connected, until its image is on the TV
   var connectTimer = null;
 
-  function direct() { return !!(bridge && bridge.castScan && bridge.isRooted && bridge.isRooted()); }
+  function direct() { return !!(bridge && bridge.castScan) && M.isRooted(); }
   function current() { return bridge && bridge.getCastDisplay ? bridge.getCastDisplay() : ''; }
 
   function render() {

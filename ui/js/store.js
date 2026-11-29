@@ -42,6 +42,8 @@
     }
     var un = page.querySelector('[data-uninstall="' + app.id + '"]');
     if (un) un.hidden = !M.isInstalled(app.id);
+    var state = page.querySelector('[data-state="' + app.id + '"]');
+    if (state) state.textContent = M.isInstalled(app.id) ? 'Installé' : 'Disponible';
   }
   // During the install, only the fill and the percentage change (no rebuild).
   function progress(app) {
@@ -87,21 +89,40 @@
 
   // ----------------------------------------------------------- Rendering ----
 
+  // A game in a category row: its cover (box art, else its icon), its name,
+  // and the install / open button.
   function card(app) {
-    return '<div class="store-card" data-detail="' + app.id + '">' + M.appIcon(app) +
+    return '<div class="store-card" data-detail="' + app.id + '">' + M.appIcon(app, 'cover') +
       '<strong>' + M.esc(app.name) + '</strong>' +
       getButton(app) + '</div>';
   }
 
+  // "À la une": one app in a big banner, first on the shelf. Not installed ones first,
+  // a different one each day.
+  function featured(apps) {
+    var pool = apps.filter(function (a) { return !M.isInstalled(a.id); });
+    if (!pool.length) pool = apps;
+    var day = Math.floor(Date.now() / 86400000);
+    return pool[day % pool.length];
+  }
+  function hero(app) {
+    return '<section class="store-hero" data-detail="' + app.id + '" style="background:' + M.gradient(app) + '">' +
+      '<div class="hero-art">' + (M.appArt(app) || '<span class="tile-icon">' + app.icon + '</span>') + '</div>' +
+      '<div class="hero-text">' +
+        '<small>À la une · ' + M.esc(app.category || 'Application') + '</small>' +
+        '<h2>' + M.esc(app.name) + '</h2>' +
+        getButton(app, 'light') +
+      '</div></section>';
+  }
+
   function detail(app) {
-    var category = M.esc(app.category || 'Application');
     return '<div class="store-detail">' + M.appIcon(app, 'big') +
       '<div class="detail-info">' +
-        '<small class="detail-cat">' + category + '</small>' +
+        '<small class="detail-cat">' + M.esc(app.category || 'Application') + '</small>' +
         '<h2 class="detail-name">' + M.esc(app.name) + '</h2>' +
         '<div class="detail-meta">' +
           '<span>Taille<b>' + M.esc(app.size || '—') + '</b></span>' +
-          '<span>Catégorie<b>' + category + '</b></span>' +
+          '<span>État<b data-state="' + app.id + '">' + (M.isInstalled(app.id) ? 'Installé' : 'Disponible') + '</b></span>' +
         '</div>' +
         '<div class="detail-actions">' + getButton(app, 'wide') +
           '<button class="pill-btn" data-uninstall="' + app.id + '"' + (M.isInstalled(app.id) ? '' : ' hidden') + '>Désinstaller</button>' +
@@ -116,18 +137,20 @@
       content.innerHTML = detail(app);
     } else {
       detailId = null;
-      // One row per category (Compagnon, NES, Game Boy...), in catalog order.
+      var apps = M.CATALOG.filter(function (a) { return !a.system; });
+      // One shelf that scrolls sideways: the banner, then every category side
+      // by side (Application, NES, Game Boy...), in catalog order, under its name.
       var groups = [];
-      M.CATALOG.filter(function (a) { return !a.system; }).forEach(function (a) {
+      apps.forEach(function (a) {
         var name = a.category || 'Applications';
         var g = groups.filter(function (x) { return x.name === name; })[0];
         if (!g) groups.push(g = { name: name, apps: [] });
         g.apps.push(a);
       });
-      content.innerHTML = groups.map(function (g) {
+      content.innerHTML = '<div class="store-row">' + (apps.length ? hero(featured(apps)) : '') + groups.map(function (g) {
         return '<section class="store-group"><h2 class="section-title">' + M.esc(g.name) + '</h2>' +
-          '<div class="store-row">' + g.apps.map(card).join('') + '</div></section>';
-      }).join('');
+          '<div class="store-group-apps">' + g.apps.map(card).join('') + '</div></section>';
+      }).join('') + '</div>';
     }
     content.scrollTop = 0;
   }

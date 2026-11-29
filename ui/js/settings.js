@@ -266,9 +266,12 @@
     M.setWifiStatus(e);
     // "Connecté" only for a network just picked here: not for late events
     // after "Déconnecter", nor when Android reconnects or changes band.
-    if (e.error === 'wrong-password') {
+    if (e.error === 'wrong-password' || e.error === 'timeout') {
+      var ssid = wifiJoining;
       wifiJoining = null;
-      M.showToast('<span>Mot de passe <b>incorrect</b></span>');
+      M.showToast(e.error === 'timeout'
+        ? '<span>Impossible de rejoindre <b>' + M.esc(ssid || 'le réseau') + '</b></span>'
+        : '<span>Mot de passe <b>incorrect</b></span>');
     } else if (e.connected && e.ssid === wifiJoining) {
       wifiJoining = null;
       M.sfx.installed();
@@ -290,7 +293,7 @@
   // The rooted console (shell 0.4.14+) adds the battery limit and the power
   // rows to Système. The TV moved to its own app: Diffusion (cast.js).
 
-  function rooted() { return !!(bridge && bridge.isRooted && bridge.isRooted()); }
+  var rooted = M.isRooted;
 
   // Power: asked once more in a toast, the console really goes off.
   function confirmPower(what) {

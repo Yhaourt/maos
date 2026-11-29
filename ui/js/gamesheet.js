@@ -39,7 +39,7 @@
   function when(t) {
     var d = new Date(t);
     var now = new Date();
-    var hm = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+    var hm = M.hhmm(d);
     if (d.toDateString() === now.toDateString()) return 'Aujourd\'hui ' + hm;
     var y = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
     if (d.toDateString() === y.toDateString()) return 'Hier ' + hm;
