@@ -6,6 +6,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.graphics.Color;
+import android.hardware.display.DisplayManager;
 import android.net.ConnectivityManager;
 import android.net.NetworkCapabilities;
 import android.net.wifi.WifiManager;
@@ -16,6 +17,7 @@ import android.os.Looper;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.provider.Settings;
+import android.view.Display;
 import android.view.View;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
@@ -115,6 +117,18 @@ public class MainActivity extends Activity {
         IntentFilter screen = new IntentFilter(Intent.ACTION_SCREEN_OFF);
         screen.addAction(Intent.ACTION_SCREEN_ON);
         registerReceiver(screenReceiver, screen);
+        ((DisplayManager) getSystemService(Context.DISPLAY_SERVICE)).registerDisplayListener(castListener, handler);
+    }
+
+    // A TV joins or leaves (screen mirroring): tell the page.
+    private final DisplayManager.DisplayListener castListener = new DisplayManager.DisplayListener() {
+        @Override public void onDisplayAdded(int id) { castChanged(); }
+        @Override public void onDisplayRemoved(int id) { castChanged(); }
+        @Override public void onDisplayChanged(int id) { }
+    };
+
+    private void castChanged() {
+        if (web != null) web.evaluateJavascript("window.maosCastEvent && window.maosCastEvent('change')", null);
     }
 
     /**
@@ -195,6 +209,7 @@ public class MainActivity extends Activity {
     protected void onDestroy() {
         handler.removeCallbacks(periodicCheck);
         unregisterReceiver(screenReceiver);
+        ((DisplayManager) getSystemService(Context.DISPLAY_SERVICE)).unregisterDisplayListener(castListener);
         wifi.close();
         if (web != null) web.destroy();
         super.onDestroy();
@@ -322,6 +337,32 @@ public class MainActivity extends Activity {
             if (!"ok".equals(status)) return status;
             runOnUiThread(() -> games.launch(core, rom, profile));
             return "ok";
+        }
+
+        // --------------------------------------------------------- Cast ----
+
+        /** Name of the TV maOS is mirrored to (Miracast), or "" when none. */
+        @JavascriptInterface
+        public String getCastDisplay() {
+            DisplayManager dm = (DisplayManager) getSystemService(Context.DISPLAY_SERVICE);
+            Display[] shown = dm.getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION);
+            return shown.length > 0 ? shown[0].getName() : "";
+        }
+
+        /** Open Android's screen mirroring list (Miracast: pick, or stop, the TV).
+         *  It opens inside the maOS task, so the kiosk lets it in, and back
+         *  returns to maOS. */
+        @JavascriptInterface
+        public boolean openCast(String key) {
+            if (!allowed(key)) return false;
+            runOnUiThread(() -> {
+                try {
+                    startActivity(new Intent(Settings.ACTION_CAST_SETTINGS));
+                } catch (RuntimeException e) {
+                    web.evaluateJavascript("window.maosCastEvent && window.maosCastEvent('error')", null);
+                }
+            });
+            return true;
         }
 
         // ------------------------------------------------------- Kiosk ----
