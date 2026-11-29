@@ -8,9 +8,9 @@
 //   apps, game names); copy the user's games to /sdcard/maOS/roms.
 // See docs/INSTALLER.md.
 
-import { Adb, AdbDaemonTransport } from 'https://esm.sh/@yume-chan/adb@2.6.4';
-import { AdbDaemonWebUsbDeviceManager } from 'https://esm.sh/@yume-chan/adb-daemon-webusb@2.3.2';
-import AdbWebCredentialStore from 'https://esm.sh/@yume-chan/adb-credential-web@2.1.0';
+import { Adb, AdbDaemonTransport } from '@yume-chan/adb';
+import { AdbDaemonWebUsbDeviceManager } from '@yume-chan/adb-daemon-webusb';
+import AdbWebCredentialStore from '@yume-chan/adb-credential-web';
 
 const PKG = 'com.maos.launcher';
 const RETROARCH = 'com.retroarch.aarch64';

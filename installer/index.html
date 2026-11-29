@@ -86,6 +86,25 @@
     </section>
   </main>
 
+  <!-- The Tango libraries (ya-webadb, MIT) at fixed versions, each loaded
+       once: every package imports the SAME copy of the shared ones (two copies
+       of stream-extra silently break the USB packets). -->
+  <script type="importmap">
+  {
+    "imports": {
+      "@yume-chan/adb": "https://esm.sh/@yume-chan/adb@2.6.4?external=*",
+      "@yume-chan/adb-daemon-webusb": "https://esm.sh/@yume-chan/adb-daemon-webusb@2.3.2?external=*",
+      "@yume-chan/adb-credential-web": "https://esm.sh/@yume-chan/adb-credential-web@2.1.0?external=*",
+      "@yume-chan/stream-extra": "https://esm.sh/@yume-chan/stream-extra@2.6.1?external=*",
+      "@yume-chan/struct": "https://esm.sh/@yume-chan/struct@2.3.2?external=*",
+      "@yume-chan/event": "https://esm.sh/@yume-chan/event@2.0.0?external=*",
+      "@yume-chan/async": "https://esm.sh/@yume-chan/async@4.2.2?external=*",
+      "@yume-chan/no-data-view": "https://esm.sh/@yume-chan/no-data-view@2.0.0?external=*",
+      "@yume-chan/adb/esm/utils/index.js": "https://esm.sh/@yume-chan/adb@2.6.4/esm/utils/index.js?external=*",
+      "@yume-chan/stream-extra/esm/maybe-consumable/index.js": "https://esm.sh/@yume-chan/stream-extra@2.6.1/esm/maybe-consumable/index.js?external=*"
+    }
+  }
+  </script>
   <script type="module" src="installer.js"></script>
 </body>
 </html>
