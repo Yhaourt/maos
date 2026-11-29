@@ -133,3 +133,15 @@ under "Plus d'options"), per-brand steps in the phone's own words, errors that
 say what to do. A phone with maOS gets a menu instead: add games, change what
 is on the console, "Réparer maOS" (reinstall, nothing lost), remove maOS (one
 choice: keep games and saves).
+
+## Lightening incident (2026-11-29)
+
+A Redmi Note 7 installed with "Alléger le téléphone" did not start again after a
+restart: endless MIUI recovery, even with the stock boot image flashed back;
+Android never got far enough for adb. Wiped. The list then had the 72 apps of
+`phone/debloat.ps1` (tested over many restarts on the console) plus the 9 that
+maOS only *freezes* when rooted (Play Store, camera, Find device, Xiaomi cloud
+and push...): removed for the user instead of frozen, one of them breaks MIUI's
+start. They are out of `brands.js`; lightening stays off in the installer until
+a phone lightened with the 72 is restarted successfully. Rule: any change to
+the list is tested with a restart before it ships.

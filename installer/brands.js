@@ -1,8 +1,11 @@
 // brands.js: per-brand phone lightening for the maOS installer: preinstalled
 // apps a console never uses, removed for the user only ("pm uninstall -k
 // --user 0": nothing is deleted from the system, "cmd package
-// install-existing <package>" brings one back). Same list as phone/debloat.ps1,
-// plus the apps maOS freezes on a rooted console (SystemSetup.java).
+// install-existing <package>" brings one back). Same list as phone/debloat.ps1
+// (tested over many restarts). NOT the apps maOS freezes on a rooted console
+// (SystemSetup.FROZEN: Play Store, camera, Find device, Xiaomi cloud and push
+// services...): removed instead of frozen, a phone with them gone did not start
+// again (2026-11-29, Redmi Note 7, endless recovery, wiped).
 // Kept on purpose: keyboard, WebView, Google Play services, settings, security.
 
 export const BLOAT = {
@@ -79,14 +82,5 @@ export const BLOAT = {
     'com.miui.screenrecorder',
     'com.duokan.phone.remotecontroller',
     'com.duokan.phone.remotecontroller.peel.plugin',
-    'com.android.vending',
-    'com.android.camera',
-    'com.android.htmlviewer',
-    'com.xiaomi.finddevice',
-    'com.miui.cloudservice',
-    'com.xiaomi.xmsf',
-    'com.xiaomi.xmsfkeeper',
-    'com.xiaomi.simactivate.service',
-    'com.xiaomi.mircs',
   ],
 };
