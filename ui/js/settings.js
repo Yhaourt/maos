@@ -181,11 +181,17 @@
   document.addEventListener('pointerup', function () { volumeDragging = false; }, true);   // in case 'change' never comes
   window.maosVolumeEvent = function (pct) {
     var input = content.querySelector('[data-input="volume"]');
-    if (!input || volumeDragging || !M.systemVolume()) return;
+    if (!input || volumeDragging || !M.systemVolume() || Number(input.value) === pct) return;
     input.value = pct;
     input.style.setProperty('--fill', fillFrom(pct, volumeMin()) + '%');
     $('volume-value').textContent = pct + ' %';
   };
+  // MIUI handles the volume buttons itself and does not always tell maOS: while
+  // the Volume slider is on screen, its level is also read 3 times a second.
+  setInterval(function () {
+    if (page.hidden || currentSection !== 'screen' || !M.systemVolume()) return;
+    window.maosVolumeEvent(M.bridge.getVolume());
+  }, 330);
 
   // ------------------------------------------------------------ Saves ----
   // Each profile's game saves (RetroArch, see android Games.java), grouped by
