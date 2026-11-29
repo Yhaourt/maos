@@ -181,6 +181,7 @@ public class MainActivity extends Activity {
         ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
         if (cm != null) cm.registerDefaultNetworkCallback(networkCallback);
         ((DisplayManager) getSystemService(Context.DISPLAY_SERVICE)).registerDisplayListener(castListener, handler);
+        Owner.prepare(this);                   // own permissions, location (device owner)
         SystemSetup.apply(this);               // landscape & co, whatever happened since
         Battery.ensure();                      // charge limit script (rooted console)
     }

@@ -85,6 +85,11 @@ class Kiosk {
         try {
             dpm.setApplicationHidden(admin, "com.miui.home", false);
         } catch (Exception e) { /* not on this phone */ }
+        // Last: maOS stops being the device owner (Android allows only the
+        // owner itself to do so; a PC could not for a non test-only app).
+        try {
+            dpm.clearDeviceOwnerApp(activity.getPackageName());
+        } catch (Exception e) { /* not the owner after all */ }
     }
 
     /** Maintenance: unlock until resume() or the next start of maOS. */

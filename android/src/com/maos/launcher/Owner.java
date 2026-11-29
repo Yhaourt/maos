@@ -61,6 +61,30 @@ final class Owner {
         }
     }
 
+    /**
+     * What the installer grants over USB, given by maOS itself as the device
+     * owner (set up by Android's QR code, no computer): its own permissions
+     * (games in /sdcard/maOS, Wi-Fi names need location) and location on.
+     * Safe to call at every start.
+     */
+    static void prepare(Context ctx) {
+        if (!is(ctx)) return;
+        DevicePolicyManager dpm = dpm(ctx);
+        ComponentName admin = admin(ctx);
+        for (String p : new String[] {
+                android.Manifest.permission.ACCESS_FINE_LOCATION,
+                android.Manifest.permission.READ_EXTERNAL_STORAGE,
+                android.Manifest.permission.WRITE_EXTERNAL_STORAGE }) {
+            try {
+                dpm.setPermissionGrantState(admin, ctx.getPackageName(), p, DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED);
+            } catch (Exception e) { /* already, or refused */ }
+        }
+        try {
+            dpm.setSecureSetting(admin, android.provider.Settings.Secure.LOCATION_MODE,
+                    String.valueOf(android.provider.Settings.Secure.LOCATION_MODE_HIGH_ACCURACY));
+        } catch (Exception e) { /* not allowed on this Android */ }
+    }
+
     /** The screen goes off (the power button brings back maOS's lock screen). */
     static boolean screenOff(Context ctx) {
         if (!is(ctx)) return false;
