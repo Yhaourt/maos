@@ -96,6 +96,53 @@ function traced(connection) {
   return { readable, writable: tap.writable };
 }
 
+// Diagnosis: talk to the phone over raw WebUSB, no library: send adb's CNXN
+// packet by hand and wait for its answer. Tells a USB/driver problem from a
+// library one.
+async function rawUsbTest() {
+  const usb = await navigator.usb.requestDevice({ filters: [{ classCode: 0xff, subclassCode: 0x42, protocolCode: 1 }] });
+  debug('test brut : ' + usb.productName);
+  await usb.open();
+  if (!usb.configuration) await usb.selectConfiguration(1);
+  let iface = null, alt = null;
+  for (const i of usb.configuration.interfaces) {
+    for (const a of i.alternates) {
+      if (a.interfaceClass === 0xff && a.interfaceSubclass === 0x42 && a.interfaceProtocol === 1) { iface = i; alt = a; }
+    }
+  }
+  if (!iface) throw new Error('aucune interface adb');
+  await usb.claimInterface(iface.interfaceNumber);
+  if (iface.alternates.length > 1) await usb.selectAlternateInterface(iface.interfaceNumber, alt.alternateSetting);
+  const outEp = alt.endpoints.find((e) => e.direction === 'out' && e.type === 'bulk');
+  const inEp = alt.endpoints.find((e) => e.direction === 'in' && e.type === 'bulk');
+  debug(`interface ${iface.interfaceNumber}, sortie ${outEp && outEp.endpointNumber}, entrée ${inEp && inEp.endpointNumber}, paquet ${outEp && outEp.packetSize}`);
+  // CNXN, version 0x01000001, max payload 1 MiB, "host::\0"
+  const payload = new TextEncoder().encode('host::\0');
+  const header = new DataView(new ArrayBuffer(24));
+  const CNXN = 0x4e584e43;
+  let sum = 0; for (const b of payload) sum += b;
+  [CNXN, 0x01000001, 1024 * 1024, payload.length, sum, (CNXN ^ 0xffffffff) >>> 0].forEach((v, i) => header.setUint32(i * 4, v >>> 0, true));
+  const t1 = await usb.transferOut(outEp.endpointNumber, header.buffer);
+  debug('en-tête envoyé : ' + t1.status + ' ' + t1.bytesWritten + ' octets');
+  const t2 = await usb.transferOut(outEp.endpointNumber, payload);
+  debug('contenu envoyé : ' + t2.status + ' ' + t2.bytesWritten + ' octets');
+  const reply = await Promise.race([
+    usb.transferIn(inEp.endpointNumber, 64 * 1024),
+    new Promise((_, no) => setTimeout(() => no(new Error('pas de réponse en 8 s')), 8000)),
+  ]);
+  const cmd = reply.data && reply.data.byteLength >= 4 ? commandName(reply.data.getUint32(0, true)) : '?';
+  debug('réponse : ' + reply.status + ', ' + (reply.data ? reply.data.byteLength : 0) + ' octets, commande ' + cmd);
+  await usb.close();
+}
+if (DEBUG) {
+  const b = document.createElement('button');
+  b.className = 'btn';
+  b.textContent = 'Test USB brut';
+  b.style.marginLeft = '8px';
+  b.addEventListener('click', () => rawUsbTest().catch((e) => debug('test brut : ' + (e.message || e))));
+  document.getElementById('connect').after(b);
+}
+
 // A line under the button: what is happening, or what went wrong.
 function status(text, isError) {
   $('status').textContent = text;
