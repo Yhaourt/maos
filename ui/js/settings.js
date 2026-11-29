@@ -165,11 +165,24 @@
     },
     volume: function (input, done) {
       var pct = Number(input.value);
+      volumeDragging = !done;
       input.style.setProperty('--fill', fillFrom(pct, volumeMin()) + '%');
       $('volume-value').textContent = pct + ' %';
       M.setVolume(pct, done);
       if (!done && Date.now() - lastVolumePreview > 150) { lastVolumePreview = Date.now(); M.sfx.select(); }   // hear the level
     },
+  };
+
+  // The phone's volume buttons changed the media volume (shell 0.4.18+): the
+  // slider follows, unless a finger is on it.
+  var volumeDragging = false;
+  document.addEventListener('pointerup', function () { volumeDragging = false; }, true);   // in case 'change' never comes
+  window.maosVolumeEvent = function (pct) {
+    var input = content.querySelector('[data-input="volume"]');
+    if (!input || volumeDragging || !M.systemVolume()) return;
+    input.value = pct;
+    input.style.setProperty('--fill', fillFrom(pct, volumeMin()) + '%');
+    $('volume-value').textContent = pct + ' %';
   };
 
   // ------------------------------------------------------------ Saves ----
