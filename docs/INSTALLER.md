@@ -52,3 +52,24 @@ console. Open source, no server.
 
 `build.ps1 -Install -Kiosk`, `tools/setup-retroarch.ps1`, `tools/games.ps1`,
 `tools/root.ps1` do these steps today from a Windows PC with adb.
+
+## Status (2026-11-29)
+
+First version in `installer/` (`index.html`, `installer.js`, `adb.js`, `installer.css`),
+tested end to end on the Redmi Note 7 from Chrome on Windows: connect and
+authenticate, read the phone, install maOS (APK from `installer/files/`,
+git-ignored, copied from `build/`), kiosk, `config.json`, games by drag and
+drop, maOS reloads by itself (`--ez maos_reload true`, shell 0.4.23+).
+
+- `adb.js` is our own adb client over WebUSB: the Tango libraries lost their
+  packets with this phone (only CNXN went out, nothing came back), while raw
+  WebUSB worked. Debug view: `installer/?debug`.
+- A phone locked in kiosk mode hides "Allow USB debugging?": switch it to
+  maintenance first (the page says so after 20 s).
+- The PC's own `adb` must be stopped (`adb kill-server`): it holds the phone.
+- Local preview: launch config `maos-installer` (tools/serve.ps1 on the repo
+  root, port 8082; it refuses keystore/, root/, console/ and .git/).
+
+Next: install RetroArch (APK, cores, overlay, settings) from the installer;
+host it (GitHub Pages) once the repo is public, with the APK from the
+releases.
