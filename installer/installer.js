@@ -175,8 +175,10 @@ function showPhone() {
 function fillChoices() {
   const modules = config.modules || {};
   document.querySelectorAll('[data-module]').forEach((box) => { box.checked = modules[box.dataset.module] !== false; });
-  $('lighten-row').hidden = !BLOAT[phone.brand];
-  $('lighten').checked = !!BLOAT[phone.brand];
+  // Off until fixed: a phone lightened with the whole list did not start again
+  // after a restart (2026-11-29, Redmi Note 7). See docs/INSTALLER.md.
+  $('lighten-row').hidden = true;
+  $('lighten').checked = false;
   $('kiosk').checked = true;
   $('apps').innerHTML = '';
   (config.apps || []).forEach(addAppRow);
