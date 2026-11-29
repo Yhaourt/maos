@@ -87,6 +87,9 @@ final class RetroSetup {
 
     /** Something to do? (cheap: no network) */
     boolean needed() {
+        // Replaced by the emulators built into maOS (GameActivity, docs/EMULATORS.md):
+        // RetroArch is no longer installed. This class goes in step 6.
+        if (true) return false;
         if (!wanted()) return false;
         if (!OVERLAY_VERSION.equals(prefs().getString("overlay", ""))) return true;
         if (!retroArchInstalled(activity)) return owner();

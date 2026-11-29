@@ -181,6 +181,7 @@ public class MainActivity extends Activity {
         ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
         if (cm != null) cm.registerDefaultNetworkCallback(networkCallback);
         ((DisplayManager) getSystemService(Context.DISPLAY_SERVICE)).registerDisplayListener(castListener, handler);
+        Games.home = getExternalFilesDir(null);  // maOS's own games folder (docs/EMULATORS.md)
         Owner.prepare(this);                   // own permissions, location (device owner)
         if (Owner.is(this)) Owner.askMissing(this);   // granted silently (auto-grant policy)
         SystemSetup.apply(this);               // landscape & co, whatever happened since
@@ -495,18 +496,18 @@ public class MainActivity extends Activity {
 
         // -------------------------------------------------------- Games ----
 
-        /** Start a retro game in RetroArch, with the profile's own saves: "ok",
-         *  "no-retroarch", "no-rom" (see Games.check) or "denied" (wrong key). */
+        /** Start a retro game inside maOS (GameActivity, its emulators built in),
+         *  with the profile's own saves: "ok", "no-rom" (bad name) or "denied"
+         *  (wrong key). RetroArch is no longer used (docs/EMULATORS.md). */
         @JavascriptInterface
         public String launchGame(String key, String core, String rom, String profile) {
             if (!allowed(key)) return "denied";
-            String status = games.check(core, rom, profile);
-            if ("no-retroarch".equals(status)) {
-                retro.ensure();                  // not there yet: set it up now
-                if (retro.busy()) return "retro-setup";
-            }
-            if (!"ok".equals(status)) return status;
-            runOnUiThread(() -> games.launch(core, rom, profile));
+            if (!Games.safeName(core) || !Games.safeName(rom) || !Games.safeName(profile)) return "no-rom";
+            String base = rom.contains(".") ? rom.substring(0, rom.lastIndexOf('.')) : rom;
+            String title = base.replace('-', ' ').replace('_', ' ');
+            runOnUiThread(() -> startActivity(new Intent(MainActivity.this, GameActivity.class)
+                    .putExtra("core", core).putExtra("game", rom)
+                    .putExtra("profile", profile).putExtra("title", title)));
             return "ok";
         }
 

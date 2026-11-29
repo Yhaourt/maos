@@ -43,7 +43,7 @@ final class GameDownloads {
     }
 
     private static File romsDir() {
-        return new File(Games.maosDir(), "roms");
+        return new File(Games.gamesDir(), "roms");
     }
 
     static boolean isGameFile(String file) {
@@ -53,23 +53,31 @@ final class GameDownloads {
         return false;
     }
 
+    /** The old shared folder (/sdcard/maOS/roms, consoles set up by cable), still read. */
+    private static File oldRomsDir() {
+        return new File(Games.maosDir(), "roms");
+    }
+
     /** Every game file on the console, as JSON: [{"file": "zelda.nes", "size": bytes}]. */
     String list() {
         org.json.JSONArray out = new org.json.JSONArray();
-        File[] files = romsDir().listFiles();
-        if (files == null) return out.toString();
-        for (File f : files) {
-            if (!f.isFile() || !isGameFile(f.getName())) continue;
-            try {
-                out.put(new JSONObject().put("file", f.getName()).put("size", f.length()));
-            } catch (Exception ignored) { /* skip it */ }
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        for (File dir : new File[] { romsDir(), oldRomsDir() }) {
+            File[] files = dir.listFiles();
+            if (files == null) continue;
+            for (File f : files) {
+                if (!f.isFile() || !isGameFile(f.getName()) || !seen.add(f.getName())) continue;
+                try {
+                    out.put(new JSONObject().put("file", f.getName()).put("size", f.length()));
+                } catch (Exception ignored) { /* skip it */ }
+            }
         }
         return out.toString();
     }
 
     /** True when the game file is on the console. */
     boolean has(String file) {
-        return isGameFile(file) && new File(romsDir(), file).isFile();
+        return isGameFile(file) && (new File(romsDir(), file).isFile() || new File(oldRomsDir(), file).isFile());
     }
 
     /** Start a download (false: bad request, or already running). */
@@ -91,7 +99,10 @@ final class GameDownloads {
 
     /** Remove a downloaded game (its saves stay, in each profile's folder). */
     boolean delete(String file) {
-        return isGameFile(file) && new File(romsDir(), file).delete();
+        if (!isGameFile(file)) return false;
+        boolean a = new File(romsDir(), file).delete();
+        boolean b = new File(oldRomsDir(), file).delete();
+        return a || b;
     }
 
     private void download(String id, String url, String file, String sha256) throws Exception {

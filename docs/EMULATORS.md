@@ -53,3 +53,13 @@ shell itself (interface updates need no install). Candidates: Android's own
   the gambatte core into private storage and Tobu Tobu Girl into
   `Android/data/com.maos.launcher/files/roms`, and played it full screen with
   sound. Spike controls only (plain circles). Next: step 3, maOS's controls.
+- 2026-11-30, shell 0.4.36 (installed on the Redmi, not published yet): step 3
+  (`GamePad`: round direction pad with diagonals, B/A or A/B/C per console,
+  Select/Start, pause; several fingers; pressed = maOS blue), pause menu in maOS's
+  look (resume, save the game, resume that save, quit), step 4 (saves per profile in
+  `files/saves/<profile>/<game>.srm` and `.state`; the game sheet lists them),
+  part of step 5 (Boutique downloads and library use maOS's folder, the old
+  `/sdcard/maOS/roms` is still read). maOS's home now opens games in
+  `GameActivity`; RetroArch is no longer installed (`RetroSetup.needed()` off).
+  Left: art in maOS's folder, the cable installer's game drop (still /sdcard),
+  step 6 (remove the RetroArch code).

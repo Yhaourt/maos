@@ -88,6 +88,19 @@ class Games {
         return new File(Environment.getExternalStorageDirectory(), "maOS");
     }
 
+    /**
+     * maOS's own games folder (games in roms/, saves in saves/<profile>/):
+     * Android/data/com.maos.launcher/files. No permission needed on Android
+     * 10, whoever installed maOS, and visible over a USB cable (file
+     * transfer). The old shared /sdcard/maOS/roms is still read (consoles set
+     * up by cable before). Set by MainActivity at start.
+     */
+    static volatile File home;
+
+    static File gamesDir() {
+        return home != null ? home : maosDir();
+    }
+
     private ApplicationInfo retroArch() {
         try {
             return activity.getPackageManager().getApplicationInfo(RETROARCH, 0);
@@ -181,7 +194,7 @@ class Games {
     private static final Pattern STATE = Pattern.compile("(.+)\\.state(\\d*|\\.auto)");
 
     private static File savesDir(String profile) {
-        return new File(maosDir(), "saves/" + profile);
+        return new File(gamesDir(), "saves/" + profile);
     }
 
     /**

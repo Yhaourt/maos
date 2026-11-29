@@ -7,9 +7,9 @@ import android.os.Bundle;
 import android.util.Log;
 import android.view.Gravity;
 import android.view.KeyEvent;
-import android.view.MotionEvent;
 import android.view.View;
 import android.widget.FrameLayout;
+import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import androidx.lifecycle.Lifecycle;
@@ -20,6 +20,7 @@ import com.swordfish.libretrodroid.GLRetroView;
 import com.swordfish.libretrodroid.GLRetroViewData;
 
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -31,14 +32,20 @@ import java.util.zip.ZipInputStream;
 
 /**
  * A retro game, inside maOS (docs/EMULATORS.md): LibretroDroid's GLRetroView
- * runs a libretro core on the game, full screen; maOS's touch controls on top.
+ * runs a libretro core on the game, full screen; maOS's touch controls
+ * (GamePad) on top; a pause menu in maOS's look; saves kept per profile.
  *
- * Step 2 of the plan (the spike): the core and the game are downloaded into
- * maOS's own storage if missing, then played. Extras:
- *   core  libretro core name (gambatte, fceumm, genesis_plus_gx)
- *   game  game file name in files/roms
- *   url   where to download the game if it is not there yet
- *   adb shell am start -n com.maos.launcher/.GameActivity --es core gambatte --es game tobu.gb --es url <https url>
+ * Extras:
+ *   core     libretro core (gambatte, fceumm, genesis_plus_gx)
+ *   game     game file name (in maOS's games folder, or the old /sdcard/maOS/roms)
+ *   profile  whose saves (maOS profile id)
+ *   title    the game's name, for the pause menu
+ *   url      optional: where to download the game if it is not there (tests)
+ *
+ * Storage: games in Android/data/com.maos.launcher/files/roms (no permission
+ * needed, visible over a USB cable); saves in files/saves/<profile>/<game>.srm
+ * (the game's own saves) and .state (the pause menu's save); cores in
+ * private storage (files/cores), downloaded once.
  */
 public class GameActivity extends Activity implements LifecycleOwner {
 
@@ -48,6 +55,10 @@ public class GameActivity extends Activity implements LifecycleOwner {
     private FrameLayout root;
     private TextView message;
     private GLRetroView retro;
+    private GamePad pad;
+    private View pauseMenu;
+    private File srm, state;
+    private String title;
 
     @Override
     public Lifecycle getLifecycle() {
@@ -55,8 +66,8 @@ public class GameActivity extends Activity implements LifecycleOwner {
     }
 
     @Override
-    protected void onCreate(Bundle state) {
-        super.onCreate(state);
+    protected void onCreate(Bundle saved) {
+        super.onCreate(saved);
         lifecycle.setCurrentState(Lifecycle.State.CREATED);
         root = new FrameLayout(this);
         root.setBackgroundColor(Color.BLACK);
@@ -72,20 +83,44 @@ public class GameActivity extends Activity implements LifecycleOwner {
         final String core = getIntent().getStringExtra("core");
         final String game = getIntent().getStringExtra("game");
         final String url = getIntent().getStringExtra("url");
+        String profile = getIntent().getStringExtra("profile");
+        title = getIntent().getStringExtra("title");
+        if (title == null) title = game;
+        if (!Games.safeName(core) || !Games.safeName(game) || (profile != null && !Games.safeName(profile))) {
+            message.setText("Ce jeu ne peut pas être lancé");
+            return;
+        }
+        File saves = dir("saves/" + (profile == null ? "default" : profile));
+        String base = game.contains(".") ? game.substring(0, game.lastIndexOf('.')) : game;
+        srm = new File(saves, base + ".srm");
+        state = new File(saves, base + ".state");
+
         new Thread(() -> {
             try {
                 File coreFile = core(core);
-                File gameFile = new File(dir("roms"), game);
-                if (!gameFile.isFile()) download(url, gameFile);
-                runOnUiThread(() -> start(coreFile, gameFile));
+                File gameFile = find(game);
+                if (gameFile == null) {
+                    gameFile = new File(dir("roms"), game);
+                    download(url, gameFile);
+                }
+                final File g = gameFile;
+                runOnUiThread(() -> start(core, coreFile, g));
             } catch (Exception e) {
                 Log.w("maOS", "game: " + e);
-                runOnUiThread(() -> message.setText("Ce jeu ne peut pas démarrer : " + e.getMessage()));
+                runOnUiThread(() -> message.setText(e instanceof IOException && e.getMessage() != null && e.getMessage().startsWith("adresse")
+                        ? "Ce jeu n'est pas sur la console" : "Ce jeu ne peut pas démarrer. Vérifiez que la console a internet."));
             }
         }, "maos-game").start();
     }
 
-    /** The game's own storage: files/<name>, visible over a USB cable, no permission needed. */
+    /** maOS's games folder first, then the old shared one (consoles set up by cable). */
+    private File find(String game) {
+        File f = new File(dir("roms"), game);
+        if (f.isFile()) return f;
+        File old = new File(Games.maosDir(), "roms/" + game);
+        return old.canRead() ? old : null;
+    }
+
     private File dir(String name) {
         File d = new File(getExternalFilesDir(null), name);
         d.mkdirs();
@@ -98,10 +133,11 @@ public class GameActivity extends Activity implements LifecycleOwner {
         dir.mkdirs();
         File so = new File(dir, name + "_libretro_android.so");
         if (so.isFile()) return so;
+        runOnUiThread(() -> message.setText("Première fois : préparation de la console de jeu…"));
         String abi = android.os.Build.SUPPORTED_ABIS[0].startsWith("arm64") ? "arm64-v8a" : "armeabi-v7a";
         File zip = new File(getCacheDir(), name + ".zip");
         download(CORES_URL + abi + "/" + name + "_libretro_android.so.zip", zip);
-        try (ZipInputStream in = new ZipInputStream(new java.io.FileInputStream(zip))) {
+        try (ZipInputStream in = new ZipInputStream(new FileInputStream(zip))) {
             for (ZipEntry e; (e = in.getNextEntry()) != null; ) {
                 if (!e.getName().endsWith(".so")) continue;
                 File tmp = new File(dir, so.getName() + ".part");
@@ -116,56 +152,159 @@ public class GameActivity extends Activity implements LifecycleOwner {
         return so;
     }
 
-    private void start(File coreFile, File gameFile) {
+    private void start(String core, File coreFile, File gameFile) {
         GLRetroViewData data = new GLRetroViewData(this);
         data.setCoreFilePath(coreFile.getAbsolutePath());
         data.setGameFilePath(gameFile.getAbsolutePath());
         data.setSystemDirectory(dir("system").getAbsolutePath());
-        data.setSavesDirectory(dir("saves").getAbsolutePath());
+        data.setSavesDirectory(srm.getParentFile().getAbsolutePath());
         data.setPreferLowLatencyAudio(true);
+        byte[] ram = read(srm);
+        if (ram != null) data.setSaveRAMState(ram);       // the game's own save, this profile's
         retro = new GLRetroView(this, data);
         lifecycle.addObserver(retro);
         root.removeAllViews();
         root.addView(retro, new FrameLayout.LayoutParams(-1, -1));
-        addControls();
-        retro.requestFocus();
+        pad = new GamePad(this, core, new GamePad.Listener() {
+            @Override public void key(int keyCode, boolean down) {
+                retro.sendKeyEvent(down ? KeyEvent.ACTION_DOWN : KeyEvent.ACTION_UP, keyCode, 0);
+            }
+            @Override public void pause() { openPause(); }
+        });
+        root.addView(pad, new FrameLayout.LayoutParams(-1, -1));
     }
 
-    // ------------------------------------------------- Touch controls (spike) --
-    // Plain round buttons for now; maOS's own controls come in step 3.
+    // -------------------------------------------------------------- Saves --
 
-    private void addControls() {
-        int s = dp(64);
-        pad(KeyEvent.KEYCODE_DPAD_UP, "▲", Gravity.START | Gravity.BOTTOM, dp(24) + s, dp(24) + s * 2);
-        pad(KeyEvent.KEYCODE_DPAD_DOWN, "▼", Gravity.START | Gravity.BOTTOM, dp(24) + s, dp(24));
-        pad(KeyEvent.KEYCODE_DPAD_LEFT, "◀", Gravity.START | Gravity.BOTTOM, dp(24), dp(24) + s);
-        pad(KeyEvent.KEYCODE_DPAD_RIGHT, "▶", Gravity.START | Gravity.BOTTOM, dp(24) + s * 2, dp(24) + s);
-        pad(KeyEvent.KEYCODE_BUTTON_A, "A", Gravity.END | Gravity.BOTTOM, dp(24), dp(24) + s);
-        pad(KeyEvent.KEYCODE_BUTTON_B, "B", Gravity.END | Gravity.BOTTOM, dp(24) + s, dp(24));
-        pad(KeyEvent.KEYCODE_BUTTON_START, "Start", Gravity.CENTER_HORIZONTAL | Gravity.BOTTOM, dp(48), dp(16));
-        pad(KeyEvent.KEYCODE_BUTTON_SELECT, "Select", Gravity.CENTER_HORIZONTAL | Gravity.BOTTOM, -dp(48), dp(16));
+    /** The game's own save (SRAM), written whenever the game stops or pauses. */
+    private void saveRam() {
+        if (retro == null) return;
+        try {
+            byte[] ram = retro.serializeSRAM(true);
+            if (ram != null && ram.length > 0) write(srm, ram);
+        } catch (Exception e) { Log.w("maOS", "save ram: " + e); }
     }
 
-    private void pad(final int key, String label, int gravity, int x, int y) {
+    private static byte[] read(File f) {
+        if (!f.isFile()) return null;
+        try (InputStream in = new FileInputStream(f)) {
+            byte[] b = new byte[(int) f.length()];
+            int n = 0;
+            while (n < b.length) { int r = in.read(b, n, b.length - n); if (r < 0) break; n += r; }
+            return b;
+        } catch (IOException e) { return null; }
+    }
+
+    private static void write(File f, byte[] b) throws IOException {
+        File tmp = new File(f.getPath() + ".part");
+        try (OutputStream out = new FileOutputStream(tmp)) { out.write(b); }
+        if (!tmp.renameTo(f)) throw new IOException("rename");
+    }
+
+    // ---------------------------------------------------------- Pause menu --
+    // In maOS's look: a white rounded card over the frozen game.
+
+    private void openPause() {
+        if (retro == null || pauseMenu != null) return;
+        pad.releaseAll();
+        saveRam();
+        lifecycle.setCurrentState(Lifecycle.State.STARTED);   // the game freezes
+
+        FrameLayout dim = new FrameLayout(this);
+        dim.setBackgroundColor(0x99000000);
+        dim.setClickable(true);
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(dp(28), dp(24), dp(28), dp(24));
+        card.setBackground(round(0xfff4f5f8, dp(28)));
+        TextView name = new TextView(this);
+        name.setText(title);
+        name.setTextColor(0xff1d2028);
+        name.setTextSize(22);
+        name.setGravity(Gravity.CENTER);
+        name.setPadding(0, 0, 0, dp(16));
+        card.addView(name);
+        card.addView(menuButton("Reprendre", true, v -> closePause(null)));
+        card.addView(menuButton("Sauvegarder la partie", false, v -> saveState()));
+        if (state.isFile()) card.addView(menuButton("Reprendre la sauvegarde", false, v -> closePause(read(state))));
+        card.addView(menuButton("Quitter le jeu", false, v -> quit()));
+        dim.addView(card, new FrameLayout.LayoutParams(dp(360), -2, Gravity.CENTER));
+        pauseMenu = dim;
+        root.addView(dim, new FrameLayout.LayoutParams(-1, -1));
+    }
+
+    private void closePause(final byte[] load) {
+        if (pauseMenu == null) return;
+        root.removeView(pauseMenu);
+        pauseMenu = null;
+        lifecycle.setCurrentState(Lifecycle.State.RESUMED);   // the game runs again
+        hideSystemUi();
+        if (load != null) new Thread(() -> retro.unserializeState(load, true)).start();
+    }
+
+    /** The pause menu's save: the whole game as it is now, this profile's. */
+    private void saveState() {
+        // The emulation is frozen while the menu shows: run it for this, then freeze again.
+        lifecycle.setCurrentState(Lifecycle.State.RESUMED);
+        new Thread(() -> {
+            try {
+                byte[] s = retro.serializeState(true);
+                if (s != null) write(state, s);
+                runOnUiThread(() -> {
+                    lifecycle.setCurrentState(Lifecycle.State.STARTED);
+                    android.widget.Toast.makeText(this, "Partie sauvegardée", android.widget.Toast.LENGTH_SHORT).show();
+                    // The menu now offers to resume it.
+                    root.removeView(pauseMenu);
+                    pauseMenu = null;
+                    openPauseAgain();
+                });
+            } catch (Exception e) {
+                Log.w("maOS", "save state: " + e);
+                runOnUiThread(() -> lifecycle.setCurrentState(Lifecycle.State.STARTED));
+            }
+        }).start();
+    }
+
+    private void openPauseAgain() {
+        lifecycle.setCurrentState(Lifecycle.State.RESUMED);
+        openPause();
+    }
+
+    private void quit() {
+        if (pauseMenu != null) root.removeView(pauseMenu);
+        pauseMenu = null;
+        lifecycle.setCurrentState(Lifecycle.State.RESUMED);
+        new Thread(() -> {
+            saveRam();
+            runOnUiThread(this::finish);                     // back to maOS
+        }).start();
+    }
+
+    private TextView menuButton(String label, boolean main, View.OnClickListener click) {
         TextView b = new TextView(this);
         b.setText(label);
-        b.setTextColor(Color.WHITE);
+        b.setTextSize(17);
         b.setGravity(Gravity.CENTER);
-        GradientDrawable bg = new GradientDrawable();
-        bg.setShape(GradientDrawable.OVAL);
-        bg.setColor(0x55ffffff);
-        b.setBackground(bg);
-        int size = label.length() > 1 && label.length() > 2 ? dp(56) : dp(60);
-        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(size, size, gravity);
-        if ((gravity & Gravity.END) == Gravity.END) lp.rightMargin = x; else if ((gravity & Gravity.CENTER_HORIZONTAL) == Gravity.CENTER_HORIZONTAL) lp.leftMargin = x * 2; else lp.leftMargin = x;
-        lp.bottomMargin = y;
-        b.setOnTouchListener((View v, MotionEvent e) -> {
-            int a = e.getActionMasked();
-            if (a == MotionEvent.ACTION_DOWN) retro.sendKeyEvent(KeyEvent.ACTION_DOWN, key, 0);
-            else if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) retro.sendKeyEvent(KeyEvent.ACTION_UP, key, 0);
-            return true;
-        });
-        root.addView(b, lp);
+        b.setTextColor(main ? Color.WHITE : 0xff1d2028);
+        b.setBackground(round(main ? 0xff36b9e8 : 0xffffffff, dp(26)));
+        b.setOnClickListener(click);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, dp(52));
+        lp.topMargin = dp(8);
+        b.setLayoutParams(lp);
+        return b;
+    }
+
+    private static GradientDrawable round(int color, int radius) {
+        GradientDrawable d = new GradientDrawable();
+        d.setColor(color);
+        d.setCornerRadius(radius);
+        return d;
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (pauseMenu != null) closePause(null);
+        else openPause();
     }
 
     private int dp(int v) {
@@ -183,12 +322,14 @@ public class GameActivity extends Activity implements LifecycleOwner {
     @Override
     protected void onResume() {
         super.onResume();
-        lifecycle.setCurrentState(Lifecycle.State.RESUMED);
+        if (pauseMenu == null) lifecycle.setCurrentState(Lifecycle.State.RESUMED);
         hideSystemUi();
     }
 
     @Override
     protected void onPause() {
+        // Leaving (screen off, home): keep the game's save first, while it still runs.
+        if (pauseMenu == null) saveRam();
         lifecycle.setCurrentState(Lifecycle.State.STARTED);
         super.onPause();
     }
