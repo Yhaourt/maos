@@ -65,6 +65,21 @@ public class MainActivity extends Activity {
             web.evaluateJavascript("window." + fn + " && window." + fn + "()", null);
         }
     };
+
+    // The phone's volume buttons (or a game) changed the media volume: the
+    // Volume slider in Paramètres follows. (Android's own broadcast, not in
+    // the public API but sent on every volume change.)
+    private static final String VOLUME_CHANGED = "android.media.VOLUME_CHANGED_ACTION";
+    private final BroadcastReceiver volumeReceiver = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            if (intent.getIntExtra("android.media.EXTRA_VOLUME_STREAM_TYPE", -1) != AudioManager.STREAM_MUSIC) return;
+            AudioManager am = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+            int max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
+            int pct = max <= 0 ? 0 : Math.round(am.getStreamVolume(AudioManager.STREAM_MUSIC) * 100f / max);
+            web.evaluateJavascript("window.maosVolumeEvent && window.maosVolumeEvent(" + pct + ")", null);
+        }
+    };
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable periodicCheck = new Runnable() {
         @Override
@@ -119,6 +134,7 @@ public class MainActivity extends Activity {
         IntentFilter screen = new IntentFilter(Intent.ACTION_SCREEN_OFF);
         screen.addAction(Intent.ACTION_SCREEN_ON);
         registerReceiver(screenReceiver, screen);
+        registerReceiver(volumeReceiver, new IntentFilter(VOLUME_CHANGED));
         ((DisplayManager) getSystemService(Context.DISPLAY_SERVICE)).registerDisplayListener(castListener, handler);
         SystemSetup.apply(getPackageName());   // landscape & co, whatever happened since
         Battery.ensure();                      // charge limit script (rooted console)
@@ -224,6 +240,7 @@ public class MainActivity extends Activity {
     protected void onDestroy() {
         handler.removeCallbacks(periodicCheck);
         unregisterReceiver(screenReceiver);
+        unregisterReceiver(volumeReceiver);
         ((DisplayManager) getSystemService(Context.DISPLAY_SERVICE)).unregisterDisplayListener(castListener);
         wifi.close();
         if (web != null) web.destroy();
