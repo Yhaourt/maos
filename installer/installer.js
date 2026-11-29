@@ -73,6 +73,29 @@ if (!('usb' in navigator)) {
   $('connect').disabled = true;
 }
 
+// Diagnosis (installer.html?debug): every adb packet exchanged with the phone,
+// in the browser console and under the button.
+const DEBUG = new URLSearchParams(location.search).has('debug');
+function debug(text) {
+  console.log('[maOS installer]', text);
+  if (DEBUG) logLine('debug-log', text);
+}
+const commandName = (c) => typeof c === 'number' ? String.fromCharCode(c & 255, (c >> 8) & 255, (c >> 16) & 255, (c >>> 24) & 255) : String(c);
+function traced(connection) {
+  const readable = connection.readable.pipeThrough(new TransformStream({
+    transform(packet, out) { debug('← ' + commandName(packet.command)); out.enqueue(packet); },
+  }));
+  const tap = new TransformStream({
+    transform(chunk, out) {
+      const packet = chunk && chunk.value !== undefined ? chunk.value : chunk;   // Consumable or plain
+      debug('→ ' + commandName(packet && packet.command));
+      out.enqueue(chunk);
+    },
+  });
+  tap.readable.pipeTo(connection.writable).catch((e) => debug('écriture USB : ' + (e.message || e)));
+  return { readable, writable: tap.writable };
+}
+
 // A line under the button: what is happening, or what went wrong.
 function status(text, isError) {
   $('status').textContent = text;
@@ -85,7 +108,8 @@ $('connect').addEventListener('click', async () => {
     const device = await AdbDaemonWebUsbDeviceManager.BROWSER.requestDevice();
     if (!device) return;                // the user closed the picker
     status('Connexion au téléphone…');
-    const connection = await device.connect();
+    const connection = traced(await device.connect());
+    debug('USB ouvert : ' + (device.raw.productName || device.serial));
     // The phone asks "Allow USB debugging?" the first time: say so, and after
     // a while, why it may not show (a phone locked in kiosk mode hides it).
     status('Sur le téléphone, acceptez « Autoriser le débogage USB » (cochez « Toujours »).');
