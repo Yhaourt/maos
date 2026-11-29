@@ -14,9 +14,9 @@
   var selected = null;
   var managing = false;                // the dock's "Gérer": a tap uninstalls
 
-  M.renderShelf = function () {
+  M.renderShelf = function (fromStart) {
     var apps = M.installedApps();
-    var scroll = tilesEl.scrollLeft;    // a redraw (uninstall, profile) keeps the place
+    var scroll = fromStart ? 0 : tilesEl.scrollLeft;   // a redraw (uninstall, profile) keeps the place
     tilesEl.innerHTML = '';
     tilesEl.classList.toggle('managing', managing);
     selected = null;
@@ -109,6 +109,8 @@
     }
     clearTimeout(closeTimer);           // reopened while closing: keep it open
     openedApp = app;
+    M.markPlayed(app.id);
+    setTimeout(function () { M.renderShelf(true); }, 600);   // reordered behind the open app
     appView.classList.remove('closing');
     appView.hidden = false;
     M.sfx.open();
@@ -128,7 +130,7 @@
       return;
     }
     var res = b.launchGame(window.maosKey, app.game.core, app.game.rom, M.currentProfile().id);   // saves per profile
-    if (res === 'ok') { M.sfx.open(); M.haptic(18); return; }
+    if (res === 'ok') { M.sfx.open(); M.haptic(18); M.markPlayed(app.id); setTimeout(function () { M.renderShelf(true); }, 600); return; }   // reordered behind the game
     M.haptic(30);
     M.showToast('<span>' + (GAME_ERRORS[res] || 'Impossible de lancer <b>' + M.esc(app.name) + '</b>') + '</span>');
   }

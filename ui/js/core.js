@@ -144,7 +144,7 @@
   // ------------------------------------------------------------ Settings ----
   // Per profile.
 
-  var DEFAULTS = { sound: true, volume: 60 };   // volume: 10 to 100 %, 60 = the original level
+  var DEFAULTS = { sound: true, volume: 60, played: null };   // volume: 10 to 100 %, 60 = the original level; played: { appId: time of last launch }
   M.getSetting = function (key) { return load(profileKey(key), DEFAULTS[key]); };
   // keep: false while a slider moves (used right away, saved on release).
   M.setSetting = function (key, value, keep) {
@@ -322,7 +322,23 @@
     var a = M.appById(id);
     return !!a && (a.system || installed.indexOf(id) !== -1);
   };
-  M.installedApps = function () { return installed.map(M.appById).concat(systemApps); };
+  // Most recently launched by this profile first (like the Switch), never
+  // launched ones next in install order; system apps (the Boutique) last.
+  M.installedApps = function () {
+    var played = M.getSetting('played') || {};
+    return installed.map(function (id, i) { return { app: M.appById(id), i: i, t: played[id] || 0 }; })
+      .sort(function (a, b) { return b.t - a.t || a.i - b.i; })
+      .map(function (x) { return x.app; })
+      .concat(systemApps);
+  };
+  // An app was just launched: it moves to the front of this profile's shelf.
+  M.markPlayed = function (id) {
+    var played = {};
+    var old = M.getSetting('played') || {};
+    Object.keys(old).forEach(function (k) { if (installed.indexOf(k) !== -1) played[k] = old[k]; });   // forget uninstalled apps
+    played[id] = Date.now();
+    M.setSetting('played', played);
+  };
   M.setInstalled = function (id, yes) {
     if (!isUserApp(id)) return;
     installed = installed.filter(function (x) { return x !== id; });
