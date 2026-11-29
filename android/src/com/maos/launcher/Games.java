@@ -44,9 +44,26 @@ import org.json.JSONObject;
 class Games {
 
     static final String RETROARCH = "com.retroarch.aarch64";
-    // Settings maOS sets itself in each profile's copy.
+    // Settings maOS sets itself in each profile's copy: the profile's saves,
+    // and how a maOS console plays (one tap on the overlay's X quits to maOS,
+    // closing a game quits RetroArch, the maOS touch controls).
+    private static final String[][] MAOS_SETTINGS = {
+        { "config_save_on_exit", "false" },        // RetroArch's own settings stay the reference
+        { "quit_press_twice", "false" },
+        { "quit_on_close_content", "1" },
+        { "pause_nonactive", "true" },
+        { "video_allow_rotate", "true" },
+        { "input_overlay_enable", "true" },
+        { "input_overlay_hide_in_menu", "true" },
+        { "input_overlay", "/storage/emulated/0/maOS/overlay/maos-retropad.cfg" },
+        { "log_to_file", "true" },                 // one log per game session, to understand a crash
+        { "log_to_file_timestamp", "true" },
+        { "log_dir", "/storage/emulated/0/maOS/logs" },
+    };
     private static final String[] OWN_KEYS = {
-        "savefile_directory", "savestate_directory", "config_save_on_exit",
+        "savefile_directory", "savestate_directory", "config_save_on_exit", "quit_press_twice",
+        "quit_on_close_content", "pause_nonactive", "video_allow_rotate", "input_overlay_enable",
+        "input_overlay_hide_in_menu", "input_overlay", "log_to_file", "log_to_file_timestamp", "log_dir",
     };
 
     private final Activity activity;
@@ -138,7 +155,8 @@ class Games {
                 }
                 w.write("savefile_directory = \"" + saves.getAbsolutePath() + "\"\n");
                 w.write("savestate_directory = \"" + states.getAbsolutePath() + "\"\n");
-                w.write("config_save_on_exit = \"false\"\n");   // RetroArch's own settings stay the reference
+                for (String[] kv : MAOS_SETTINGS) w.write(kv[0] + " = \"" + kv[1] + "\"\n");
+                new File(maosDir(), "logs").mkdirs();
             }
             return out.getAbsolutePath();
         } catch (Exception e) {

@@ -59,6 +59,7 @@ public class MainActivity extends Activity {
     private Wifi wifi;
     private Games games;
     private GameDownloads downloads;
+    private RetroSetup retro;
     // Power button: maOS shows its lock screen when the screen goes off, and
     // again when it comes back on (in case the page was paused in between).
     private final BroadcastReceiver screenReceiver = new BroadcastReceiver() {
@@ -157,6 +158,9 @@ public class MainActivity extends Activity {
         wifi.prepare();
         games = new Games(this);
         // Boutique downloads: progress goes to the UI as window.maosDownloadEvent(json).
+        // Retro games set up by the console itself: progress as window.maosRetroEvent(json).
+        retro = new RetroSetup(this, json -> runOnUiThread(() -> web.evaluateJavascript(
+                "window.maosRetroEvent && window.maosRetroEvent(" + JSONObject.quote(json) + ")", null)));
         downloads = new GameDownloads(json -> runOnUiThread(() -> web.evaluateJavascript(
                 "window.maosDownloadEvent && window.maosDownloadEvent(" + JSONObject.quote(json) + ")", null)));
         games.prepare();
@@ -164,6 +168,8 @@ public class MainActivity extends Activity {
         web.loadUrl(uiUrl());
         hideSystemUi();
         handler.postDelayed(periodicCheck, FIRST_CHECK_DELAY_MS);
+        // "Jeux rétro": RetroArch, its cores and touch controls, once Wi-Fi is up.
+        handler.postDelayed(() -> retro.ensure(), FIRST_CHECK_DELAY_MS + 10000);
 
         IntentFilter screen = new IntentFilter(Intent.ACTION_SCREEN_OFF);
         screen.addAction(Intent.ACTION_SCREEN_ON);
@@ -218,6 +224,7 @@ public class MainActivity extends Activity {
         if (intent != null && intent.getBooleanExtra("maos_reload", false)) {
             intent.removeExtra("maos_reload");
             web.loadUrl(uiUrl());
+            retro.ensure();                    // the config may have turned "Jeux rétro" on
         }
     }
 
@@ -487,16 +494,7 @@ public class MainActivity extends Activity {
          */
         @JavascriptInterface
         public String getConfig() {
-            File f = new File(Games.maosDir(), "config.json");
-            if (!f.isFile() || f.length() > 256 * 1024) return "";
-            try (java.io.InputStream in = new java.io.FileInputStream(f)) {
-                byte[] b = new byte[(int) f.length()];
-                int n = 0;
-                for (int r; n < b.length && (r = in.read(b, n, b.length - n)) > 0; ) n += r;
-                return new String(b, 0, n, java.nio.charset.StandardCharsets.UTF_8);
-            } catch (Exception e) {
-                return "";
-            }
+            return Config.text();
         }
 
         /** True when a downloadable game's file is on the console. */
