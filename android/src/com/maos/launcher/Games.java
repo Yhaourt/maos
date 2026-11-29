@@ -38,7 +38,7 @@ import org.json.JSONObject;
  * whose save folders are /sdcard/maOS/saves/<profile>/, and starts RetroArch
  * with it.
  *
- * Paramètres > Sauvegardes lists a profile's files there (listSaves) and
+ * The home's manage mode (gamesheet.js) lists a profile's files there (listSaves) and
  * deletes them (deleteSave).
  */
 class Games {
