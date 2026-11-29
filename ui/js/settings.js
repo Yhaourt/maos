@@ -161,6 +161,7 @@
 
   var wifiNetworks = [];
   var wifiJoin = null;                 // { ssid } while its password is typed
+  var wifiJoining = null;              // SSID asked for, until it connects
   function wifiAvailable() { return !!(bridge && bridge.isWifiAvailable && bridge.isWifiAvailable()); }
 
   var LOCK_SMALL = '<span class="wifi-lock">' + M.ICONS.lock + '</span>';
@@ -205,6 +206,7 @@
       return;
     }
     wifiJoin = null;
+    wifiJoining = ssid;
     document.activeElement && document.activeElement.blur();   // hide the keyboard
     M.sfx.select();
     showSection('wifi');
@@ -224,11 +226,14 @@
       if (shown) showSection('wifi');
       return;
     }
-    var was = M.wifiStatus();
     M.setWifiStatus(e);
+    // "Connecté" only for a network just picked here: not for late events
+    // after "Déconnecter", nor when Android reconnects or changes band.
     if (e.error === 'wrong-password') {
+      wifiJoining = null;
       M.showToast('<span>Mot de passe <b>incorrect</b></span>');
-    } else if (e.connected && !was.connected) {
+    } else if (e.connected && e.ssid === wifiJoining) {
+      wifiJoining = null;
       M.sfx.installed();
       M.showToast('<span>Connecté à <b>' + M.esc(e.ssid) + '</b></span>');
     }
@@ -323,6 +328,7 @@
     'wifi-disconnect': function () {
       var ssid = M.wifiStatus().ssid;
       if (!bridge.disconnectWifi(window.maosKey)) return;
+      wifiJoining = null;
       M.setWifiStatus({ connected: false, ssid: '', connecting: '' });
       M.sfx.back();
       M.showToast('<span>Déconnecté de <b>' + M.esc(ssid) + '</b></span>');
