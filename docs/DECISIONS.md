@@ -4,6 +4,18 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-11-30 — Our own bricks where they make maOS; proven ones underneath
+
+**Decided:** maOS builds itself everything that makes the experience (UI,
+touch controls, pause menu, saves per profile, installer, its USB adb client)
+and reuses proven open source bricks for the deep technical layers (libretro
+cores, LibretroDroid's video/audio/input plumbing). A reused brick that
+blocks us gets replaced by our own, as `installer/adb.js` replaced the Tango
+libraries when they lost packets.
+**License:** maOS is GPL-3.0 (`LICENSE`), as LibretroDroid requires.
+**Libraries:** fetched by `tools/fetch-libs.ps1` from their official
+repositories, checked against `tools/libs.sha256`, not committed.
+
 ## 2026-11-29 — Emulators built into maOS (like Lemuroid)
 
 **Decided:** retro games run inside maOS itself, with the libretro cores

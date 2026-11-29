@@ -155,3 +155,7 @@ Full procedure, from a bare phone to a rooted console: `docs/REBUILD.md`.
 
 `phone/debloat.ps1` removes MIUI bloatware for the user (reversible with
 `-Restore`).
+
+## License
+
+maOS is free software under the GNU GPL v3 (`LICENSE`). It embeds LibretroDroid (GPL-3.0) and runs libretro cores; Inter (OFL) and the neo-retropad overlay (CC BY 4.0) keep their own licenses.

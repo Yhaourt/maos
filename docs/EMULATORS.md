@@ -1,0 +1,47 @@
+# Emulators built into maOS (plan)
+
+Decision: docs/DECISIONS.md, "Emulators built into maOS". Retro games run in
+maOS itself, with the libretro cores embedded through LibretroDroid (GPL-3.0,
+the library behind the Lemuroid app). No RetroArch.
+
+## Pieces
+
+| Piece | What | Ours or reused |
+|---|---|---|
+| Emulation, video (OpenGL), audio, input plumbing | LibretroDroid 0.14.0: `GLRetroView` (a `GLSurfaceView`) given a core, a game, a saves folder | reused (`tools/fetch-libs.ps1` → `android/libs/`) |
+| Cores | libretro's own Android builds (`fceumm`, `gambatte`, `genesis_plus_gx`), downloaded by the console into its private storage (`files/cores`, loaded from there: allowed on Android 10) | reused |
+| Game screen | `GameActivity`: the `GLRetroView` full screen, landscape, maOS's touch controls over it, pause menu (resume, save, quit) in maOS's look | **ours** |
+| Touch controls | drawn by maOS (native view, low latency), per platform layout | **ours** |
+| Saves | per profile: in-game saves (SRAM) and save states, in maOS's folder | **ours** |
+| Games folder | `Android/data/com.maos.launcher/files/` (`roms/`, `art/`, `saves/`): needs no permission on Android 10, visible over a USB cable (file transfer) | **ours** |
+| Core downloads | `RetroSetup` shrinks to "download the cores maOS needs" | **ours** |
+
+## Build (no Gradle)
+
+`build.ps1` adds the libraries: their `classes.jar` on the `javac` classpath
+and into `d8`; LibretroDroid's `jni/<abi>/liblibretrodroid.so` into the APK
+(`lib/arm64-v8a`, `lib/armeabi-v7a`: old phones may be 32-bit); the Lifecycle
+AAR's resource (`view_tree_lifecycle_owner`) linked with `--extra-packages`.
+`GLRetroView` observes a `LifecycleOwner`: `GameActivity` keeps its own
+`LifecycleRegistry` (maOS's activities are plain `Activity`s).
+
+## Steps
+
+1. Build integration: the APK builds with the libraries (size +~5 MB).
+2. Spike: `GameActivity` plays one free Game Boy game from maOS's folder, with
+   the core downloaded by the console. Measure: smooth? audio? latency?
+3. maOS touch controls and pause menu.
+4. Saves per profile (SRAM on quit, states from the pause menu).
+5. Games folder and library move to `Android/data/.../files`; old consoles'
+   `/sdcard/maOS` read once and moved.
+6. RetroArch path removed (`Games.java` launch, `RetroSetup` install part,
+   overlay), docs and installer texts updated.
+
+## Testing on the Redmi
+
+A Xiaomi console set up by QR code refuses silent installs while "MIUI
+optimization" is on (that is also what stops `adb install` without a Mi
+account). For development: Developer options › turn off "MIUI optimization",
+restart. For users, still open: how a Xiaomi QR console updates the Android
+shell itself (interface updates need no install). Candidates: Android's own
+"Install?" confirmation as a fallback, triggered from maOS.

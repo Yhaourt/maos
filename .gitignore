@@ -25,3 +25,4 @@ console/
 
 # Installer test files (the maOS APK copied from build/)
 installer/files/
+android/libs/
