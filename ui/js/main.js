@@ -11,7 +11,7 @@
   // ---------------------------------------------------------------- Dock ----
 
   var DOCK = [
-    { id: 'manage', label: 'Gérer', icon: M.ICONS.edit, action: M.toggleManaging },
+    { id: 'manage', label: 'Gérer', icon: M.ICONS.library, action: M.toggleManaging },
     { id: 'settings', label: 'Paramètres', icon: M.ICONS.settings, action: M.openSettings },
     { id: 'sleep', label: 'Veille', icon: M.ICONS.sleep, action: sleep },
   ];

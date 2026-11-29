@@ -56,7 +56,7 @@
     end.className = 'tiles-end';
     tilesEl.appendChild(end);
     tilesEl.scrollLeft = scroll;
-    if (managing) { titleEl.textContent = 'Touche un jeu pour le désinstaller'; titleEl.style.opacity = 1; }
+    if (managing) { titleEl.textContent = 'Désinstaller'; titleEl.style.opacity = 1; }
   };
 
   // Manage mode, from the dock: the same shelf, where a tap uninstalls.
@@ -69,7 +69,6 @@
     var btn = $('dock-manage');
     if (btn) {
       btn.classList.toggle('on', on);
-      btn.innerHTML = on ? M.ICONS.check : M.ICONS.edit;
       btn.setAttribute('aria-label', on ? 'Terminé' : 'Gérer');
     }
     M.renderShelf();
