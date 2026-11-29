@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Installer maOS par code QR</title>
+  <link rel="icon" href="../ui/icon.svg">
+  <link rel="stylesheet" href="installer.css">
+  <style>
+    .qr { display: flex; justify-content: center; margin: var(--s4) 0; padding: var(--s4); border-radius: var(--r-m); background: var(--surface); border: 1px solid var(--line); }
+    .qr svg { width: 320px; max-width: 100%; height: auto; }
+    .wifi { display: grid; grid-template-columns: 1fr 1fr; grid-gap: var(--s1); }
+  </style>
+</head>
+<body>
+  <!-- maOS by QR code: Android's own setup (device owner provisioning, Android 9+).
+       On a reset phone, touching the welcome screen 6 times opens a QR reader;
+       the code tells Android where to download maOS (the site's copy), how to
+       check it (its signing certificate), and optionally the Wi-Fi. Android
+       then installs maOS as the device owner, with no account, and starts it.
+       The Wi-Fi password stays in this page: the code is drawn here. -->
+  <main class="wizard">
+    <a class="brand" href="../" aria-label="maOS, accueil">
+      <svg class="logo" viewBox="0 0 40 40" aria-hidden="true"><circle class="logo-a" cx="20" cy="8" r="6"/><circle cx="8" cy="20" r="6"/><circle cx="32" cy="20" r="6"/><circle cx="20" cy="32" r="6"/></svg>
+      <span class="word">ma<b>OS</b></span>
+    </a>
+
+    <h1>Installer maOS avec un code QR</h1>
+    <p class="lead">Sans câble ni réglage : le téléphone installe maOS tout seul pendant sa première mise en route.</p>
+
+    <ol class="howto">
+      <li><b>Remettez le téléphone à zéro.</b> Tout ce qu'il contient sera effacé. Sur Xiaomi :
+        Paramètres › À propos du téléphone › Rétablir la configuration d'usine.</li>
+      <li>Sur le premier écran (« Bienvenue », le choix de la langue), <b>touchez 6 fois</b> le même endroit
+        de l'écran. Un lecteur de code QR s'ouvre (il demande parfois d'abord le Wi-Fi).</li>
+      <li><b>Scannez le code ci-dessous.</b> Le téléphone télécharge maOS et démarre dessus.</li>
+    </ol>
+
+    <p class="label">Votre Wi-Fi (facultatif : le téléphone s'y connectera tout seul)</p>
+    <div class="wifi">
+      <input class="field" id="ssid" placeholder="Nom du Wi-Fi" autocomplete="off">
+      <input class="field" id="pass" placeholder="Mot de passe" type="password" autocomplete="off">
+    </div>
+    <p class="hint">Ils restent sur cet ordinateur : le code est dessiné ici, rien n'est envoyé.</p>
+
+    <div class="qr" id="qr"></div>
+  </main>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+  <script>
+    // What Android needs (DevicePolicyManager EXTRA_PROVISIONING_*). The APK is
+    // the site's own copy (the newest maOS app, see the Pages workflow); the
+    // checksum is the SHA-256 of maOS's signing certificate (base64url), the
+    // same for every version.
+    var BASE = {
+      'android.app.extra.PROVISIONING_DEVICE_ADMIN_COMPONENT_NAME': 'com.maos.launcher/com.maos.launcher.AdminReceiver',
+      'android.app.extra.PROVISIONING_DEVICE_ADMIN_PACKAGE_DOWNLOAD_LOCATION': 'https://maattisc.github.io/maos/installer/files/maos.apk',
+      'android.app.extra.PROVISIONING_DEVICE_ADMIN_SIGNATURE_CHECKSUM': 'VXIODPfkNBgi_6NWidEz6ftqbbZ5V8Lf1i64Z0Wi5QE',
+      'android.app.extra.PROVISIONING_SKIP_ENCRYPTION': true,
+      'android.app.extra.PROVISIONING_LEAVE_ALL_SYSTEM_APPS_ENABLED': true,
+      'android.app.extra.PROVISIONING_LOCALE': 'fr_FR',
+      'android.app.extra.PROVISIONING_TIME_ZONE': 'Europe/Paris'
+    };
+    function draw() {
+      var data = Object.assign({}, BASE);
+      var ssid = document.getElementById('ssid').value.trim();
+      var pass = document.getElementById('pass').value;
+      if (ssid) {
+        data['android.app.extra.PROVISIONING_WIFI_SSID'] = ssid;
+        data['android.app.extra.PROVISIONING_WIFI_SECURITY_TYPE'] = pass ? 'WPA' : 'NONE';
+        if (pass) data['android.app.extra.PROVISIONING_WIFI_PASSWORD'] = pass;
+      }
+      qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8'];
+      var qr = qrcode(0, 'M');
+      qr.addData(JSON.stringify(data), 'Byte');
+      qr.make();
+      document.getElementById('qr').innerHTML = qr.createSvgTag({ cellSize: 6, margin: 4, scalable: true });
+    }
+    document.getElementById('ssid').addEventListener('input', draw);
+    document.getElementById('pass').addEventListener('input', draw);
+    draw();
+  </script>
+</body>
+</html>
