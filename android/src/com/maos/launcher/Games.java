@@ -67,7 +67,7 @@ class Games {
         }
     }
 
-    private static File maosDir() {
+    static File maosDir() {
         return new File(Environment.getExternalStorageDirectory(), "maOS");
     }
 
@@ -79,7 +79,7 @@ class Games {
         }
     }
 
-    private static boolean safeName(String s) {
+    static boolean safeName(String s) {
         return s != null && s.matches("[A-Za-z0-9_.()\\[\\] -]+") && !s.contains("..") && !s.startsWith(".");   // not ".", not hidden
     }
 

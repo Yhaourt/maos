@@ -58,6 +58,7 @@ public class MainActivity extends Activity {
     private Kiosk kiosk;
     private Wifi wifi;
     private Games games;
+    private GameDownloads downloads;
     // Power button: maOS shows its lock screen when the screen goes off, and
     // again when it comes back on (in case the page was paused in between).
     private final BroadcastReceiver screenReceiver = new BroadcastReceiver() {
@@ -155,6 +156,9 @@ public class MainActivity extends Activity {
                 "window.maosWifiEvent && window.maosWifiEvent(" + JSONObject.quote(json) + ")", null)));
         wifi.prepare();
         games = new Games(this);
+        // Boutique downloads: progress goes to the UI as window.maosDownloadEvent(json).
+        downloads = new GameDownloads(json -> runOnUiThread(() -> web.evaluateJavascript(
+                "window.maosDownloadEvent && window.maosDownloadEvent(" + JSONObject.quote(json) + ")", null)));
         games.prepare();
 
         web.loadUrl(uiUrl());
@@ -461,6 +465,25 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public boolean deleteSave(String key, String profile, String path) {
             return allowed(key) && games.deleteSave(profile, path);
+        }
+
+        /** True when a downloadable game's file is on the console. */
+        @JavascriptInterface
+        public boolean hasGame(String file) {
+            return downloads.has(file);
+        }
+
+        /** Download a free game from the Boutique (see GameDownloads): progress
+         *  comes as maosDownloadEvent; false when refused. */
+        @JavascriptInterface
+        public boolean downloadGame(String key, String id, String url, String file, String sha256) {
+            return allowed(key) && downloads.start(id, url, file, sha256);
+        }
+
+        /** Remove a downloaded game's file (on uninstall). */
+        @JavascriptInterface
+        public boolean deleteGame(String key, String file) {
+            return allowed(key) && downloads.delete(file);
         }
 
         // --------------------------------------------------------- Cast ----
