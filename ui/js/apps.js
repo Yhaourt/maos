@@ -15,6 +15,7 @@
 //   open         'url'   -> opens `url` full screen
 //                'soon'  -> placeholder screen
 //                'store' -> opens the Boutique page
+//                'cast'  -> opens the Diffusion page (TV)
 //                'game'  -> retro game: RetroArch starts `game.rom` (a file in
 //                           /sdcard/maOS/roms on the console) with the
 //                           `game.core` emulator (fceumm = NES...)
@@ -135,6 +136,19 @@ window.MAOS_APPS = [
       <path d="M24 29v-9a8 8 0 0 1 16 0v9" stroke="white" stroke-width="4.5" stroke-linecap="round"/>
       <circle cx="24" cy="29" r="2.6" fill="#2f8fe0"/>
       <circle cx="40" cy="29" r="2.6" fill="#2f8fe0"/>
+    </svg>`,
+  },
+  {
+    id: 'cast',
+    name: 'Diffusion',
+    category: 'Système',
+    system: true,
+    open: 'cast',                      // the console's screen on a TV (cast.js)
+    colors: ['#b18cff', '#7a55e6'],
+    icon: `<svg viewBox="0 0 40 40" fill="none">
+      <rect x="1.5" y="5" width="37" height="24" rx="5" stroke="white" stroke-width="4"/>
+      <path d="M13 36h14" stroke="white" stroke-width="4" stroke-linecap="round"/>
+      <path d="M14.5 21.5a7.5 7.5 0 0 1 11 0M10.5 17.5a13 13 0 0 1 19 0" stroke="white" stroke-width="3.2" stroke-linecap="round" opacity=".9"/>
     </svg>`,
   },
 ];

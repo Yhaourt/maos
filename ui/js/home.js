@@ -11,6 +11,7 @@
 
   var tilesEl = $('tiles');
   var titleEl = $('shelf-title');
+  var nowEl = $('now');                // bottom left: play mark + the selected app's name
   var selected = null;
   var managing = false;                // the dock's "Gérer": a tap uninstalls
 
@@ -56,7 +57,8 @@
     end.className = 'tiles-end';
     tilesEl.appendChild(end);
     tilesEl.scrollLeft = scroll;
-    if (managing) { titleEl.textContent = 'Désinstaller'; titleEl.style.opacity = 1; }
+    nowEl.classList.toggle('no-play', managing);
+    if (managing) { titleEl.textContent = 'Désinstaller'; nowEl.style.opacity = 1; }
   };
 
   // Manage mode, from the dock: the same shelf, where a tap uninstalls.
@@ -79,10 +81,14 @@
     if (selected) selected.classList.remove('selected');
     selected = tile;
     tile.classList.add('selected');
-    titleEl.style.opacity = 0;
-    setTimeout(function () { titleEl.textContent = name; titleEl.style.opacity = 1; }, 120);
+    nowEl.style.opacity = 0;
+    setTimeout(function () { titleEl.textContent = name; nowEl.style.opacity = 1; }, 120);
     if (!silent) { M.sfx.select(); M.haptic(10); }
   }
+  // The play mark opens the selected app, like a second tap on its tile.
+  $('now-play').addEventListener('click', function () {
+    if (selected && !managing) selected.click();
+  });
 
   // ------------------------------------------------------------ App view ----
   // Opens above everything, growing from the element that was tapped.
@@ -93,6 +99,7 @@
 
   M.openApp = function (app, fromEl) {
     if (app.open === 'store') { M.haptic(18); M.openStore(); return; }
+    if (app.open === 'cast') { M.haptic(18); M.openCast(); return; }
     if (app.open === 'game') { launchGame(app); return; }
     if (app.open === 'url' && M.needsWifi()) return;   // web apps (Elon) need Wi-Fi
     var r = fromEl.getBoundingClientRect();

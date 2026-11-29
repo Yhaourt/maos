@@ -34,11 +34,18 @@
     </header>
 
     <section class="shelf">
-      <h1 class="shelf-title" id="shelf-title">&nbsp;</h1>
       <div class="tiles" id="tiles" role="listbox" aria-label="Applications"></div>
     </section>
 
-    <nav class="dock" id="dock" aria-label="Menu"></nav>
+    <!-- Bottom row: the selected app's name (with a play mark) on the left,
+         the dock on the right -->
+    <footer class="home-foot">
+      <div class="now" id="now">
+        <button class="now-play" id="now-play" aria-label="Lancer"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></svg></button>
+        <h1 class="shelf-title" id="shelf-title">&nbsp;</h1>
+      </div>
+      <nav class="dock" id="dock" aria-label="Menu"></nav>
+    </footer>
   </main>
 
   <!-- Opened app -->
@@ -57,6 +64,15 @@
       <h1>Boutique</h1>
     </header>
     <div class="page-scroll" id="store-content"></div>
+  </section>
+
+  <!-- Diffusion: the console's screen on a TV (Miracast) -->
+  <section id="cast" class="page" hidden aria-label="Diffusion">
+    <header class="page-bar">
+      <button class="back-btn" id="cast-back" aria-label="Retour"></button>
+      <h1>Diffusion</h1>
+    </header>
+    <div class="page-scroll" id="cast-content"></div>
   </section>
 
   <!-- Settings: a full page, sections on the left, content on the right -->
@@ -103,6 +119,7 @@
   <script src="js/core.js"></script>
   <script src="js/home.js"></script>
   <script src="js/store.js"></script>
+  <script src="js/cast.js"></script>
   <script src="js/profiles.js"></script>
   <script src="js/settings.js"></script>
   <script src="js/main.js"></script>

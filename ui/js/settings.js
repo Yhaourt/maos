@@ -20,7 +20,9 @@
   function updateLabel(u) {
     switch (u.state) {
       case 'checking': return 'Recherche…';
-      case 'downloading': return 'Téléchargement de la version ' + u.version + '…';
+      // message "système": the Android shell (rooted console), not the interface
+      case 'downloading': return 'Téléchargement ' + (u.message === 'système' ? 'du système ' : 'de la version ') + u.version + '…';
+      case 'installing': return 'Installation du système ' + u.version + '… maOS va redémarrer';
       case 'ready':                  // downloaded: running once maOS restarts
         return u.version === M.VERSION ? 'À jour' : 'Version ' + u.version + ' prête';
       case 'up-to-date': return 'À jour';
@@ -59,9 +61,12 @@
         (M.currentProfile().admin ? '<button class="pill-btn" data-action="add-profile">Ajouter un profil</button>' : '');   // only the admin adds profiles
     } },
     { id: 'wifi', label: 'Wi-Fi', render: function () { return renderWifi(); } },
-    { id: 'screen', label: 'Écran', render: function () {
+    // Screen and sound together: brightness, auto sleep, interface sounds.
+    { id: 'screen', label: 'Écran et son', render: function () {
       var b = M.getBrightness();
       var pct = Math.round((b === null ? 0.7 : b) * 100);   // the phone's own level is unknown: start at 70 %
+      var on = M.getSetting('sound');
+      var vol = M.getSetting('volume');
       return '<div class="row slider-row"><span>Luminosité</span>' +
         '<span class="slider-wrap">' + SUN.small +
           '<input class="slider" type="range" data-input="brightness" min="' + Math.round(M.BRIGHTNESS_MIN * 100) + '" max="100" step="1" ' +
@@ -75,20 +80,7 @@
               (min ? min + ' min' : 'Jamais') + '</button>';
           }).join('') +
         '</span></div>' +
-        // Screen mirroring to a TV (Miracast): Android's own list picks or stops it.
-        // Stopping is done right here (shell 0.4.11+), without the list.
-        (bridge && bridge.openCast
-          ? (castDisplay() && bridge.stopCast
-              ? '<div class="row"><span>Télévision</span><span class="row-value">' + M.esc(castDisplay()) + '</span></div>' +
-                '<div class="row row-button" data-action="cast-stop"><span>Diffusion</span><span class="row-value">Arrêter</span></div>'
-              : '<div class="row row-button" data-action="cast"><span>Télévision</span><span class="row-value">' +
-                  (castDisplay() ? M.esc(castDisplay()) : castSearching ? 'Recherche…' : 'Diffuser') + '</span></div>')
-          : '');
-    } },
-    { id: 'sound', label: 'Son', render: function () {
-      var on = M.getSetting('sound');
-      var vol = M.getSetting('volume');
-      return '<div class="row"><span>Sons de l\'interface</span>' +
+        '<div class="row"><span>Sons de l\'interface</span>' +
         '<button class="switch' + (on ? ' on' : '') + '" data-action="toggle-sound" role="switch" aria-checked="' + on + '"><span></span></button></div>' +
         (on
           ? '<div class="row slider-row"><span>Volume</span>' +
@@ -100,10 +92,20 @@
           : '');
     } },
     { id: 'updates', label: 'Système', render: function () {
+      var limit = rooted() && bridge.getChargeLimit ? bridge.getChargeLimit() : -1;
       return '<div class="row"><span>Version</span><span class="row-value">' + M.VERSION + '</span></div>' +
         (bridge && bridge.checkForUpdate
           ? '<div class="row"><span>État</span><span class="row-value" id="update-state">' + M.esc(updateLabel(lastUpdate)) + '</span></div>' +
             '<div class="row row-button" data-action="check-update"><span>Mise à jour</span><span class="row-value">Vérifier</span></div>'
+          : '') +
+        // Battery care: always plugged in, the battery stops charging at 80 %.
+        (limit >= 0
+          ? '<div class="row"><span>Limiter la charge à ' + (limit || 80) + ' %</span>' +
+              '<button class="switch' + (limit > 0 ? ' on' : '') + '" data-action="toggle-charge" role="switch" aria-checked="' + (limit > 0) + '"><span></span></button></div>'
+          : '') +
+        (rooted() && bridge.power
+          ? '<div class="row row-button" data-action="power" data-what="reboot"><span>Console</span><span class="row-value">Redémarrer</span></div>' +
+            '<div class="row row-button" data-action="power" data-what="off"><span>Console</span><span class="row-value">Éteindre</span></div>'
           : '');
     } },
     { id: 'maintenance', label: 'Maintenance', admin: true, render: function () {
@@ -253,48 +255,36 @@
   function kioskAvailable() { return !!(bridge && bridge.isKioskAvailable && bridge.isKioskAvailable()); }
   function kioskPaused() { return kioskAvailable() && bridge.isKioskPaused(); }
 
-  // ------------------------------------------------------------- Cast ----
-  // The shell opens Android's screen mirroring list, inside maOS (the
-  // kiosk lets it in); back comes home. The TV's name shows once it mirrors.
+  // ------------------------------------------------------------ Root ----
+  // The rooted console (shell 0.4.14+) adds the battery limit and the power
+  // rows to Système. The TV moved to its own app: Diffusion (cast.js).
 
-  function castDisplay() { return bridge && bridge.getCastDisplay ? bridge.getCastDisplay() : ''; }
+  function rooted() { return !!(bridge && bridge.isRooted && bridge.isRooted()); }
 
-  // Rooted console (shell 0.4.12+): maOS connects the TV itself and opens
-  // Android's list only when it has to choose between several new TVs.
-  function castDirect() { return !!(bridge && bridge.canCastDirect && bridge.canCastDirect()); }
-  var castSearching = false;
-
-  window.maosCastEvent = function (type) {
-    if (castSearching && type !== 'change') {
-      castSearching = false;
-      if (type === 'none') M.showToast('<span>Aucune <b>télévision</b> trouvée</span>');
-      else if (type.indexOf('connected') !== 0) bridge.openCast(window.maosKey);   // choose, or failed: Android's list
-      if (!page.hidden && currentSection === 'screen') showSection('screen');
-      return;
-    }
-    if (type === 'error') { M.showToast('<span>La diffusion n\'est pas disponible</span>'); return; }
-    var name = castDisplay();
-    if (name) M.showToast('<span>Diffusion sur <b>' + M.esc(name) + '</b></span>');
-    if (!page.hidden && currentSection === 'screen') showSection('screen');
-  };
+  // Power: asked once more in a toast, the console really goes off.
+  function confirmPower(what) {
+    var off = what === 'off';
+    M.showToast('<span>' + (off ? 'Éteindre' : 'Redémarrer') + ' la <b>console</b> ?</span>' +
+      '<button class="toast-btn" id="toast-power">' + (off ? 'Éteindre' : 'Redémarrer') + '</button>');
+    $('toast-power').addEventListener('click', function () {
+      M.hideToast();
+      M.sfx.back();
+      bridge.power(window.maosKey, what);
+    });
+  }
 
   var ACTIONS = {
-    'cast': function () {
-      if (castSearching) return;
-      M.sfx.select();
+    'toggle-charge': function (btn) {
+      var on = !btn.classList.contains('on');
+      if (!bridge.setChargeLimit(window.maosKey, on ? 80 : 0)) return;
+      btn.classList.toggle('on', on);
+      btn.setAttribute('aria-checked', on);
       M.haptic(10);
-      if (castDirect() && bridge.castDirect(window.maosKey)) {
-        castSearching = true;
-        showSection('screen');
-        return;
-      }
-      bridge.openCast(window.maosKey);
+      M.sfx.toggle();
     },
-    'cast-stop': function () {
-      if (!bridge.stopCast(window.maosKey)) return;
-      M.sfx.back();
-      M.haptic(10);
-      M.showToast('<span>Diffusion <b>arrêtée</b></span>');   // the row updates on the shell's event
+    'power': function (row) {
+      M.sfx.select();
+      confirmPower(row.getAttribute('data-what'));
     },
     'edit-profile': function (row) {
       M.sfx.select();
@@ -328,7 +318,7 @@
       btn.setAttribute('aria-checked', on);
       M.haptic(10);
       M.sfx.toggle();
-      setTimeout(function () { showSection('sound'); }, 220);   // show or hide the volume, after the switch animates
+      setTimeout(function () { showSection('screen'); }, 220);   // show or hide the volume, after the switch animates
     },
     'wifi-pick': function (row) {
       var ssid = row.getAttribute('data-ssid');

@@ -49,7 +49,10 @@
     for (var i = 0; i < dots.length; i++) dots[i].classList.toggle('on', i < n);
   }
 
-  function sleep() {
+  // On the rooted console (shell 0.4.14+) sleep really turns the screen off;
+  // the power button then brings back the lock screen (like the Switch).
+  // `screenStays`: the screen just came on (power button), keep it on.
+  function sleep(screenStays) {
     clearTimeout(idleTimer);
     clearTimeout(tapTimer);
     setTaps(0);
@@ -57,6 +60,9 @@
     sleepEl.classList.remove('unlocking');
     sleepEl.hidden = false;
     if (bridge && bridge.setBrightness) bridge.setBrightness(0.02);
+    if (screenStays !== true && bridge && bridge.power && bridge.isRooted && bridge.isRooted()) {
+      bridge.power(window.maosKey, 'screen');
+    }
   }
 
   function showLock() {
@@ -130,7 +136,7 @@
   // the lock screen, even over an open app.
   function lockNow() {
     if (unlocking) return;
-    sleep();
+    sleep(true);
     showLock();
     idleTimer = setTimeout(sleep, 10000);
   }
@@ -220,6 +226,7 @@
     if (M.isAppOpen()) { M.closeApp(); return; }
     if (M.isProfilesOpen()) { M.profilesBack(); return; }
     if (M.isStoreOpen()) { M.storeBack(); return; }
+    if (M.isCastOpen()) { M.closeCast(); return; }
     if (M.isManaging()) { M.setManaging(false); return; }
     if (M.isSettingsOpen()) { M.closeSettings(); }
   };

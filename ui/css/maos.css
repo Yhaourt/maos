@@ -207,13 +207,44 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   min-width: 0;
   min-height: 0;
 }
+/* Bottom row: the selected app on the left (play mark + name), dock on the right. */
+.home-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-width: 0;
+}
+.now {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  margin-left: var(--m);
+  transition: opacity 0.25s var(--ease);
+}
+.now-play {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 7.6vh;
+  height: 7.6vh;
+  margin-right: 1.8vw;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff;
+}
+.now-play svg { width: 55%; height: 55%; margin-left: 8%; }   /* a triangle looks centred a bit right */
+.now.no-play .now-play { display: none; }   /* manage mode: just the title */
 .shelf-title {
-  margin: 0 var(--m) 0.6vh;
+  margin: 0;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   font-size: 5.2vh;
   font-weight: 500;
   letter-spacing: -0.02em;
   color: var(--text);
-  transition: opacity 0.25s var(--ease);
 }
 /* Full-bleed scroller: its padding gives the ring and the shadows room, so
    nothing is clipped; the first tile still lines up with the margin. */
@@ -273,7 +304,8 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .dock {
   display: flex;
   justify-content: flex-end;
-  padding: 0 var(--m);
+  flex: none;
+  padding: 0 var(--m) 0 3vw;
 }
 .dock > * + * { margin-left: var(--gap); }
 .dock-btn {
@@ -992,3 +1024,9 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .field-with-btn { display: flex; align-items: center; margin-bottom: 5vh; }
 .field-with-btn .text-field { flex: 1; margin-bottom: 0; }
 .field-with-btn .row-btn { margin-left: 1.6vw; }
+
+/* ---------------------------------------------------------- Diffusion ---- */
+
+#cast-content .row { padding-right: 0; }
+.cast-hint { margin: 3vh 0 0; color: var(--text-3); font-size: 3.3vh; }
+.cast-hint b { color: var(--text-2); font-weight: 500; }
