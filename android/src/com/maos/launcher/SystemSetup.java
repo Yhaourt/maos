@@ -78,6 +78,25 @@ final class SystemSetup {
         Root.runAsync(on ? "portrait" : "landscape", on ? PORTRAIT : LANDSCAPE);
     }
 
+    /**
+     * Uninstall: back to a normal phone. Portrait and auto-rotate again; as
+     * root, the frozen apps back and the battery script gone (charging on).
+     */
+    static void undo(Context ctx) {
+        ContentResolver cr = ctx.getContentResolver();
+        put(() -> Settings.System.putInt(cr, Settings.System.USER_ROTATION, 0), "rotation");
+        put(() -> Settings.System.putInt(cr, Settings.System.ACCELEROMETER_ROTATION, 1), "rotation");
+        java.util.List<String> all = new java.util.ArrayList<>();
+        all.add("wm set-fix-to-user-rotation default");
+        for (String p : FROZEN) all.add("pm enable " + p + " >/dev/null 2>&1");
+        all.add("kill $(cat /data/adb/maos/battery.pid 2>/dev/null) 2>/dev/null");
+        all.add("rm -rf /data/adb/service.d/maos-battery.sh /data/adb/maos");
+        all.add("B=/sys/class/power_supply/battery; [ -e $B/charging_enabled ] && echo 1 > $B/charging_enabled; " +
+                "[ -e $B/input_suspend ] && echo 0 > $B/input_suspend");
+        all.add("true");
+        Root.runAsync("undo", all.toArray(new String[0]));
+    }
+
     /** Without root: Android's own settings, if the installer allowed maOS to change them. */
     private static void settings(Context ctx, int rotation) {
         ContentResolver cr = ctx.getContentResolver();

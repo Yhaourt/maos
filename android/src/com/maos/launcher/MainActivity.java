@@ -226,6 +226,15 @@ public class MainActivity extends Activity {
             web.loadUrl(uiUrl());
             retro.ensure();                    // the config may have turned "Jeux rétro" on
         }
+        // The maOS installer is uninstalling maOS: undo the kiosk and, on a
+        // rooted console, what maOS set as root (battery script, frozen apps),
+        // before it removes the device owner and maOS itself.
+        //   adb shell am start -n com.maos.launcher/.MainActivity --ez maos_uninstall true
+        if (intent != null && intent.getBooleanExtra("maos_uninstall", false)) {
+            intent.removeExtra("maos_uninstall");
+            kiosk.release();
+            SystemSetup.undo(this);
+        }
     }
 
     /** Updated UI in private storage if present, otherwise the one shipped in the APK. */

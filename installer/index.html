@@ -63,6 +63,19 @@
       <div class="actions">
         <button class="btn primary" id="install">Installer maOS</button>
       </div>
+
+      <!-- Back to a normal phone (shown when maOS is on it). -->
+      <div class="uninstall" id="uninstall-box" hidden>
+        <h2>Désinstaller maOS</h2>
+        <p class="hint">Le téléphone redevient un téléphone normal. Les profils de maOS sont effacés.</p>
+        <label class="module"><input type="checkbox" id="keep-files" checked><span><b>Garder les jeux et les sauvegardes</b>
+          Le dossier maOS reste sur le téléphone, pour une prochaine installation</span></label>
+        <label class="module"><input type="checkbox" id="lighten-restore" checked><span><b>Remettre les applis retirées</b>
+          Celles que l'allègement avait retirées</span></label>
+        <label class="module"><input type="checkbox" id="remove-retroarch"><span><b>Retirer aussi RetroArch</b>
+          L'émulateur des jeux rétro</span></label>
+        <div class="actions"><button class="btn danger" id="uninstall">Désinstaller maOS</button></div>
+      </div>
     </section>
 
     <!-- 3. Install -->

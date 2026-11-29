@@ -138,6 +138,7 @@ async function readPhone() {
   // Lighten the phone: offered when maOS knows this brand's preinstalled apps.
   $('lighten-row').hidden = !BLOAT[phone.brand];
   $('lighten').checked = !!BLOAT[phone.brand];
+  $('uninstall-box').hidden = !phone.maos;     // maOS is on it: offer to remove it
   $('apps').innerHTML = '';
   (config.apps || []).forEach(addAppRow);
 }
@@ -215,8 +216,16 @@ $('install').addEventListener('click', async () => {
     }],
     ['Démarrage de maOS', () => sh(`am start -n ${PKG}/.MainActivity --ez maos_reload true`)],
   ];
+  const failed = await runSteps(steps);
+  $('install-title').textContent = failed ? 'L\'installation s\'est arrêtée' : 'maOS est installé';
+  $('to-games').hidden = failed || !config.modules.retro;
+});
+
+// Runs [label, async fn] steps one after the other on the progress screen;
+// true if one failed (it stops there).
+async function runSteps(steps) {
   $('log').innerHTML = '';
-  let failed = false;
+  $('bar').style.width = '0';
   for (let i = 0; i < steps.length; i++) {
     const [label, run] = steps[i];
     const li = logLine('log', label + '…');
@@ -227,13 +236,58 @@ $('install').addEventListener('click', async () => {
     } catch (e) {
       li.textContent = label + ' : ' + (e.message || e);
       li.className = 'err';
-      failed = true;
-      break;
+      return true;
     }
     $('bar').style.width = Math.round((i + 1) / steps.length * 100) + '%';
   }
-  $('install-title').textContent = failed ? 'L\'installation s\'est arrêtée' : 'maOS est installé';
-  $('to-games').hidden = failed || !config.modules.retro;
+  return false;
+}
+
+// ----------------------------------------------------------- Uninstall ----
+// Back to a normal phone: maOS undoes its kiosk (and, as root, its battery
+// script and frozen apps), then the device owner, maOS, and what the user
+// chose go. The phone's own home screen comes back.
+
+$('uninstall').addEventListener('click', async () => {
+  const keepFiles = $('keep-files').checked;
+  if (!confirm('Désinstaller maOS de ce téléphone ?' +
+    (keepFiles ? '' : '\n\nVos jeux et vos sauvegardes seront supprimés.') +
+    '\nLes profils de maOS seront effacés.')) return;
+  show('step-install');
+  $('install-title').textContent = 'Désinstallation…';
+  $('to-games').hidden = true;
+  const restore = $('lighten-restore').checked && BLOAT[phone.brand];
+  const steps = [
+    ['maOS rend la main', async () => {
+      await sh(`am start -n ${PKG}/.MainActivity --ez maos_uninstall true`);
+      await new Promise((r) => setTimeout(r, 4000));   // its kiosk released, root changes undone
+    }],
+    ['Fin du verrouillage', async () => {
+      if (phone.owner) await sh(`dpm remove-active-admin ${PKG}/.AdminReceiver`);
+    }],
+    ['Écran d\'accueil du téléphone', () => sh([
+      'pm unhide com.miui.home >/dev/null 2>&1',
+      'settings put system accelerometer_rotation 1',
+      'settings put system user_rotation 0',
+      'wm set-fix-to-user-rotation default',
+      'true',
+    ].join('; '))],
+    ['Retour des applis retirées', async () => {
+      if (restore) await sh(restore.map((p) => `cmd package install-existing ${p} >/dev/null 2>&1`).join('; ') + '; true');
+    }],
+    ['Retrait de RetroArch', async () => {
+      if ($('remove-retroarch').checked) await sh(`pm uninstall ${RETROARCH} >/dev/null 2>&1; true`);
+    }],
+    ['Désinstallation de maOS', async () => {
+      const out = await sh(`pm uninstall ${PKG}`);
+      if (out.indexOf('Success') === -1) throw new Error(out || 'refusée');
+    }],
+    ['Jeux et sauvegardes', async () => {
+      if (!keepFiles) await sh(`rm -rf ${MAOS_DIR}`);
+    }],
+  ];
+  const failed = await runSteps(steps);
+  $('install-title').textContent = failed ? 'La désinstallation s\'est arrêtée' : 'Le téléphone est redevenu un téléphone';
 });
 
 $('to-games').addEventListener('click', () => show('step-games'));

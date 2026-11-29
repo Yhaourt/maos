@@ -68,6 +68,25 @@ class Kiosk {
         if (!isLocked()) activity.startLockTask();
     }
 
+    /**
+     * Uninstall (the maOS installer, "Désinstaller"): undo everything the kiosk
+     * set, so the phone is a phone again once maOS is gone: lock released,
+     * status bar and lock screen back, the phone's own home screen shown and
+     * preferred again. The installer then removes the device owner.
+     */
+    void release() {
+        paused = true;                           // never locked again by this run
+        if (!isOwner()) return;
+        if (isLocked()) activity.stopLockTask();
+        dpm.setLockTaskPackages(admin, new String[0]);
+        dpm.setStatusBarDisabled(admin, false);
+        dpm.setKeyguardDisabled(admin, false);
+        dpm.clearPackagePersistentPreferredActivities(admin, activity.getPackageName());
+        try {
+            dpm.setApplicationHidden(admin, "com.miui.home", false);
+        } catch (Exception e) { /* not on this phone */ }
+    }
+
     /** Maintenance: unlock until resume() or the next start of maOS. */
     void pause() {
         paused = true;

@@ -99,3 +99,7 @@ h2 { margin: var(--s4) 0 var(--s2); color: var(--text-3); font-size: 13px; font-
 .drop .btn { margin-top: var(--s2); }
 .status { min-height: 24px; margin: var(--s2) 0 0; color: var(--text-2); }
 .status.error { color: #b13a3a; }
+.uninstall { margin-top: var(--s5); padding-top: var(--s3); border-top: 1px solid var(--line); }
+.uninstall .module + .module { margin-top: var(--s1); }
+.btn.danger { border-color: transparent; background: var(--danger); color: #fff; font-weight: 600; }
+.btn.danger:hover { filter: brightness(0.95); }
