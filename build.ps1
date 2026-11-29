@@ -99,6 +99,9 @@ if ($Install) {
   Run 'adb' @('shell', 'cmd', 'package', 'set-home-activity', "$pkg/.MainActivity")
   # Wi-Fi in maOS: seeing network names needs the location permission and location on.
   Run 'adb' @('shell', 'pm', 'grant', $pkg, 'android.permission.ACCESS_FINE_LOCATION')
+  # Games: each profile's RetroArch settings and saves live in /sdcard/maOS.
+  Run 'adb' @('shell', 'pm', 'grant', $pkg, 'android.permission.READ_EXTERNAL_STORAGE')
+  Run 'adb' @('shell', 'pm', 'grant', $pkg, 'android.permission.WRITE_EXTERNAL_STORAGE')
   Run 'adb' @('shell', 'settings', 'put', 'secure', 'location_mode', '3')
   # Games (RetroArch) follow the system rotation: landscape, like maOS.
   Run 'adb' @('shell', 'settings', 'put', 'system', 'accelerometer_rotation', '0')

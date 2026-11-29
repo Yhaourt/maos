@@ -106,6 +106,7 @@ public class MainActivity extends Activity {
                 "window.maosWifiEvent && window.maosWifiEvent(" + JSONObject.quote(json) + ")", null)));
         wifi.prepare();
         games = new Games(this);
+        games.prepare();
 
         web.loadUrl(uiUrl());
         hideSystemUi();
@@ -309,17 +310,17 @@ public class MainActivity extends Activity {
 
         /** "ok", "no-retroarch" or "no-rom" (see Games.java). */
         @JavascriptInterface
-        public String checkGame(String core, String rom) {
-            return games.check(core, rom);
+        public String checkGame(String core, String rom, String profile) {
+            return games.check(core, rom, profile);
         }
 
-        /** Start a retro game in RetroArch; same answers as checkGame. */
+        /** Start a retro game in RetroArch, with the profile's own saves; same answers as checkGame. */
         @JavascriptInterface
-        public String launchGame(String key, String core, String rom) {
+        public String launchGame(String key, String core, String rom, String profile) {
             if (!allowed(key)) return "denied";
-            String status = games.check(core, rom);
+            String status = games.check(core, rom, profile);
             if (!"ok".equals(status)) return status;
-            runOnUiThread(() -> games.launch(core, rom));
+            runOnUiThread(() -> games.launch(core, rom, profile));
             return "ok";
         }
 
