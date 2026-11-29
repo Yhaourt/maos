@@ -26,6 +26,9 @@ concurrency:
 
 jobs:
   build:
+    # Interface releases (vX.Y.Z) change nothing here: only maOS app ones do.
+    # (The github-pages environment allows main and shell-v* tags.)
+    if: github.event_name != 'release' || startsWith(github.event.release.tag_name, 'shell-v')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
