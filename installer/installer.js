@@ -86,18 +86,21 @@ $('start').addEventListener('click', () => show('step-prepare'));
 
 const HOWTO = {
   xiaomi: [
+    'Connectez le téléphone à votre <b>Wi-Fi</b> (Paramètres › Wi-Fi) : la console en aura besoin, et elle le gardera.',
     'Sur le téléphone, ouvrez <b>Paramètres › À propos du téléphone</b>, puis touchez <b>7 fois</b> « Version MIUI » (ou « Version de HyperOS »), jusqu\'au message « Vous êtes maintenant développeur ».',
     'Revenez à <b>Paramètres › Paramètres supplémentaires › Options pour les développeurs</b>.',
     'Activez <b>Débogage USB</b>, puis <b>Installer via USB</b> s\'il est là.',
     'Branchez le téléphone à l\'ordinateur avec son câble.',
   ],
   samsung: [
+    'Connectez le téléphone à votre <b>Wi-Fi</b> (Paramètres › Wi-Fi) : la console en aura besoin, et elle le gardera.',
     'Sur le téléphone, ouvrez <b>Paramètres › À propos du téléphone › Informations sur le logiciel</b>, puis touchez <b>7 fois</b> « Numéro de version ».',
     'Revenez à <b>Paramètres › Options de développement</b> (tout en bas).',
     'Activez <b>Débogage USB</b>.',
     'Branchez le téléphone à l\'ordinateur avec son câble.',
   ],
   other: [
+    'Connectez le téléphone à votre <b>Wi-Fi</b> (Paramètres › Wi-Fi) : la console en aura besoin, et elle le gardera.',
     'Sur le téléphone, ouvrez <b>Paramètres › À propos du téléphone</b>, puis touchez <b>7 fois</b> « Numéro de build ».',
     'Revenez à <b>Paramètres › Système › Options pour les développeurs</b>.',
     'Activez <b>Débogage USB</b>.',
@@ -326,7 +329,11 @@ async function install() {
       }
       phone.owner = true;
     }],
-    ['Démarrage de la console', () => sh(`am start -n ${PKG}/.MainActivity --ez maos_reload true`)],
+    ['Démarrage de la console', async () => {
+      await sh(`am start -n ${PKG}/.MainActivity --ez maos_reload true`);
+      // Online? The console finishes by itself (games): it needs internet.
+      phone.online = (await sh('ping -c 1 -W 3 1.1.1.1 >/dev/null 2>&1 && echo yes')) === 'yes';
+    }],
   ];
   const done = (failed) => {
     $('ask').hidden = true;
@@ -338,7 +345,13 @@ async function install() {
     phone.maos = phone.maos || 'installé';
     $('install-title').textContent = 'C\'est prêt !';
     $('install-lead').textContent = repair ? 'maOS est comme neuf.'
-      : 'La console démarre. Sur la console, connectez-la au Wi-Fi : elle finit de se préparer toute seule.';
+      : 'La console démarre, et finit de se préparer toute seule en quelques minutes.';
+    if (!phone.online) {
+      // The one thing left to do, where it is done.
+      $('ask').textContent = 'Dernière étape, sur la console : ouvrez Paramètres › Wi-Fi et choisissez votre réseau. ' +
+        'Elle a besoin d\'internet pour finir de se préparer.';
+      $('ask').hidden = false;
+    }
     $('to-games').hidden = !config.modules || !config.modules.retro;
   };
   done(await runSteps(steps, 0, done));

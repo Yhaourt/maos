@@ -94,6 +94,29 @@ final class RetroSetup {
         return false;
     }
 
+    private boolean online() {
+        android.net.ConnectivityManager cm = (android.net.ConnectivityManager) activity.getSystemService(Context.CONNECTIVITY_SERVICE);
+        if (cm == null) return true;
+        android.net.NetworkCapabilities caps = cm.getNetworkCapabilities(cm.getActiveNetwork());
+        return caps != null && caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET);
+    }
+
+    private boolean waiting;
+
+    /** The setup starts by itself once the console is connected. */
+    private void whenOnline() {
+        if (waiting) return;
+        android.net.ConnectivityManager cm = (android.net.ConnectivityManager) activity.getSystemService(Context.CONNECTIVITY_SERVICE);
+        if (cm == null) return;
+        waiting = true;
+        cm.registerDefaultNetworkCallback(new android.net.ConnectivityManager.NetworkCallback() {
+            @Override
+            public void onAvailable(android.net.Network network) {
+                handler.postDelayed(RetroSetup.this::ensure, 3000);   // let it settle
+            }
+        });
+    }
+
     /** Busy setting up (a game cannot start yet). */
     boolean busy() {
         return running;
@@ -103,6 +126,11 @@ final class RetroSetup {
      *  down) is tried again by itself: after 1, 2, 4... up to 30 minutes. */
     void ensure() {
         if (running || !needed()) return;
+        if (!online()) {                         // no Wi-Fi yet: say so once, go on when it comes
+            event("offline", -1, null);
+            whenOnline();
+            return;
+        }
         running = true;
         new Thread(() -> {
             try {

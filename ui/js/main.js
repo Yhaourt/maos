@@ -253,9 +253,17 @@
     if (e.state === 'done') {
       shownStep = -1;
       M.showToast('<span>Les <b>jeux rétro</b> sont prêts</span>');
-    } else if (e.state === 'error') {
+    } else if (e.state === 'offline') {
+      // Just installed, not connected yet: the games finish getting ready by
+      // themselves once it is.
       shownStep = -1;
-      M.showToast('<span>Jeux rétro : ' + M.esc(e.message || 'installation impossible') + '</span>');
+      M.showToast('<span>Connectez la console au <b>Wi-Fi</b> pour finir de préparer les jeux</span>' +
+        '<button class="toast-btn" id="toast-retro-wifi">Wi-Fi</button>', true);
+      M.$('toast-retro-wifi').addEventListener('click', function () { M.hideToast(); M.openSettings('wifi'); });
+    } else if (e.state === 'error') {
+      // The details go to /sdcard/maOS/logs/setup.log; the setup tries again by itself.
+      shownStep = -1;
+      M.showToast('<span>La préparation des jeux reprendra toute seule</span>');
     } else {
       var label = e.state === 'cores' ? 'Préparation des consoles' : 'Installation des jeux rétro';
       var step = Math.floor((e.percent || 0) / 10);
