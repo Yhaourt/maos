@@ -28,7 +28,9 @@
       tile.setAttribute('aria-label', (managing && !app.system ? 'Désinstaller ' : '') + app.name);
       tile.style.background = M.gradient(app);
       tile.innerHTML = '<span class="tile-icon">' + app.icon + '</span>' + M.appArt(app) +
-        (managing && !app.system ? '<span class="remove-badge" aria-hidden="true"></span>' : '');
+        // Manage mode: games open their sheet (saves, uninstall): a blue "..." badge;
+        // other apps uninstall at once: the red "-" badge.
+        (managing && !app.system ? '<span class="remove-badge' + (app.open === 'game' ? ' manage' : '') + '" aria-hidden="true"></span>' : '');
       tile.addEventListener('click', function () {
         if (managing) {
           if (app.system) M.showToast('<span><b>' + M.esc(app.name) + '</b> fait partie de maOS</span>');

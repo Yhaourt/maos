@@ -828,6 +828,14 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   transform: translate(-50%, -50%);
 }
 @keyframes badge-in { from { opacity: 0; transform: scale(0.5); } }
+/* Games: three dots on blue ("more"), their sheet opens. */
+.remove-badge.manage { background: var(--accent); }
+.remove-badge.manage::after {
+  width: 0.75vh;
+  height: 0.75vh;
+  border-radius: 50%;
+  box-shadow: -1.25vh 0 0 #fff, 1.25vh 0 0 #fff;
+}
 
 
 
@@ -1076,3 +1084,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .sheet-list .row { padding-right: 0; }
 .sheet-uninstall { align-self: flex-end; margin-top: 3vh; }
 .pill-btn.confirm { background: #ef5a5a; border-color: transparent; color: #fff; }   /* second tap deletes */
+
+/* Top bar: the maOS logo, then the profile chip. */
+.topbar-left { display: flex; align-items: center; }
+.topbar-logo { width: 6.4vh; height: 6.4vh; margin-right: 2.4vw; }   /* as tall as the avatar */
