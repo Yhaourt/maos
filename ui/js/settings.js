@@ -64,7 +64,9 @@
     // Screen and sound together: brightness, auto sleep, interface sounds.
     { id: 'screen', label: 'Écran et son', render: function () {
       var b = M.getBrightness();
-      var pct = Math.round((b === null ? 0.7 : b) * 100);   // the phone's own level is unknown: start at 70 %
+      // Not chosen yet: start from the phone's own level (shell 0.4.19+), else 70 %.
+      if (b === null) b = bridge && bridge.getSystemBrightness ? Math.max(M.BRIGHTNESS_MIN, bridge.getSystemBrightness()) : 0.7;
+      var pct = Math.round(b * 100);
       var on = M.getSetting('sound');
       // The phone's volume (games too) goes down to silence; the interface
       // sounds' own volume (older shells) stops at 10 %.
