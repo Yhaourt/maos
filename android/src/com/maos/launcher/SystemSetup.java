@@ -1,5 +1,7 @@
 package com.maos.launcher;
 
+import android.util.Log;
+
 /**
  * The console's system settings, re-applied by maOS at every start so that a
  * restart or an Android reset never undoes them. build.ps1 sets the same ones
@@ -7,19 +9,30 @@ package com.maos.launcher;
  * these settings are out of reach of an app).
  *
  *   - landscape, fixed: games follow it, and screens that ask for portrait
- *     (Android's Cast list, its settings) stay landscape too
+ *     (Android's Cast list) stay landscape too
  *   - wireless display on: maOS can connect the TV (see CastHelper)
  *   - location on: needed to see Wi-Fi network names
  *   - location and storage permissions for maOS (Wi-Fi, games)
+ *
+ * Maintenance (the Android settings, admin only) goes back to portrait: those
+ * screens are made for it, and fill the screen that way.
  */
 final class SystemSetup {
 
     private SystemSetup() { }
 
-    private static final String[] COMMANDS = {
+    private static final String[] LANDSCAPE = {
         "settings put system accelerometer_rotation 0",
         "settings put system user_rotation 1",
         "wm set-fix-to-user-rotation enabled",
+    };
+
+    private static final String[] PORTRAIT = {
+        "wm set-fix-to-user-rotation disabled",
+        "settings put system user_rotation 0",
+    };
+
+    private static final String[] OTHERS = {
         "settings put global wifi_display_on 1",
         "settings put secure location_mode 3",
         "pm grant %1$s android.permission.ACCESS_FINE_LOCATION",
@@ -27,19 +40,60 @@ final class SystemSetup {
         "pm grant %1$s android.permission.WRITE_EXTERNAL_STORAGE",
     };
 
-    /** In the background: one root shell runs them all (nothing if not rooted). */
-    static void apply(final String pkg) {
-        new Thread(() -> {
+    // Phone apps a console never uses, frozen so they stop running in the
+    // background (memory for the games). The keyboard (Facemoji), the Magisk
+    // file picker (documentsui), Google services and MIUI's power and audio
+    // services stay. Undo one: adb shell pm enable <package>
+    private static final String[] FROZEN = {
+        "com.android.vending",               // Play Store (no account)
+        "com.android.camera",
+        "com.android.htmlviewer",
+        "com.xiaomi.finddevice",
+        "com.miui.cloudservice",
+        "com.xiaomi.xmsf",                   // Xiaomi push
+        "com.xiaomi.xmsfkeeper",
+        "com.xiaomi.simactivate.service",
+        "com.xiaomi.mircs",
+    };
+
+    /** Everything, at maOS start. */
+    static void apply(String pkg) {
+        java.util.List<String> all = new java.util.ArrayList<>(java.util.Arrays.asList(LANDSCAPE));
+        for (String c : OTHERS) all.add(String.format(c, pkg));
+        for (String p : FROZEN) all.add("pm disable-user --user 0 " + p + " >/dev/null 2>&1");
+        Root.runAsync("system setup", all.toArray(new String[0]));
+    }
+
+    /** Maintenance on: portrait; off: fixed landscape again. */
+    static void maintenance(boolean on) {
+        Root.runAsync(on ? "portrait" : "landscape", on ? PORTRAIT : LANDSCAPE);
+    }
+
+    /** Runs shell commands as root (Magisk). Without root, nothing happens. */
+    static final class Root {
+        private Root() { }
+
+        static void runAsync(final String what, final String... commands) {
+            new Thread(() -> run(what, commands)).start();
+        }
+
+        /** Blocking; returns the output, or null when root is unavailable. */
+        static String run(String what, String... commands) {
             StringBuilder script = new StringBuilder();
-            for (String c : COMMANDS) script.append(String.format(c, pkg)).append(" 2>/dev/null\n");
+            for (String c : commands) script.append(c).append('\n');
             try {
                 Process p = Runtime.getRuntime().exec(new String[] { "su", "-c", script.toString() });
-                java.io.InputStream out = p.getInputStream();
-                while (out.read() != -1) { /* drain: su stops if its output is closed */ }
-                android.util.Log.i("maOS", "system setup: su exit " + p.waitFor());
+                java.io.InputStream in = p.getInputStream();
+                java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+                byte[] buf = new byte[4096];
+                for (int n; (n = in.read(buf)) != -1; ) out.write(buf, 0, n);   // drain: su stops if its output is closed
+                int code = p.waitFor();
+                Log.i("maOS", what + ": su exit " + code);
+                return out.toString("UTF-8");
             } catch (Exception e) {
-                android.util.Log.i("maOS", "system setup skipped (not rooted): " + e);
+                Log.i("maOS", what + " skipped (not rooted): " + e);
+                return null;
             }
-        }).start();
+        }
     }
 }

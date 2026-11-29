@@ -114,6 +114,10 @@ final class Updater {
                     bestVersion = v;
                 }
             }
+            // The Android shell first (rooted console): installing it restarts maOS,
+            // which then checks again and gets the UI.
+            if (updateShell(releases, token)) return;
+
             String installed = installedVersion();
             if (best == null || compare(bestVersion, installed) <= 0) {
                 status("up-to-date", installed, null);
@@ -130,13 +134,65 @@ final class Updater {
             if (assetUrl == null) throw new IOException("la version " + bestVersion + " n'a pas de fichier maos-ui-*.zip");
 
             status("downloading", bestVersion, null);
-            File zip = download(assetUrl, token);
+            File zip = download(assetUrl, token, "maos-update.zip");
             install(zip);
             zip.delete();
             status("ready", installedVersion(), null);
         } catch (Exception e) {
             status("error", null, e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName());
         }
+    }
+
+    // ------------------------------------------------------------- Shell ----
+    // The Android shell (this app) has its own releases: tag "shell-vX.Y.Z"
+    // with an asset "maos-shell-X.Y.Z.apk" (build.ps1 -Publish). On a rooted
+    // console maOS installs it itself, no USB needed; Android checks it is
+    // signed with the same key. Without root, it waits for build.ps1 -Install.
+
+    static final String SHELL_TAG_PREFIX = "shell-v";
+
+    private String shellVersion() {
+        try {
+            return ctx.getPackageManager().getPackageInfo(ctx.getPackageName(), 0).versionName;
+        } catch (Exception e) {
+            return "0.0.0";
+        }
+    }
+
+    /** True when a newer shell is being installed (maOS is about to restart). */
+    private boolean updateShell(JSONArray releases, String token) throws Exception {
+        JSONObject best = null;
+        String bestVersion = shellVersion();
+        for (int i = 0; i < releases.length(); i++) {
+            JSONObject r = releases.getJSONObject(i);
+            String tag = r.optString("tag_name", "");
+            if (r.optBoolean("draft") || r.optBoolean("prerelease") || !tag.startsWith(SHELL_TAG_PREFIX)) continue;
+            String v = tag.substring(SHELL_TAG_PREFIX.length());
+            if (compare(v, bestVersion) > 0) {
+                best = r;
+                bestVersion = v;
+            }
+        }
+        if (best == null) return false;
+        String assetUrl = null;
+        JSONArray assets = best.getJSONArray("assets");
+        for (int i = 0; i < assets.length(); i++) {
+            JSONObject a = assets.getJSONObject(i);
+            String name = a.optString("name");
+            if (name.startsWith("maos-shell-") && name.endsWith(".apk")) assetUrl = a.getString("url");
+        }
+        if (assetUrl == null || SystemSetup.Root.run("root check", "id") == null) return false;   // no apk, or not rooted
+
+        status("downloading", bestVersion, "système");
+        File apk = download(assetUrl, token, "maos-shell.apk");
+        // Readable by the installer (root's "pm" reads the file itself).
+        apk.setReadable(true, false);
+        ctx.getCacheDir().setExecutable(true, false);
+        status("installing", bestVersion, "système");
+        String out = SystemSetup.Root.run("shell update", "pm install -r -t '" + apk.getAbsolutePath() + "' 2>&1");
+        // On success maOS is killed and restarted by Android before getting here.
+        apk.delete();
+        throw new IOException("installation du système refusée" + (out != null ? " : " + out.trim() : ""));
     }
 
     // ----------------------------------------------------------- Network ----
@@ -160,7 +216,7 @@ final class Updater {
      * GitHub answers an asset download with a redirect to its storage. The
      * redirect is followed by hand so the GitHub key is not sent there.
      */
-    private File download(String assetUrl, String token) throws IOException {
+    private File download(String assetUrl, String token, String fileName) throws IOException {
         HttpURLConnection c = (HttpURLConnection) new URL(assetUrl).openConnection();
         c.setInstanceFollowRedirects(false);
         c.setConnectTimeout(15000);
@@ -182,7 +238,7 @@ final class Updater {
         } else {
             throw new IOException("téléchargement refusé (HTTP " + code + ")");
         }
-        File out = new File(ctx.getCacheDir(), "maos-update.zip");
+        File out = new File(ctx.getCacheDir(), fileName);
         try (InputStream src = in; OutputStream dst = new FileOutputStream(out)) {
             copy(src, dst);
         }

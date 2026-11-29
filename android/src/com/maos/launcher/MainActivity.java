@@ -120,6 +120,7 @@ public class MainActivity extends Activity {
         registerReceiver(screenReceiver, screen);
         ((DisplayManager) getSystemService(Context.DISPLAY_SERVICE)).registerDisplayListener(castListener, handler);
         SystemSetup.apply(getPackageName());   // landscape & co, whatever happened since
+        Battery.ensure();                      // charge limit script (rooted console)
     }
 
     // A TV joins or leaves (screen mirroring): tell the page.
@@ -379,37 +380,72 @@ public class MainActivity extends Activity {
             return true;
         }
 
-        /** True when the console is rooted: maOS can connect the TV itself. */
+        // ---------------------------------------------------- Root only ----
+        // A rooted console (Magisk) lets maOS do what Android keeps for the
+        // system. Answers of slow ones come as maosRootEvent(type, text).
+
+        /** True when the console is rooted. */
         @JavascriptInterface
-        public boolean canCastDirect() {
+        public boolean isRooted() {
             for (String p : new String[] { "/sbin/su", "/system/bin/su", "/system/xbin/su" }) {
                 if (new File(p).exists()) return true;
             }
             return false;
         }
 
-        /** Connect the TV without Android's list (root, see CastHelper). The
-         *  answer comes as maosCastEvent("connected <name>" / "none" / "choose" / "error ..."). */
-        @JavascriptInterface
-        public boolean castDirect(String key) {
-            if (!allowed(key)) return false;
+        private void rootEvent(String type, String text) {
+            runOnUiThread(() -> web.evaluateJavascript("window.maosRootEvent && window.maosRootEvent("
+                    + JSONObject.quote(type) + "," + JSONObject.quote(text == null ? "" : text) + ")", null));
+        }
+
+        /** CastHelper (see there) as root, its one-line answer as event `type`. */
+        private void castHelper(String type, String args) {
             final String apk = getPackageCodePath();
             new Thread(() -> {
-                String line;
-                try {
-                    Process p = Runtime.getRuntime().exec(new String[] { "su", "-c",
-                            "CLASSPATH=" + apk + " app_process /system/bin com.maos.launcher.CastHelper" });
-                    java.io.BufferedReader out = new java.io.BufferedReader(new java.io.InputStreamReader(p.getInputStream()));
-                    line = out.readLine();
-                    p.waitFor();
-                } catch (Exception e) {
-                    line = null;
-                }
-                final String result = line == null ? "error" : line;
-                runOnUiThread(() -> web.evaluateJavascript(
-                        "window.maosCastEvent && window.maosCastEvent(" + JSONObject.quote(result) + ")", null));
+                String out = SystemSetup.Root.run("cast " + type,
+                        "CLASSPATH=" + apk + " app_process /system/bin com.maos.launcher.CastHelper " + args);
+                rootEvent(type, out == null ? "error not rooted" : out.trim());
             }).start();
+        }
+
+        /** TVs around (about 6 s): event "cast-scan" with a JSON list. */
+        @JavascriptInterface
+        public boolean castScan(String key) {
+            if (!allowed(key)) return false;
+            castHelper("cast-scan", "scan");
             return true;
+        }
+
+        /** Connect one TV: event "cast-connect" ("connected <name>", "none", "error ..."). */
+        @JavascriptInterface
+        public boolean castConnect(String key, String address) {
+            if (!allowed(key) || address == null || !address.matches("[0-9a-fA-F:]{11,17}")) return false;
+            castHelper("cast-connect", "connect " + address);
+            return true;
+        }
+
+        /** "off" (shut down), "reboot", or "screen" (real sleep: the screen goes
+         *  off, the power button brings back the lock screen). */
+        @JavascriptInterface
+        public boolean power(String key, String what) {
+            if (!allowed(key)) return false;
+            final String cmd = "off".equals(what) ? "svc power shutdown"
+                    : "reboot".equals(what) ? "svc power reboot"
+                    : "screen".equals(what) ? "input keyevent 223" : null;   // 223: KEYCODE_SLEEP
+            if (cmd == null) return false;
+            SystemSetup.Root.runAsync("power " + what, cmd);
+            return true;
+        }
+
+        /** Battery charge limit in %, 0 = off, -1 = unavailable. */
+        @JavascriptInterface
+        public int getChargeLimit() {
+            return Battery.limit();
+        }
+
+        @JavascriptInterface
+        public boolean setChargeLimit(String key, int percent) {
+            return allowed(key) && Battery.setLimit(percent);
         }
 
         /** Stop mirroring, right from maOS (Android lets any app end it). */

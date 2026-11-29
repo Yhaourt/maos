@@ -13,7 +13,12 @@
 # with no account (Google, Xiaomi...). Undo from the PC:
 #   adb shell dpm remove-active-admin com.maos.launcher/.AdminReceiver
 
-param([switch]$Install, [switch]$Kiosk)
+#
+# -Publish puts the APK on GitHub as release "shell-v<versionName>" (asset
+# maos-shell-<versionName>.apk): rooted consoles install it by themselves,
+# no USB needed. Commit android/ first (the tag points at HEAD).
+
+param([switch]$Install, [switch]$Kiosk, [switch]$Publish)
 
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
@@ -91,6 +96,20 @@ Run "$bt\apksigner.bat" @('verify', "$out\maos.apk")
 
 $size = [math]::Round((Get-Item "$out\maos.apk").Length / 1KB)
 Write-Host "Built $out\maos.apk ($size KB)" -ForegroundColor Green
+
+if ($Publish) {
+  $version = ([xml](Get-Content "$root\android\AndroidManifest.xml")).manifest.versionName
+  $tag = "shell-v$version"
+  if (git -C $root status --porcelain -- android) { throw 'android/ has uncommitted changes: commit them first.' }
+  if (git -C $root tag --list $tag) { throw "$tag already exists: raise versionName in AndroidManifest.xml." }
+  Step "Publishing $tag on GitHub"
+  $asset = "$out\maos-shell-$version.apk"
+  Copy-Item "$out\maos.apk" $asset
+  Run 'git' @('-C', $root, 'tag', '-a', $tag, '-m', "maOS shell $version")
+  Run 'git' @('-C', $root, 'push', 'origin', $tag)
+  Run 'gh' @('release', 'create', $tag, $asset, '--repo', 'Yhaourt/maos', '--title', "maOS shell $version",
+    '--notes', 'Android shell: rooted consoles install it by themselves.', '--latest=false')
+}
 
 if ($Install) {
   Step 'Installing on the phone'
