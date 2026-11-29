@@ -1,6 +1,6 @@
 // installer.js: the maOS installer. Talks to the phone from the browser over
-// WebUSB with the Tango libraries (ya-webadb, MIT), loaded from a CDN at
-// fixed versions: no build step, nothing to install.
+// WebUSB with its own small adb client (adb.js): no library, no build step,
+// nothing to install.
 //
 // What it does, like build.ps1 -Install -Kiosk and tools/games.ps1:
 //   install maOS (files/maos.apk), make it the home screen and, if wanted, the
@@ -8,9 +8,7 @@
 //   apps, game names); copy the user's games to /sdcard/maOS/roms.
 // See docs/INSTALLER.md.
 
-import { Adb, AdbDaemonTransport } from '@yume-chan/adb';
-import { AdbDaemonWebUsbDeviceManager } from '@yume-chan/adb-daemon-webusb';
-import AdbWebCredentialStore from '@yume-chan/adb-credential-web';
+import { AdbDevice } from './adb.js';
 
 const PKG = 'com.maos.launcher';
 const RETROARCH = 'com.retroarch.aarch64';
@@ -23,25 +21,15 @@ const show = (id) => {
   window.scrollTo(0, 0);
 };
 
-let adb = null;                       // the connected phone
+let adb = null;                       // the connected phone (AdbDevice)
 let phone = {};                       // what we learnt about it
 let config = {};                      // the console's config.json (read, then written)
 
 // ------------------------------------------------------------- Helpers ----
 
 // One shell command (run by the phone's shell), its output as text.
-async function sh(command) {
-  return (await adb.subprocess.noneProtocol.spawnWaitText([command])).trim();
-}
-
-async function push(blob, path) {
-  const sync = await adb.sync();
-  try {
-    await sync.write({ filename: path, file: blob.stream() });
-  } finally {
-    await sync.dispose();
-  }
-}
+const sh = (command) => adb.shell(command);
+const push = (blob, path) => adb.push(blob, path);
 
 // "Super Mario Bros. (Europe) (Rev 1).nes" -> "Super Mario Bros."
 function cleanName(fileName) {
@@ -73,74 +61,12 @@ if (!('usb' in navigator)) {
   $('connect').disabled = true;
 }
 
-// Diagnosis (installer.html?debug): every adb packet exchanged with the phone,
+// Diagnosis (installer/?debug): every adb message exchanged with the phone,
 // in the browser console and under the button.
 const DEBUG = new URLSearchParams(location.search).has('debug');
 function debug(text) {
   console.log('[maOS installer]', text);
   if (DEBUG) logLine('debug-log', text);
-}
-const commandName = (c) => typeof c === 'number' ? String.fromCharCode(c & 255, (c >> 8) & 255, (c >> 16) & 255, (c >>> 24) & 255) : String(c);
-function traced(connection) {
-  const readable = connection.readable.pipeThrough(new TransformStream({
-    transform(packet, out) { debug('← ' + commandName(packet.command)); out.enqueue(packet); },
-  }));
-  const tap = new TransformStream({
-    transform(chunk, out) {
-      const packet = chunk && chunk.value !== undefined ? chunk.value : chunk;   // Consumable or plain
-      debug('→ ' + commandName(packet && packet.command));
-      out.enqueue(chunk);
-    },
-  });
-  tap.readable.pipeTo(connection.writable).catch((e) => debug('écriture USB : ' + (e.message || e)));
-  return { readable, writable: tap.writable };
-}
-
-// Diagnosis: talk to the phone over raw WebUSB, no library: send adb's CNXN
-// packet by hand and wait for its answer. Tells a USB/driver problem from a
-// library one.
-async function rawUsbTest() {
-  const usb = await navigator.usb.requestDevice({ filters: [{ classCode: 0xff, subclassCode: 0x42, protocolCode: 1 }] });
-  debug('test brut : ' + usb.productName);
-  await usb.open();
-  if (!usb.configuration) await usb.selectConfiguration(1);
-  let iface = null, alt = null;
-  for (const i of usb.configuration.interfaces) {
-    for (const a of i.alternates) {
-      if (a.interfaceClass === 0xff && a.interfaceSubclass === 0x42 && a.interfaceProtocol === 1) { iface = i; alt = a; }
-    }
-  }
-  if (!iface) throw new Error('aucune interface adb');
-  await usb.claimInterface(iface.interfaceNumber);
-  if (iface.alternates.length > 1) await usb.selectAlternateInterface(iface.interfaceNumber, alt.alternateSetting);
-  const outEp = alt.endpoints.find((e) => e.direction === 'out' && e.type === 'bulk');
-  const inEp = alt.endpoints.find((e) => e.direction === 'in' && e.type === 'bulk');
-  debug(`interface ${iface.interfaceNumber}, sortie ${outEp && outEp.endpointNumber}, entrée ${inEp && inEp.endpointNumber}, paquet ${outEp && outEp.packetSize}`);
-  // CNXN, version 0x01000001, max payload 1 MiB, "host::\0"
-  const payload = new TextEncoder().encode('host::\0');
-  const header = new DataView(new ArrayBuffer(24));
-  const CNXN = 0x4e584e43;
-  let sum = 0; for (const b of payload) sum += b;
-  [CNXN, 0x01000001, 1024 * 1024, payload.length, sum, (CNXN ^ 0xffffffff) >>> 0].forEach((v, i) => header.setUint32(i * 4, v >>> 0, true));
-  const t1 = await usb.transferOut(outEp.endpointNumber, header.buffer);
-  debug('en-tête envoyé : ' + t1.status + ' ' + t1.bytesWritten + ' octets');
-  const t2 = await usb.transferOut(outEp.endpointNumber, payload);
-  debug('contenu envoyé : ' + t2.status + ' ' + t2.bytesWritten + ' octets');
-  const reply = await Promise.race([
-    usb.transferIn(inEp.endpointNumber, 64 * 1024),
-    new Promise((_, no) => setTimeout(() => no(new Error('pas de réponse en 8 s')), 8000)),
-  ]);
-  const cmd = reply.data && reply.data.byteLength >= 4 ? commandName(reply.data.getUint32(0, true)) : '?';
-  debug('réponse : ' + reply.status + ', ' + (reply.data ? reply.data.byteLength : 0) + ' octets, commande ' + cmd);
-  await usb.close();
-}
-if (DEBUG) {
-  const b = document.createElement('button');
-  b.className = 'btn';
-  b.textContent = 'Test USB brut';
-  b.style.marginLeft = '8px';
-  b.addEventListener('click', () => rawUsbTest().catch((e) => debug('test brut : ' + (e.message || e))));
-  document.getElementById('connect').after(b);
 }
 
 // A line under the button: what is happening, or what went wrong.
@@ -151,35 +77,27 @@ function status(text, isError) {
 
 $('connect').addEventListener('click', async () => {
   $('connect').disabled = true;
-  try {
-    const device = await AdbDaemonWebUsbDeviceManager.BROWSER.requestDevice();
-    if (!device) return;                // the user closed the picker
-    status('Connexion au téléphone…');
-    const connection = traced(await device.connect());
-    debug('USB ouvert : ' + (device.raw.productName || device.serial));
-    // The phone asks "Allow USB debugging?" the first time: say so, and after
-    // a while, why it may not show (a phone locked in kiosk mode hides it).
+  // The phone asks "Allow USB debugging?" the first time: say so, and after a
+  // while, why it may not show (a phone locked in kiosk mode hides it).
+  let slow = null;
+  const prompt = () => {
     status('Sur le téléphone, acceptez « Autoriser le débogage USB » (cochez « Toujours »).');
-    const slow = setTimeout(() => status('Rien ne s\'affiche sur le téléphone ? S\'il est déjà verrouillé sur maOS, ' +
-      'passez-le d\'abord en mode maintenance (Paramètres › Maintenance › Basculer), puis recommencez.', true), 15000);
-    let transport;
-    try {
-      transport = await AdbDaemonTransport.authenticate({
-        serial: device.serial,
-        connection,
-        credentialStore: new AdbWebCredentialStore('maOS'),
-      });
-    } finally {
-      clearTimeout(slow);
-    }
+    slow = setTimeout(() => status('Rien ne s\'affiche sur le téléphone ? S\'il est déjà verrouillé sur maOS, ' +
+      'passez-le d\'abord en mode maintenance (Paramètres › Maintenance › Basculer), puis recommencez.', true), 20000);
+  };
+  try {
+    status('Connexion au téléphone…');
+    adb = await AdbDevice.request(debug, prompt);
+    clearTimeout(slow);
     status('Lecture du téléphone…');
-    adb = new Adb(transport);
     await readPhone();
     show('step-phone');
     status('');
   } catch (e) {
+    clearTimeout(slow);
     console.error(e);
-    status('Connexion impossible : ' + (e.message || e) + '. Vérifiez le câble et le débogage USB, ' +
+    if (e && e.name === 'NotFoundError') status('');      // the user closed Chrome's list
+    else status('Connexion impossible : ' + (e.message || e) + '. Vérifiez le câble et le débogage USB, ' +
       'et fermez tout autre outil Android (adb) sur l\'ordinateur.', true);
   } finally {
     $('connect').disabled = false;
