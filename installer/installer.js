@@ -216,17 +216,23 @@ $('install').addEventListener('click', async () => {
     }],
     ['Démarrage de maOS', () => sh(`am start -n ${PKG}/.MainActivity --ez maos_reload true`)],
   ];
-  const failed = await runSteps(steps);
-  $('install-title').textContent = failed ? 'L\'installation s\'est arrêtée' : 'maOS est installé';
-  $('to-games').hidden = failed || !config.modules.retro;
+  const done = (failed) => {
+    $('install-title').textContent = failed ? 'L\'installation s\'est arrêtée' : 'maOS est installé';
+    $('to-games').hidden = failed || !config.modules.retro;
+  };
+  done(await runSteps(steps, 0, done));
 });
 
 // Runs [label, async fn] steps one after the other on the progress screen;
-// true if one failed (it stops there).
-async function runSteps(steps) {
-  $('log').innerHTML = '';
-  $('bar').style.width = '0';
-  for (let i = 0; i < steps.length; i++) {
+// true if one failed (it stops there). Every step can run twice: when the
+// cable drops, "Rebrancher et reprendre" reconnects and goes on from the
+// step that stopped (done() is then called with the final result).
+let resumeRun = null;
+async function runSteps(steps, from, done) {
+  from = from || 0;
+  $('resume').hidden = $('resume-hint').hidden = true;
+  if (!from) { $('log').innerHTML = ''; $('bar').style.width = '0'; }
+  for (let i = from; i < steps.length; i++) {
     const [label, run] = steps[i];
     const li = logLine('log', label + '…');
     try {
@@ -234,14 +240,36 @@ async function runSteps(steps) {
       li.textContent = label;
       li.className = 'ok';
     } catch (e) {
-      li.textContent = label + ' : ' + (e.message || e);
+      const lost = e && (e.name === 'NetworkError' || /transfer|disconnected|No device selected|device was/i.test(e.message || ''));
+      li.textContent = label + ' : ' + (lost ? 'le lien avec le téléphone s\'est coupé' : (e.message || e));
       li.className = 'err';
+      if (lost) {
+        resumeRun = async () => {
+          li.remove();
+          if (done) done(await runSteps(steps, i, done));
+        };
+        $('resume').hidden = $('resume-hint').hidden = false;
+      }
       return true;
     }
     $('bar').style.width = Math.round((i + 1) / steps.length * 100) + '%';
   }
   return false;
 }
+
+$('resume').addEventListener('click', async () => {
+  $('resume').disabled = true;
+  try {
+    if (adb) await adb.close();
+    adb = await AdbDevice.reconnect(debug, () => {});
+    await resumeRun();
+  } catch (e) {
+    console.error(e);
+    $('resume-hint').textContent = 'Le téléphone ne répond pas encore (' + (e.message || e) + '). Rebranchez le câble, puis réessayez.';
+  } finally {
+    $('resume').disabled = false;
+  }
+});
 
 // ----------------------------------------------------------- Uninstall ----
 // Back to a normal phone: maOS undoes its kiosk (and, as root, its battery
@@ -286,8 +314,10 @@ $('uninstall').addEventListener('click', async () => {
       if (!keepFiles) await sh(`rm -rf ${MAOS_DIR}`);
     }],
   ];
-  const failed = await runSteps(steps);
-  $('install-title').textContent = failed ? 'La désinstallation s\'est arrêtée' : 'Le téléphone est redevenu un téléphone';
+  const done = (failed) => {
+    $('install-title').textContent = failed ? 'La désinstallation s\'est arrêtée' : 'Le téléphone est redevenu un téléphone';
+  };
+  done(await runSteps(steps, 0, done));
 });
 
 $('to-games').addEventListener('click', () => show('step-games'));

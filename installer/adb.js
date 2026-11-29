@@ -115,6 +115,18 @@ export class AdbDevice {
     return device;
   }
 
+  // The same phone again after the cable dropped: Chrome already allowed it,
+  // so no list to pick from (the list only if it is not plugged in yet).
+  static async reconnect(log, onPrompt) {
+    const known = (await navigator.usb.getDevices()).filter((d) =>
+      d.configuration && d.configuration.interfaces.some((i) => i.alternates.some((a) =>
+        a.interfaceClass === ADB_FILTER.classCode && a.interfaceSubclass === ADB_FILTER.subclassCode)));
+    if (!known.length) return AdbDevice.request(log, onPrompt);
+    const device = new AdbDevice(known[0], log);
+    await device.connect(onPrompt);
+    return device;
+  }
+
   async open() {
     await this.usb.open();
     if (!this.usb.configuration) await this.usb.selectConfiguration(1);
