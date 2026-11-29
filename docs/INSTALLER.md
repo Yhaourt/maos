@@ -1,0 +1,54 @@
+# maOS Installer (design)
+
+Goal: anyone, even non-technical, turns an old Android phone into a maOS
+console. Open source, no server.
+
+## Decisions
+
+- **Format: a web page** (GitHub Pages, static), talking to the phone over
+  **WebUSB** (adb protocol in the browser, e.g. the ya-webadb / Tango
+  library). Nothing to install; Windows, macOS, Linux, ChromeOS. Needs Chrome
+  or Edge. Some Windows + Xiaomi setups need a USB driver: the page explains.
+- **Modules offered**: Jeux rétro (RetroArch, cores, maOS touch overlay,
+  sending your own games), Jeux gratuits (Boutique homebrews), Applis perso
+  (your own web apps: name, address, colour), Diffusion télé.
+- **Root: an advanced, optional section** with a per-brand unlock guide. The
+  base install (maOS, kiosk, games) never needs root or an unlocked
+  bootloader. Xiaomi unlocking needs Mi Unlock (cannot be automated).
+
+## Wizard
+
+1. Welcome: what the phone becomes, what is needed (cable, 15 min).
+2. Prepare the phone: developer options, USB debugging, remove accounts
+   (illustrated per brand).
+3. Connect: detect the phone, check Android version, model, accounts left.
+4. Choose: profiles (names, colours), admin code, modules, Wi-Fi (optional).
+5. Install: maOS APK, RetroArch if chosen, device owner (kiosk), settings.
+6. Games: drag ROMs onto the page; platform from the extension, cleaned
+   name, pushed to `/sdcard/maOS/roms`. Usable again later to add games.
+7. Advanced (optional): root and power-user options.
+
+## What maOS needs first
+
+1. **Configuration instead of code**: the installer writes
+   `/sdcard/maOS/config.json` (modules, profiles, custom apps); maOS reads it
+   at start. Nothing household-specific stays in `ui/js/apps.js` (Elon's
+   address becomes a custom app in the config).
+2. **Automatic game library**: maOS lists the games found in
+   `/sdcard/maOS/roms` (platform from the extension, name from the file,
+   box art if present). The built-in catalog keeps only the free Boutique
+   games and maOS's own apps.
+3. **Public repository and unsigned-token updates** before anyone else
+   installs it (today: private repo + read-only token).
+
+## Order
+
+1. maOS prerequisites above (useful on their own).
+2. Minimal installer: detect, install maOS, kiosk, send games. Tested on the
+   current console, then on the spare phone.
+3. Polish: illustrated per-brand guides, advanced section.
+
+## Existing scripts it replaces
+
+`build.ps1 -Install -Kiosk`, `tools/setup-retroarch.ps1`, `tools/games.ps1`,
+`tools/root.ps1` do these steps today from a Windows PC with adb.
