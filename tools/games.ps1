@@ -10,7 +10,8 @@
 #       (/sdcard/maOS/roms and /sdcard/maOS/art) and removes there what is
 #       no longer here
 #   powershell -ExecutionPolicy Bypass -File tools/games.ps1 -Rename "Legend of Zelda, The (Europe).nes" -Id zelda
-#       renames a file dropped in roms/ (or art/) to the rule (zelda.nes)
+#       renames a file dropped in roms/ (or art/) to the rule (zelda.nes); a
+#       .zip holding one game is extracted under that name, then deleted
 #
 # The console must be plugged in over USB (adb).
 
@@ -28,7 +29,27 @@ if ($Rename) {
   if ($Id -notmatch '^[a-z0-9-]+$') { throw "-Id must be the game's id from ui/js/apps.js, in lowercase (e.g. zelda)" }
   $file = @('roms', 'art') | ForEach-Object { Join-Path (Join-Path $root $_) $Rename } | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
   if (-not $file) { throw "Not found in roms/ or art/: $Rename" }
-  $target = Join-Path (Split-Path $file -Parent) ($Id + [System.IO.Path]::GetExtension($file).ToLower())
+  $dir = Split-Path $file -Parent
+
+  # A .zip holding one game: extract it under the right name, then delete the zip.
+  if ([System.IO.Path]::GetExtension($file).ToLower() -eq '.zip') {
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $zip = [System.IO.Compression.ZipFile]::OpenRead($file)
+    try {
+      $entries = @($zip.Entries | Where-Object { $_.Name -and $_.Name -notmatch '\.(zip|txt|nfo)$' })
+      if ($entries.Count -ne 1) { throw "The zip holds $($entries.Count) game files; extract the right one by hand: $($entries.Name -join ', ')" }
+      $target = Join-Path $dir ($Id + [System.IO.Path]::GetExtension($entries[0].Name).ToLower())
+      if (Test-Path -LiteralPath $target) { throw "Already exists: $target" }
+      [System.IO.Compression.ZipFileExtensions]::ExtractToFile($entries[0], $target)
+    } finally {
+      $zip.Dispose()
+    }
+    Remove-Item -LiteralPath $file
+    Write-Host "  $Rename -> $(Split-Path $target -Leaf) (zip deleted)" -ForegroundColor Green
+    exit 0
+  }
+
+  $target = Join-Path $dir ($Id + [System.IO.Path]::GetExtension($file).ToLower())
   if (Test-Path -LiteralPath $target) { throw "Already exists: $target" }
   Move-Item -LiteralPath $file $target
   Write-Host "  $Rename -> $(Split-Path $target -Leaf)" -ForegroundColor Green
