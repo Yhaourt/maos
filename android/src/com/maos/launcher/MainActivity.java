@@ -10,6 +10,7 @@ import android.hardware.display.DisplayManager;
 import android.media.AudioManager;
 import android.media.MediaRouter;
 import android.net.ConnectivityManager;
+import android.net.Network;
 import android.net.NetworkCapabilities;
 import android.net.wifi.WifiManager;
 import android.os.BatteryManager;
@@ -175,10 +176,26 @@ public class MainActivity extends Activity {
         screen.addAction(Intent.ACTION_SCREEN_ON);
         registerReceiver(screenReceiver, screen);
         registerReceiver(volumeReceiver, new IntentFilter(VOLUME_CHANGED));
+        // Connected (just installed and put on Wi-Fi, or back after a cut):
+        // look for updates and finish preparing the games now, not hours later.
+        ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+        if (cm != null) cm.registerDefaultNetworkCallback(networkCallback);
         ((DisplayManager) getSystemService(Context.DISPLAY_SERVICE)).registerDisplayListener(castListener, handler);
         SystemSetup.apply(this);               // landscape & co, whatever happened since
         Battery.ensure();                      // charge limit script (rooted console)
     }
+
+    // The console got a network: updates and games setup right away (the
+    // first start is often before Wi-Fi). Called once per new connection.
+    private final ConnectivityManager.NetworkCallback networkCallback = new ConnectivityManager.NetworkCallback() {
+        @Override
+        public void onAvailable(Network network) {
+            handler.postDelayed(() -> {
+                updater.checkAsync();
+                retro.ensure();
+            }, 5000);                            // let it settle (DNS, captive checks)
+        }
+    };
 
     // A TV joins or leaves (screen mirroring): tell the page.
     private final DisplayManager.DisplayListener castListener = new DisplayManager.DisplayListener() {
@@ -305,6 +322,8 @@ public class MainActivity extends Activity {
         handler.removeCallbacksAndMessages(null);   // periodic check, pending volume event
         unregisterReceiver(screenReceiver);
         unregisterReceiver(volumeReceiver);
+        ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+        try { if (cm != null) cm.unregisterNetworkCallback(networkCallback); } catch (Exception ignored) { /* never registered */ }
         ((DisplayManager) getSystemService(Context.DISPLAY_SERVICE)).unregisterDisplayListener(castListener);
         wifi.close();
         if (web != null) web.destroy();
