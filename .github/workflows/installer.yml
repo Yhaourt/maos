@@ -46,7 +46,7 @@ jobs:
           cp ui/fonts/* site/ui/fonts/
           cp tools/magisk-grant/maos-root.sh site/tools/magisk-grant/
           # The newest maOS app published (highest shell-vX.Y.Z).
-          tag=$(gh api "repos/${GITHUB_REPOSITORY}/releases?per_page=50" --jq '.[].tag_name' \
+          tag=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/releases?per_page=100" --jq '.[].tag_name' \
                 | grep '^shell-v' | sort -V | tail -1)
           echo "maOS app: $tag"
           gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern 'maos-shell-*.apk' --output site/installer/files/maos.apk

@@ -92,9 +92,16 @@ final class Updater {
         String token = prefs().getString("githubToken", "");
         status("checking", null, null);
         try {
-            HttpURLConnection c = open("https://api.github.com/repos/" + REPO + "/releases?per_page=20",
-                    token, "application/vnd.github+json");
-            JSONArray releases = new JSONArray(readAll(c.getInputStream()));
+            // Every release: GitHub lists them by tag name, so all the interface
+            // ones (v...) come before the shell ones (shell-v...). Read every page.
+            JSONArray releases = new JSONArray();
+            for (int page = 1; page <= 10; page++) {
+                HttpURLConnection c = open("https://api.github.com/repos/" + REPO + "/releases?per_page=100&page=" + page,
+                        token, "application/vnd.github+json");
+                JSONArray part = new JSONArray(readAll(c.getInputStream()));
+                for (int i = 0; i < part.length(); i++) releases.put(part.get(i));
+                if (part.length() < 100) break;
+            }
 
             // Newest published maOS release.
             JSONObject best = null;
