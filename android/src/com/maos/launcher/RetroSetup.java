@@ -51,6 +51,8 @@ final class RetroSetup {
     private final Activity activity;
     private final Listener listener;
     private volatile boolean running;
+    private int failures;                        // in a row: the next try waits longer
+    private final android.os.Handler handler = new android.os.Handler(android.os.Looper.getMainLooper());
 
     RetroSetup(Activity activity, Listener listener) {
         this.activity = activity;
@@ -89,15 +91,25 @@ final class RetroSetup {
         return false;
     }
 
-    /** In the background; safe to call often. */
+    /** Busy setting up (a game cannot start yet). */
+    boolean busy() {
+        return running;
+    }
+
+    /** In the background; safe to call often. A failure (no Wi-Fi yet, server
+     *  down) is tried again by itself: after 1, 2, 4... up to 30 minutes. */
     void ensure() {
         if (running || !needed()) return;
         running = true;
         new Thread(() -> {
             try {
                 run();
+                failures = 0;
             } catch (Exception e) {
-                Log.i("maOS", "retro setup: " + e);
+                Log.w("maOS", "retro setup: " + e);
+                note("failed: " + e);
+                long wait = Math.min(30, 1L << Math.min(failures++, 5)) * 60_000L;
+                handler.postDelayed(this::ensure, wait);
                 event("error", -1, e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName());
             } finally {
                 running = false;
@@ -108,12 +120,14 @@ final class RetroSetup {
     private void run() throws Exception {
         copyOverlay();
         if (!retroArchInstalled(activity)) {
-            if (!owner()) return;
+            if (!owner()) { note("not device owner: RetroArch not installed"); return; }
+            note("downloading RetroArch");
             File apk = new File(activity.getCacheDir(), "retroarch.apk");
             download(RETROARCH_APK, apk, "retroarch");
             install(apk);
             apk.delete();
         }
+        note("RetroArch ready");
         grantStorage();
         firstStart();
         for (int i = 0; i < CORES.length; i++) {
@@ -133,6 +147,7 @@ final class RetroSetup {
             backToMaos();                        // and RetroArch closed before the next one
             prefs().edit().putBoolean("core2." + core, true).apply();
         }
+        note("done");
         event("done", 100, null);
     }
 
@@ -242,6 +257,21 @@ final class RetroSetup {
             done += n;
             if (progress != null && done - lastReport > 512 * 1024) { lastReport = done; progress.at(done); }
         }
+    }
+
+    // The setup's story, in /sdcard/maOS/logs/setup.log: Android's own log
+    // forgets it within seconds on a busy phone.
+    private static void note(String line) {
+        try {
+            File dir = new File(Games.maosDir(), "logs");
+            dir.mkdirs();
+            File log = new File(dir, "setup.log");
+            if (log.length() > 64 * 1024) log.delete();
+            try (java.io.FileWriter w = new java.io.FileWriter(log, true)) {
+                w.write(new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.ROOT)
+                        .format(new java.util.Date()) + " retro: " + line + "\n");
+            }
+        } catch (IOException ignored) { /* storage not ready */ }
     }
 
     private int lastPercent = -1;

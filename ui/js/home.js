@@ -131,6 +131,7 @@
   // quitting RetroArch comes back here.
   var GAME_ERRORS = {
     'no-retroarch': 'L\'émulateur n\'est pas installé sur la console',
+    'retro-setup': 'L\'émulateur s\'installe, réessaie dans une minute',
     'no-rom': 'Ce jeu ne peut pas être lancé',
     'denied': 'maOS doit redémarrer pour lancer ce jeu',
   };

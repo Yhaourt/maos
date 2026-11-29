@@ -473,6 +473,10 @@ public class MainActivity extends Activity {
         public String launchGame(String key, String core, String rom, String profile) {
             if (!allowed(key)) return "denied";
             String status = games.check(core, rom, profile);
+            if ("no-retroarch".equals(status)) {
+                retro.ensure();                  // not there yet: set it up now
+                if (retro.busy()) return "retro-setup";
+            }
             if (!"ok".equals(status)) return status;
             runOnUiThread(() -> games.launch(core, rom, profile));
             return "ok";
