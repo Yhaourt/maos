@@ -100,6 +100,9 @@ if ($Install) {
   # Wi-Fi in maOS: seeing network names needs the location permission and location on.
   Run 'adb' @('shell', 'pm', 'grant', $pkg, 'android.permission.ACCESS_FINE_LOCATION')
   Run 'adb' @('shell', 'settings', 'put', 'secure', 'location_mode', '3')
+  # Games (RetroArch) follow the system rotation: landscape, like maOS.
+  Run 'adb' @('shell', 'settings', 'put', 'system', 'accelerometer_rotation', '0')
+  Run 'adb' @('shell', 'settings', 'put', 'system', 'user_rotation', '1')
   if ($Kiosk) {
     Step 'Kiosk mode: making maOS the device owner'
     $owners = & adb shell dumpsys device_policy | Select-String 'Device Owner'
