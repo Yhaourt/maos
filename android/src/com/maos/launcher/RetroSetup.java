@@ -86,7 +86,7 @@ final class RetroSetup {
         if (!wanted()) return false;
         if (!OVERLAY_VERSION.equals(prefs().getString("overlay", ""))) return true;
         if (!retroArchInstalled(activity)) return owner();
-        for (String core : CORES) if (!prefs().getBoolean("core." + core, false)) return true;
+        for (String core : CORES) if (!prefs().getBoolean("core2." + core, false)) return true;
         return false;
     }
 
@@ -116,10 +116,10 @@ final class RetroSetup {
             apk.delete();
         }
         grantStorage();
-        boolean sideloaded = false;
+        firstStart();
         for (int i = 0; i < CORES.length; i++) {
             String core = CORES[i];
-            if (prefs().getBoolean("core." + core, false)) continue;
+            if (prefs().getBoolean("core2." + core, false)) continue;
             event("cores", i * 100 / CORES.length, null);
             File so = new File(Games.maosDir(), "cores/" + core + "_libretro_android.so");
             downloadCore(core, so);
@@ -130,14 +130,35 @@ final class RetroSetup {
             i2.putExtra("LIBRETRO", so.getAbsolutePath());
             i2.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             activity.startActivity(i2);
-            Thread.sleep(5000);
-            sideloaded = true;
-            prefs().edit().putBoolean("core." + core, true).apply();
-        }
-        if (sideloaded) {                        // back to maOS, RetroArch stays in the background
-            activity.startActivity(new Intent(activity, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));
+            Thread.sleep(4000);
+            backToMaos();                        // and RetroArch closed before the next one
+            prefs().edit().putBoolean("core2." + core, true).apply();
         }
         event("done", 100, null);
+    }
+
+    // A RetroArch that never ran has not unpacked its files (fonts, shaders,
+    // settings): its own menu does that, a game started directly stays white.
+    private void firstStart() throws InterruptedException {
+        File settings = new File(android.os.Environment.getExternalStorageDirectory(),
+                "Android/data/" + Games.RETROARCH + "/files/retroarch.cfg");
+        if (settings.isFile()) return;
+        event("cores", 0, null);
+        Intent menu = new Intent();
+        menu.setClassName(Games.RETROARCH, "com.retroarch.browser.mainmenu.MainMenuActivity");
+        menu.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        activity.startActivity(menu);
+        for (int i = 0; i < 90 && !settings.isFile(); i++) Thread.sleep(1000);
+        Thread.sleep(3000);                      // its last files
+        backToMaos();
+    }
+
+    /** maOS in front, RetroArch closed (it ignores a new game while it runs). */
+    private void backToMaos() throws InterruptedException {
+        activity.startActivity(new Intent(activity, MainActivity.class)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));
+        Thread.sleep(1500);
+        Games.closeRetroArch(activity);
     }
 
     // ------------------------------------------------------------- Steps ----

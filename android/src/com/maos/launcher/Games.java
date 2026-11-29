@@ -100,6 +100,13 @@ class Games {
         return s != null && s.matches("[A-Za-z0-9_.()\\[\\] -]+") && !s.contains("..") && !s.startsWith(".");   // not ".", not hidden
     }
 
+    /** Close RetroArch if it runs in the background (maOS is in front then):
+     *  it ignores a new game while it runs. */
+    static void closeRetroArch(Context ctx) {
+        android.app.ActivityManager am = (android.app.ActivityManager) ctx.getSystemService(Context.ACTIVITY_SERVICE);
+        if (am != null) am.killBackgroundProcesses(RETROARCH);
+    }
+
     /** "ok", "no-retroarch" or "no-rom" (bad name). The ROM and the core live in
      *  storage maOS does not check: if one is missing, RetroArch says so itself. */
     String check(String core, String rom, String profile) {
@@ -112,6 +119,7 @@ class Games {
     String launch(String core, String rom, String profile) {
         String status = check(core, rom, profile);
         if (!"ok".equals(status)) return status;
+        closeRetroArch(activity);                // a RetroArch still running would ignore this game
         ApplicationInfo ra = retroArch();
         String sdcard = Environment.getExternalStorageDirectory().getAbsolutePath();
         String external = sdcard + "/Android/data/" + RETROARCH + "/files";
