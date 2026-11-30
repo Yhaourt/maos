@@ -46,6 +46,18 @@ it; on a slider, left and right change it. The lock screen takes ok as a
 tap. A touch on the screen puts the ring away until the controller is used
 again.
 
+How the ring moves (`nearest` in pad.js):
+- **Columns.** Up and down stay in the column the ring is in (Paramètres:
+  menu, section; Bibliothèque: covers, game panel), so the end of a column
+  stops the ring instead of dropping it into the next one. Left and right go
+  from column to column. On the home the columns are stacked (top bar,
+  tiles, bottom row), so up and down go from one to the other.
+- **Rows first.** Down goes to the next row wherever its button sits (a
+  switch on the far right, a slider in the middle), then to the closest one
+  in that row; left and right stay on the same row when they can.
+- **No Retour.** A page's back button never gets the ring: the right button
+  (Circle, B) is "back".
+
 ## In games
 
 `GameActivity` sends the controller to the emulator (LibretroDroid):

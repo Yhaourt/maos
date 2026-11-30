@@ -38,7 +38,9 @@
     if (!$('toast').hidden) els = els.concat(Array.prototype.slice.call($('toast').querySelectorAll('button')));   // "Redémarrer"...
     return els.filter(function (el) {
       // A button inside a row that is itself a target: the row is enough.
-      return visible(el) && !(el.parentNode.closest && el.parentNode.closest('.row-button, [data-select]'));
+      // A page's Retour is the right button's job (Circle, B): never ringed.
+      return visible(el) && !el.classList.contains('back-btn') &&
+        !(el.parentNode.closest && el.parentNode.closest('.row-button, [data-select]'));
     });
   }
   // Where the ring starts on a layer: what is selected there, else the first.
@@ -60,27 +62,50 @@
     if (el.matches('.menu-item') && !el.classList.contains('active')) el.click();
   }
 
-  // The nearest element that way: first among those within 45° of the
-  // direction (so "right" from the bottom row stays on the bottom row),
-  // else anywhere that way; straight ahead counts more than aside.
-  function nearest(from, dx, dy, all) {
+  // Columns of a screen: the ring goes up and down inside one, left and
+  // right from one to the next (Paramètres: menu | section; Bibliothèque:
+  // covers | game panel). On the home they are stacked (top bar, tiles,
+  // bottom row), so up and down go from one to the other.
+  var ZONES = '.page-menu, .page-content, .lib-list, .lib-panel, .page-scroll, .topbar, .tiles, .home-foot, .toast';
+  function zoneOf(el, root) { return el.closest(ZONES) || root; }
+  function overlap(a1, a2, b1, b2) { return Math.min(a2, b2) - Math.max(a1, b1) > 1; }
+
+  // The next element that way: the nearest row (or column) first, then the
+  // closest one in it; never into a column beside this one by up or down.
+  function nearest(from, dx, dy, all, root) {
     var a = from.getBoundingClientRect();
     var ax = a.left + a.width / 2, ay = a.top + a.height / 2;
-    function pick(cone) {
-      var best = null, bestScore = Infinity;
-      all.forEach(function (el) {
-        if (el === from) return;
-        var b = el.getBoundingClientRect();
-        var bx = b.left + b.width / 2, by = b.top + b.height / 2;
-        var ahead = dx ? (bx - ax) * dx : (by - ay) * dy;
-        var aside = dx ? Math.abs(by - ay) : Math.abs(bx - ax);
-        if (ahead <= 1 || (cone && aside > ahead)) return;
-        var score = ahead + aside * 2;
-        if (score < bestScore) { bestScore = score; best = el; }
-      });
-      return best;
+    var zone = zoneOf(from, root);
+    var z = zone.getBoundingClientRect();
+    var ways = all.map(function (el) {
+      var b = el.getBoundingClientRect();
+      var bx = b.left + b.width / 2, by = b.top + b.height / 2;
+      return { el: el, b: b,
+        ahead: dx ? (bx - ax) * dx : (by - ay) * dy,
+        aside: dx ? Math.abs(by - ay) : Math.abs(bx - ax),
+        zone: zoneOf(el, root) };
+    }).filter(function (w) {
+      if (w.el === from || w.ahead <= 1) return false;
+      if (dx || w.zone === zone) return true;
+      // Up or down into another column only if it is above or below this one.
+      return overlap(z.left, z.right, w.b.left, w.b.right);
+    });
+    if (!ways.length) return null;
+    if (dy) {
+      // Down: the next row, wherever its buttons sit in it; then the closest.
+      var row = Math.min.apply(null, ways.map(function (w) { return w.ahead; }));
+      var near = ways.filter(function (w) { return w.ahead <= row + Math.max(8, a.height / 2); });
+      near.sort(function (p, q) { return p.aside - q.aside; });
+      return near[0].el;
     }
-    return pick(true) || pick(false);
+    // Left / right: the same row first (in this column, else the next one),
+    // else the nearest that way.
+    var sameRow = ways.filter(function (w) { return overlap(a.top, a.bottom, w.b.top, w.b.bottom); });
+    var pool = sameRow.filter(function (w) { return w.zone === zone; });
+    if (!pool.length) pool = sameRow;
+    if (!pool.length) pool = ways;
+    pool.sort(function (p, q) { return (p.ahead + p.aside * 2) - (q.ahead + q.aside * 2); });
+    return pool[0].el;
   }
 
   function move(dx, dy) {
@@ -95,7 +120,7 @@
       current.dispatchEvent(new Event('change', { bubbles: true }));
       return;
     }
-    var next = nearest(current, dx, dy, candidates(root));
+    var next = nearest(current, dx, dy, candidates(root), root);
     if (next) { ring(next); M.sfx.select(); }
   }
 
