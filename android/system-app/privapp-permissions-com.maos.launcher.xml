@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- maOS as a system app (Magisk module maos-system, docs/SYSTEM-APP.md): the
+     privileged permissions it may use. crDroid enforces this list: a privileged
+     permission in AndroidManifest.xml that is missing here stops the phone from
+     booting, so build.ps1 refuses to build when they differ. -->
+<permissions>
+    <privapp-permissions package="com.maos.launcher">
+        <permission name="android.permission.WRITE_SECURE_SETTINGS" />
+        <permission name="android.permission.BLUETOOTH_PRIVILEGED" />
+    </privapp-permissions>
+</permissions>

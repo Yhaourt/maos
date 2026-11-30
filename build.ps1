@@ -74,6 +74,21 @@ foreach ($lib in Get-ChildItem "$root\android\libs") {
   }
 }
 
+# maOS can run as a system app (Magisk module, docs/SYSTEM-APP.md). crDroid
+# then refuses to boot if the app asks for a privileged permission missing
+# from its privapp-permissions list: never build such an APK.
+Step 'Checking privileged permissions against the system app list'
+$ns = @{ a = 'http://schemas.android.com/apk/res/android' }
+$asked = Select-Xml -Path "$root\android\AndroidManifest.xml" -XPath '//uses-permission/@a:name' -Namespace $ns | ForEach-Object { $_.Node.Value }
+$allowed = Select-Xml -Path "$root\android\system-app\privapp-permissions-com.maos.launcher.xml" -XPath '//permission/@name' | ForEach-Object { $_.Node.Value }
+# Permissions Android gives to privileged apps only (signature|privileged), among those maOS could ask for.
+$privileged = 'WRITE_SECURE_SETTINGS', 'BLUETOOTH_PRIVILEGED', 'INSTALL_PACKAGES', 'DELETE_PACKAGES', 'REBOOT', 'MANAGE_USB',
+  'CHANGE_CONFIGURATION', 'MODIFY_PHONE_STATE', 'MANAGE_DEVICE_ADMINS', 'STATUS_BAR', 'CAPTURE_AUDIO_OUTPUT',
+  'READ_PRIVILEGED_PHONE_STATE', 'NETWORK_SETTINGS', 'MANAGE_USERS', 'INTERACT_ACROSS_USERS', 'PACKAGE_USAGE_STATS',
+  'CONTROL_DISPLAY_BRIGHTNESS', 'MODIFY_AUDIO_ROUTING', 'CONNECTIVITY_INTERNAL' | ForEach-Object { "android.permission.$_" }
+$missing = $asked | Where-Object { $privileged -contains $_ -and $allowed -notcontains $_ }
+if ($missing) { throw "Privileged permission(s) missing from android/system-app/privapp-permissions-com.maos.launcher.xml (as a system app, crDroid would not boot): $($missing -join ', ')" }
+
 Step 'Compiling resources'
 Run "$bt\aapt2.exe" @('compile', '--dir', "$root\android\res", '-o', "$out\res.zip")
 $linkArgs = @('link', '-o', "$out\base.apk", '-I', $androidJar,

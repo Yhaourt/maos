@@ -44,7 +44,19 @@ final class Controllers {
         public void onReceive(Context c, Intent i) {
             String a = i.getAction();
             BluetoothDevice d = i.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE);
-            if (BluetoothDevice.ACTION_FOUND.equals(a) && d != null && looksLikeController(d) && d.getBondState() != BluetoothDevice.BOND_BONDED) {
+            if (BluetoothDevice.ACTION_PAIRING_REQUEST.equals(a) && d != null && d.getAddress().equals(pairing) && privileged()) {
+                // maOS as a system app: it confirms the pairing it asked for
+                // itself, and Android's window never shows (docs/SYSTEM-APP.md).
+                try {
+                    int variant = i.getIntExtra(BluetoothDevice.EXTRA_PAIRING_VARIANT, -1);
+                    if (variant == BluetoothDevice.PAIRING_VARIANT_PIN) d.setPin("0000".getBytes());
+                    else d.setPairingConfirmation(true);
+                    if (isOrderedBroadcast()) abortBroadcast();
+                    Log.i("maOS", "controllers: pairing confirmed by maOS (variant " + variant + ")");
+                } catch (Exception e) {
+                    Log.w("maOS", "controllers: confirm: " + e);
+                }
+            } else if (BluetoothDevice.ACTION_FOUND.equals(a) && d != null && looksLikeController(d) && d.getBondState() != BluetoothDevice.BOND_BONDED) {
                 found.put(d.getAddress(), d);
                 event("found");
             } else if (BluetoothDevice.ACTION_BOND_STATE_CHANGED.equals(a) && d != null) {
@@ -84,7 +96,14 @@ final class Controllers {
         f.addAction(BluetoothDevice.ACTION_BOND_STATE_CHANGED);
         f.addAction(BluetoothAdapter.ACTION_DISCOVERY_FINISHED);
         f.addAction(BluetoothAdapter.ACTION_STATE_CHANGED);
+        f.addAction(BluetoothDevice.ACTION_PAIRING_REQUEST);
+        f.setPriority(IntentFilter.SYSTEM_HIGH_PRIORITY - 1);   // before Android's own window
         ctx.registerReceiver(receiver, f);
+    }
+
+    /** True when maOS runs as a system app with BLUETOOTH_PRIVILEGED (Magisk module). */
+    boolean privileged() {
+        return ctx.checkSelfPermission("android.permission.BLUETOOTH_PRIVILEGED") == android.content.pm.PackageManager.PERMISSION_GRANTED;
     }
 
     private static BluetoothAdapter adapter() {
@@ -175,7 +194,7 @@ final class Controllers {
         // Android will ask to confirm in its own window: let it through the
         // kiosk for this pairing (60 s at most).
         pairing = address;
-        gate.allow(true);
+        if (!privileged()) gate.allow(true);       // as a system app, maOS confirms it itself
         handler.removeCallbacks(pairingTimeout);
         handler.postDelayed(pairingTimeout, 60000);
         if (d.createBond()) return true;

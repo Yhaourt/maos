@@ -4,6 +4,31 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-11-30 — Safety nets for a console that updates itself
+
+**Decided** (shell 0.4.44, UI 0.9.54), after an outside review of maOS's
+layers:
+- **Interface rollback**: a new interface is on trial until its page calls
+  `MaOS.ready()`; 15 s without it and maOS goes back to the previous one (or
+  the APK's) and never installs that version again (`Updater`, "Trial").
+  Tested on the console (`maos_trial_test`).
+- **Games in their own process** (`:game`): an emulator core that crashes no
+  longer takes maOS down.
+- **Crash log** `files/logs/maos.log` (readable over the cable): Java
+  crashes, native crashes read from Android's crash buffer as root,
+  rollbacks, root lost.
+- **Root**: maOS remembers root worked; "Accès root: Perdu" in Système and a
+  notice at start if it goes. crDroid's updater is frozen (an update would
+  replace boot.img and Magisk); crDroid is updated by hand
+  (docs/CRDROID.md). Restart tested.
+- **System app, prepared**: the Magisk module `maos-system` makes maOS a
+  privileged system app (docs/SYSTEM-APP.md), first for
+  `BLUETOOTH_PRIVILEGED` (pairing without Android's window). crDroid refuses
+  to boot if a system app asks for an unlisted privileged permission, so
+  `build.ps1` checks the list. Not installed yet: it needs a restart test.
+**Why:** the console updates itself at the family's, where nobody can repair
+a white page or notice silent losses.
+
 ## 2026-11-30 — Physical controllers, in games and in maOS
 
 **Decided:** maOS supports physical controllers everywhere

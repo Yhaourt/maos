@@ -20,6 +20,11 @@
          wireless display on by itself, no root (SystemSetup.java). -->
     <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" />
     <uses-permission android:name="android.permission.WRITE_SETTINGS" />
+    <!-- As a system app (Magisk module maos-system, docs/SYSTEM-APP.md): pair a
+         Bluetooth controller without Android's confirmation window. Every
+         privileged permission here MUST be in android/system-app/privapp-permissions
+         (build.ps1 checks): crDroid refuses to boot otherwise. -->
+    <uses-permission android:name="android.permission.BLUETOOTH_PRIVILEGED" />
 
     <application
         android:label="maOS"
