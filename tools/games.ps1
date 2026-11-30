@@ -1,15 +1,20 @@
-# games.ps1: keep the retro games' files tidy and copy them to the console.
+# games.ps1: copy the games to the console.
 #
-# Rule: every file of a game is named after its id in ui/js/apps.js, in
-# lowercase: roms/<id>.nes (or .gb, .gbc, .md...) and art/<id>.png (box art).
-# roms/ and art/ are git-ignored. (A patch roms/<id>.ips, e.g. a translation,
-# is copied too but not applied: the emulators built into maOS do not patch
-# yet; patch the ROM itself instead.)
+# The way to add a game: make its package with tools/pack-game.ps1 (the game,
+# its info and pictures in games/<id>.mgame, docs/GAME-PACKAGE.md), then run
+# this script: the packages go to maOS's games folder, and maOS opens them
+# when it restarts (this script restarts it).
+#
+# Loose files still work: roms/<id>.nes (or .gb, .gbc, .md...) and
+# art/<id>.png (box art), named after the game's id in lowercase. (A patch
+# roms/<id>.ips, e.g. a translation, is copied too but not applied: patch the
+# ROM itself instead.) games/, roms/ and art/ are git-ignored.
+# Nothing is removed from the console: games are uninstalled from the
+# Bibliothèque.
 #
 #   powershell -ExecutionPolicy Bypass -File tools/games.ps1
-#       checks the names, then copies roms/ and art/ into maOS's own folder on
-#       the console (Android/data/com.maos.launcher/files/roms and art, where
-#       maOS looks first) and removes there what is no longer here
+#       checks the names, then copies games/*.mgame, roms/ and art/ into
+#       maOS's own folder on the console (Android/data/com.maos.launcher/files)
 #   powershell -ExecutionPolicy Bypass -File tools/games.ps1 -Rename "Legend of Zelda, The (Europe).nes" -Id zelda
 #       renames a file dropped in roms/ (or art/) to the rule (zelda.nes); a
 #       .zip holding one game is extracted under that name, then deleted
@@ -71,24 +76,25 @@ if ($bad) {
   exit 1
 }
 
-# Then the console: same files there as here.
+# Then the console: packages (opened by maOS into roms/, art/, info/) and
+# loose files go to maOS's folder.
 & adb get-state 2>$null | Out-Null
 if ($LASTEXITCODE -ne 0) { throw 'No console over USB (adb devices)' }
-foreach ($f in $folders.Keys) {
-  $remote = $folders[$f]
-  & adb shell mkdir -p $remote | Out-Null
-  $local = Get-ChildItem -LiteralPath (Join-Path $root $f) -File | Where-Object { $_.Name -cmatch $valid }
+$copies = @(
+  @{ local = 'games'; remote = $folders.roms; filter = '*.mgame' },
+  @{ local = 'roms'; remote = $folders.roms; filter = '*' },
+  @{ local = 'art'; remote = $folders.art; filter = '*' }
+)
+foreach ($c in $copies) {
+  & adb shell mkdir -p $c.remote | Out-Null
+  $local = Get-ChildItem -LiteralPath (Join-Path $root $c.local) -File -Filter $c.filter -ErrorAction SilentlyContinue |
+    Where-Object { $_.Name -cmatch $valid }
   foreach ($file in $local) {
-    & adb push $file.FullName "$remote/$($file.Name)" | Out-Null
-    Write-Host "  $f/$($file.Name)" -ForegroundColor Green
-  }
-  $names = $local | ForEach-Object { $_.Name }
-  foreach ($r in (& adb shell ls $remote) | Where-Object { $_ }) {
-    $r = $r.Trim()
-    if ($names -notcontains $r) {
-      & adb shell rm "$remote/$r" | Out-Null
-      Write-Host "  removed from the console: $f/$r" -ForegroundColor DarkYellow
-    }
+    & adb push $file.FullName "$($c.remote)/$($file.Name)" | Out-Null
+    Write-Host "  $($c.local)/$($file.Name)" -ForegroundColor Green
   }
 }
-Write-Host "  Games copied to the console." -ForegroundColor Green
+# maOS lists (and opens) its games when it starts.
+& adb shell am force-stop com.maos.launcher | Out-Null
+& adb shell am start -n com.maos.launcher/.MainActivity | Out-Null
+Write-Host "  Games copied to the console; maOS restarted." -ForegroundColor Green

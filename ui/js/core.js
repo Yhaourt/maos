@@ -452,11 +452,18 @@
       var base = f.file.slice(0, -(ext.length + 1));
       var p = PLATFORMS[ext];
       if (!p) return null;
+      // A game added as a package (.mgame, docs/GAME-PACKAGE.md) brings its
+      // own info and images; the console's config can still rename it.
+      var pkg = f.info && typeof f.info === 'object' ? f.info : {};
       var info = names[base] || {};
       var id = taken[slug(base)] ? 'rom-' + slug(base) : slug(base);
-      return { id: id, name: info.name || prettyName(base), category: p.name, size: sizeLabel(f.size || 0),
+      var shots = (f.images || []).filter(function (k) { return k === 'title' || k === 'snap'; })
+        .map(function (k) { return base + '.' + k + '.png'; });
+      return { id: id, name: info.name || pkg.name || prettyName(base), category: p.name, size: sizeLabel(f.size || 0),
+        year: pkg.year, players: pkg.players,
         library: true, open: 'game', game: { core: p.core, rom: f.file },
-        art: base + '.png', artPosition: info.artPosition, colors: p.colors, icon: CARTRIDGE.replace(/currentColor/g, p.colors[1]) };
+        art: base + '.png', artPosition: info.artPosition || pkg.artPosition, shots: shots,
+        colors: p.colors, icon: CARTRIDGE.replace(/currentColor/g, p.colors[1]) };
     }).filter(Boolean);
   }
 
@@ -528,22 +535,37 @@
 
   // An app's icon: its gradient tile with the white drawing, at any size.
   M.gradient = function (app) { return 'linear-gradient(145deg, ' + app.colors[0] + ', ' + app.colors[1] + ')'; };
-  // Box art: a game may have `art`, an image kept on the console only, like
-  // the games: in maOS's own folder (art/), or the old shared /sdcard/maOS/art
-  // (consoles set up by cable before). It covers the tile; if it is missing
-  // (or in a desktop browser) the drawn icon shows.
+  // A game's picture (its cover, "jaquette"):
+  //   - `cover`: an image shipped with maOS (ui/art/, the free games);
+  //   - `art`: an image kept on the console only, like the games: in maOS's
+  //     own folder (art/, written by a game package), or the old shared
+  //     /sdcard/maOS/art (consoles set up by cable before).
+  // If it is missing (or in a desktop browser for `art`) the drawn icon shows.
   M.ART_DIR = 'file:///storage/emulated/0/Android/data/com.maos.launcher/files/art/';
   M.OLD_ART_DIR = 'file:///storage/emulated/0/maOS/art/';
-  M.appArt = function (app) {
+  M.artUrl = function (app) {
+    if (app.cover) return app.cover;
     if (!app.art || !M.bridge) return '';
-    return '<img class="tile-art" alt="" src="' + M.ART_DIR + M.esc(app.art) + '"' +
+    return M.ART_DIR + app.art;
+  };
+  // Another image of the game from the console's art folder (its title
+  // screen, a screenshot: see `shots`).
+  M.shotUrl = function (file) { return M.bridge ? M.ART_DIR + file : ''; };
+  M.appArt = function (app, cls) {
+    var url = M.artUrl(app);
+    if (!url) return '';
+    return '<img class="' + (cls || 'tile-art') + '" alt="" src="' + M.esc(url) + '"' +
       (app.artPosition ? ' style="object-position:50% ' + M.esc(app.artPosition) + '"' : '') +
       ' onerror="maos.artMissing(this)">';
   };
   // Not in maOS's folder: the old one; not there either: the drawn icon.
   M.artMissing = function (img) {
     if (img.src.indexOf(M.ART_DIR) === 0) { img.src = M.OLD_ART_DIR + img.src.slice(M.ART_DIR.length); return; }
-    if (img.parentNode) img.parentNode.removeChild(img);
+    var box = img.parentNode;
+    if (!box) return;
+    box.removeChild(img);
+    // A cover with nothing left to show: its drawn icon comes back.
+    if (box.classList.contains('lib-cover') && !box.querySelector('img')) box.classList.add('no-art');
   };
   M.appIcon = function (app, cls) {
     return '<span class="app-icon ' + (cls || '') + '" style="background:' + M.gradient(app) + '">' +

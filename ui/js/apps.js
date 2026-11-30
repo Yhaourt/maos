@@ -21,12 +21,15 @@
 //                'game'  -> retro game: maOS runs `game.rom` (a file in
 //                           /sdcard/maOS/roms on the console) with the
 //                           `game.core` emulator (fceumm = NES...)
-//   art          box art file in /sdcard/maOS/art on the console (never in maOS),
-//                shown on the tile; artPosition: its vertical crop (CSS %)
+//   cover        its picture shipped with maOS (ui/art/), shown on the tile and
+//                in the Bibliothèque
+//   art          box art file in maOS's art folder on the console (never in
+//                maOS), shown on the tile; artPosition: its vertical crop (CSS %)
+//   year, players  shown in the Bibliothèque's panel, with the name and console
 //   download     free games only (their authors allow redistribution): the
 //                Bibliothèque downloads game.rom from { url (https, rom or zip),
-//                sha256 (of the rom itself) } into /sdcard/maOS/roms
-//   author, license  shown on the game's page (the licence asks for credit)
+//                sha256 (of the rom itself) } into maOS's games folder
+//   author, license, source  the game's credits (kept here, not shown)
 //   preinstalled true -> already installed on a new console (none for now)
 //   system       true -> always installed, cannot be uninstalled, not listed
 //                in the Bibliothèque, shown after the other apps
@@ -38,6 +41,8 @@ window.MAOS_APPS = [
   // Bibliothèque downloads them from the author's own release (see `download`).
   {
     id: 'croom',
+    cover: 'art/croom.png',            // its title screen (libretro-thumbnails)
+    players: '1 à 2',
     name: 'Concentration Room',
     category: 'NES',
     size: '24 Ko',
@@ -56,6 +61,8 @@ window.MAOS_APPS = [
   },
   {
     id: 'rfk',
+    cover: 'art/rfk.png',
+    players: '1',
     name: 'robotfindskitten',
     category: 'NES',
     size: '32 Ko',
@@ -75,6 +82,9 @@ window.MAOS_APPS = [
   },
   {
     id: 'thwaite',
+    cover: 'art/thwaite.png',
+    year: '2011',
+    players: '1 à 2',
     name: 'Thwaite',
     category: 'NES',
     size: '24 Ko',
@@ -92,6 +102,9 @@ window.MAOS_APPS = [
   },
   {
     id: 'tobu',
+    cover: 'art/tobu.png',
+    year: '2017',
+    players: '1',
     name: 'Tobu Tobu Girl',
     category: 'Game Boy',
     size: '256 Ko',
@@ -110,6 +123,7 @@ window.MAOS_APPS = [
   },
   {
     id: 'libbet',
+    players: '1',
     name: 'Libbet and the Magic Floor',
     category: 'Game Boy',
     size: '32 Ko',
@@ -134,6 +148,8 @@ window.MAOS_APPS = [
   },
   {
     id: '2048',
+    year: '2014',
+    players: '1',
     name: '2048',
     category: 'Game Boy',
     size: '32 Ko',
@@ -151,6 +167,7 @@ window.MAOS_APPS = [
   },
   {
     id: 'waternet',
+    players: '1',
     name: 'Waternet',
     category: 'Game Boy',
     size: '32 Ko',
@@ -169,6 +186,8 @@ window.MAOS_APPS = [
   },
   {
     id: 'ucity',
+    year: '2017',
+    players: '1',
     name: 'µCity',
     category: 'Game Boy',
     size: '128 Ko',

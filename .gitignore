@@ -12,10 +12,12 @@ Thumbs.db
 desktop.ini
 .DS_Store
 
-# Game files (ROMs), box art and the emulator APK: never committed
+# Game files (ROMs), box art, game packages and the emulator APK: never committed
 roms/
 emulator/
 art/
+games/
+tools/cache/
 
 # Console root: stock and Magisk-patched boot images (never committed)
 root/

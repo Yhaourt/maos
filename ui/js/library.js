@@ -1,8 +1,8 @@
 // library.js: the Bibliothèque page, the one place to manage games and apps.
-// The list: what is on the console first ("Sur la console"), then what can
-// be installed, by console (NES, Game Boy...). One page per game: play or
-// install it, its saves for the profile playing now (each can be deleted),
-// and uninstall it.
+// On the left, the covers: what is on the console first ("Sur la console"),
+// then what can be installed, by console (NES, Game Boy...). On the right, a
+// third of the screen for the game in focus: play or install it, its details
+// and pictures, its saves for the profile playing now, uninstall it.
 //
 // Installing a free game downloads it (the shell, maosDownloadEvent below);
 // apps that ship with maOS play a short progress animation.
@@ -19,7 +19,7 @@
 
   var page = $('library');
   var content = $('library-content');
-  var detailId = null;                 // id of the game shown, or null for the list
+  var selectedId = null;               // id of the game in focus (the panel on the right)
   var installing = {};                 // app id -> progress 0..100
 
   // ------------------------------------------------- Install/play button ----
@@ -41,9 +41,11 @@
     return '<button class="get-btn ' + buttonState(app) + ' ' + (extraClass || '') + '" data-get="' + app.id + '">' +
       buttonInner(app) + '</button>';
   }
-  // During an install only the fill and the percentage change (no rebuild).
+  // During an install only the fills and the percentage change (no rebuild).
   function progress(app) {
     var p = installing[app.id];
+    var bars = page.querySelectorAll('[data-progress="' + app.id + '"]');
+    for (var j = 0; j < bars.length; j++) { bars[j].hidden = false; bars[j].firstChild.style.width = p + '%'; }
     var btns = page.querySelectorAll('[data-get="' + app.id + '"]');
     for (var i = 0; i < btns.length; i++) {
       var fill = btns[i].querySelector('.get-fill');
@@ -115,9 +117,6 @@
 
   function uninstall(app) {
     M.uninstallApp(app);               // redraws the home shelf
-    // A game found in the console's folder is its file: once deleted, it
-    // has no page any more.
-    if (!M.appById(app.id)) detailId = null;
     render(true);
   }
 
@@ -173,36 +172,54 @@
 
   // ----------------------------------------------------------- Rendering ----
 
-  // Every app the same way: a banner in its colours, its box art (else its
-  // icon) on the right, its name and button on the left.
-  function card(app) {
-    return '<div class="lib-card" data-detail="' + app.id + '" style="background:' + M.gradient(app) + '">' +
-      '<div class="card-art">' + (M.appArt(app) || '<span class="tile-icon">' + app.icon + '</span>') + '</div>' +
-      '<div class="card-text">' +
-        '<strong>' + M.esc(app.name) + '</strong>' +
-        getButton(app, 'light') +
-      '</div></div>';
+  // A game's cover (jaquette), at any size: the picture whole in front of a
+  // blurred copy of itself (a box art fills it, a wide title screen gets
+  // soft bands), on the game's colours. No picture: its drawn icon.
+  function cover(app, cls) {
+    var art = M.appArt(app, 'lib-cover-img');
+    return '<div class="lib-cover ' + (cls || '') + (art ? '' : ' no-art') + '" style="background:' + M.gradient(app) + '">' +
+      '<span class="tile-icon">' + app.icon + '</span>' +
+      (art ? M.appArt(app, 'lib-cover-bg') + art : '') +
+      '<span class="lib-progress" data-progress="' + app.id + '"' + (installing[app.id] == null ? ' hidden' : '') + '>' +
+        '<i style="width:' + (installing[app.id] || 0) + '%"></i></span>' +
+      '</div>';
   }
 
-  function detail(app) {
+
+  // A card: the cover, the name, the console under it. A tap shows the game
+  // in the panel on the right; a second tap plays it (like the home).
+  function card(app) {
+    return '<button class="lib-card' + (app.id === selectedId ? ' selected' : '') + '" data-select="' + app.id + '">' + cover(app) +
+      '<strong class="lib-name">' + M.esc(app.name) + '</strong>' +
+      '<small class="lib-sub">' + M.esc(app.category || 'Application') + '</small>' +
+      '</button>';
+  }
+
+  function meta(label, value) {
+    return value ? '<span>' + label + '<b>' + M.esc(String(value)) + '</b></span>' : '';
+  }
+
+  // The panel: the game in focus. Its cover, console and name, the button to
+  // play or install it, its year and players, its pictures, the profile's
+  // saves, uninstall. Nothing more.
+  function panel(app) {
     var on = M.isInstalled(app.id);
-    return '<div class="lib-detail">' + M.appIcon(app, 'big') +
-      '<div class="detail-info">' +
-        '<small class="detail-cat">' + M.esc(app.category || 'Application') + '</small>' +
-        '<h2 class="detail-name">' + M.esc(app.name) + '</h2>' +
-        '<div class="detail-meta">' +
-          '<span>Taille<b>' + M.esc(app.size || '—') + '</b></span>' +
-          '<span>État<b>' + (on ? 'Sur la console' : 'À installer') + '</b></span>' +
-          // Free games: their author and licence (the licence asks to credit them).
-          (app.author ? '<span>Auteur<b>' + M.esc(app.author) + '</b></span>' : '') +
-          (app.license ? '<span>Licence<b>' + M.esc(app.license) + '</b></span>' : '') +
-          (app.source ? '<span>Code source<b>' + M.esc(app.source) + '</b></span>' : '') +
+    var shots = (app.shots || []).map(function (f) {
+      var url = M.shotUrl(f);
+      return url ? '<img class="lib-shot" alt="" src="' + M.esc(url) + '" onerror="this.remove()">' : '';
+    }).join('');
+    var details = meta('Année', app.year) + meta('Joueurs', app.players);
+    return '<div class="panel-head">' + cover(app, 'panel-cover') +
+        '<div class="panel-title">' +
+          '<small class="detail-cat">' + M.esc(app.category || 'Application') + '</small>' +
+          '<h2 class="panel-name">' + M.esc(app.name) + '</h2>' +
         '</div>' +
-        '<div class="detail-actions">' + getButton(app, 'wide') +
-          (on ? '<button class="pill-btn" data-uninstall="' + app.id + '">Désinstaller</button>' : '') +
-        '</div>' +
-        savesBlock(app) +
-      '</div></div>';
+      '</div>' +
+      '<div class="panel-actions">' + getButton(app, 'wide') + '</div>' +
+      (details ? '<div class="panel-meta">' + details + '</div>' : '') +
+      (shots ? '<div class="lib-shots">' + shots + '</div>' : '') +
+      savesBlock(app) +
+      (on ? '<button class="pill-btn panel-uninstall" data-uninstall="' + app.id + '">Désinstaller</button>' : '');
   }
 
   // Groups of the list: what is on the console (last played first, like the
@@ -220,28 +237,43 @@
     return (mine.length ? [{ name: 'Sur la console', apps: mine }] : []).concat(others);
   }
 
-  // keep: a redraw after a change (install, uninstall), the place stays.
+  // Two columns that each scroll down (never sideways): the covers on the
+  // left, the game in focus on the right (a third of the screen).
+  // keep: a redraw after a change (install, uninstall), both places stay.
   function render(keep) {
-    var app = detailId && M.appById(detailId);
-    var row = content.querySelector('.lib-row');
-    var x = keep && row ? row.scrollLeft : 0;
-    var y = keep ? content.scrollTop : 0;
-    content.classList.toggle('lib-list', !app);
-    if (app) {
-      content.innerHTML = detail(app);
-    } else {
-      detailId = null;
-      var gs = groups();
-      content.innerHTML = gs.length
-        ? '<div class="lib-row">' + gs.map(function (g) {
-            return '<section class="lib-group"><h2 class="section-title">' + M.esc(g.name) + '</h2>' +
-              '<div class="lib-group-apps">' + g.apps.map(card).join('') + '</div></section>';
-          }).join('') + '</div>'
-        : '<p class="lib-empty">Aucun jeu pour l\'instant</p>';
-      row = content.querySelector('.lib-row');
-      if (row) row.scrollLeft = x;
+    var list = content.querySelector('.lib-list');
+    var side = content.querySelector('.lib-panel');
+    if (!list) {
+      content.innerHTML = '<div class="lib-list"></div><aside class="lib-panel"></aside>';
+      list = content.querySelector('.lib-list');
+      side = content.querySelector('.lib-panel');
     }
-    content.scrollTop = y;
+    var y = keep ? list.scrollTop : 0;
+    var py = keep ? side.scrollTop : 0;
+    var gs = groups();
+    var first = gs.length ? gs[0].apps[0] : null;
+    if (!selectedId || !M.appById(selectedId)) selectedId = first ? first.id : null;   // gone (uninstalled): the first game
+    list.innerHTML = gs.length
+      ? gs.map(function (g) {
+          return '<section class="lib-group"><h2 class="section-title">' + M.esc(g.name) + '</h2>' +
+            '<div class="lib-grid">' + g.apps.map(card).join('') + '</div></section>';
+        }).join('')
+      : '<p class="lib-empty">Aucun jeu pour l\'instant</p>';
+    var app = selectedId && M.appById(selectedId);
+    side.hidden = !app;
+    side.innerHTML = app ? panel(app) : '';
+    list.scrollTop = y;
+    side.scrollTop = py;
+  }
+
+  function select(id) {
+    selectedId = id;
+    var cards = content.querySelectorAll('.lib-card');
+    for (var i = 0; i < cards.length; i++) cards[i].classList.toggle('selected', cards[i].getAttribute('data-select') === id);
+    var side = content.querySelector('.lib-panel');
+    side.hidden = false;
+    side.innerHTML = panel(M.appById(id));
+    side.scrollTop = 0;
   }
 
   // ---------------------------------------------------------------- Taps ----
@@ -281,25 +313,27 @@
       render(true);
       return;
     }
-    var c = e.target.closest('[data-detail]');
+    var c = e.target.closest('[data-select]');
     if (c) {
+      var id = c.getAttribute('data-select');
+      if (id === selectedId) {          // second tap: play it, like the home
+        var a = M.appById(id);
+        if (M.isInstalled(id)) M.openApp(a, c);
+        return;
+      }
       M.sfx.select();
       M.haptic(10);
-      detailId = c.getAttribute('data-detail');
-      render();
+      select(id);
     }
   });
 
   M.openLibrary = function () {
-    detailId = null;
+    selectedId = null;                 // the first game in focus
+    content.innerHTML = '';
     render();
     M.openPage(page);
   };
   M.isLibraryOpen = function () { return !page.hidden; };
-  // From a game's page back to the list, from the list back home.
-  M.libraryBack = function () {
-    if (detailId) { detailId = null; M.sfx.back(); render(); return; }
-    M.closePage(page);
-  };
+  M.libraryBack = function () { M.closePage(page); };
   M.setupBackButton('library-back', M.libraryBack);
 })();

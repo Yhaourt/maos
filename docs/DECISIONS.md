@@ -4,6 +4,35 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-11-30 — Box art, game packages, and a Bibliothèque in two columns
+
+**Decided:**
+- **Game package** (`<id>.mgame`, docs/GAME-PACKAGE.md): the game, a
+  `game.json` (name, console, year, players) and its pictures (box art, title
+  screen, screenshot) in one file, made on the PC by `tools/pack-game.ps1`
+  from the libretro database (recognised by checksum) and libretro-thumbnails.
+  The shell opens it in maOS's games folder (`GamePackages.java`, shell
+  0.4.41); `tools/games.ps1` copies packages and no longer deletes anything on
+  the console (uninstalling is the Bibliothèque's job).
+- **Home**: the square tile stays, showing the box art.
+- **Bibliothèque**: two columns that only scroll down: the covers on the
+  left (box shape, 3:4, the picture whole over a blurred copy of itself), and
+  a third of the screen on the right for the game in focus (first tap
+  focuses, second tap plays, like the home). The panel shows only what is
+  needed: name, console, year, players, the play/install button, title
+  screen and screenshot, the profile's saves, uninstall. Authors, licences,
+  sizes are no longer shown (kept in `apps.js`).
+- **Nothing scrolls sideways** except the home shelf.
+- **Free games**: libretro-thumbnails has no box art for these homebrews,
+  only title screens for some: Concentration Room, robotfindskitten, Thwaite
+  and Tobu Tobu Girl ship theirs in `ui/art/`; the others keep their drawn
+  icon.
+**Why:** the owner wanted games with real covers, packages prepared on the
+PC that maOS reads by itself, and a library with the selected game always
+visible.
+**Supersedes:** the game page of the previous entry (now the panel), and
+copying ROMs and box art by hand (still read).
+
 ## 2026-11-30 — The Boutique becomes the Bibliothèque; no manage mode on the home
 
 **Decided:** the Boutique app is now the **Bibliothèque** (`ui/js/library.js`,

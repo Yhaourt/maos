@@ -23,7 +23,6 @@
   --fs-m: 4.1vh;                      /* body: rows, menus, buttons, chips */
   --fs-l: 5.2vh;                      /* titles: page bar, selected app, sheet */
   --fs-xl: 6.4vh;                     /* big titles */
-  --fs-hero: 8vh;                     /* Bibliothèque: a game's name */
   --s1: 1.2vh;                        /* inside a control (icon to its label) */
   --s2: 2.4vh;                        /* between close items */
   --s3: 3.6vh;                        /* between items of a row, a title and its list */
@@ -569,6 +568,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   width: 33vw;
   padding: var(--s3) var(--s3) var(--s3) var(--m);
   border-right: 1px solid var(--line);
+  overflow-x: hidden;                  /* pages only scroll down: the home shelf is the one sideways scroller */
   overflow-y: auto;
 }
 .menu-item {
@@ -602,6 +602,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   flex: 1;
   min-width: 0;
   padding: var(--s3) 0 var(--s3) var(--s5);
+  overflow-x: hidden;
   overflow-y: auto;
 }
 /* Small uppercase title above a list (settings, Bibliothèque). */
@@ -698,6 +699,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   flex: 1;
   min-height: 0;
   padding: var(--s4) var(--m) var(--s4);
+  overflow-x: hidden;
   overflow-y: auto;
   scrollbar-width: none;
 }
@@ -744,109 +746,122 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 }
 .get-label { position: relative; }
 
-/* Catalog: one shelf that scrolls sideways like the home:
-   every category side by side, each under its name. The shelf runs edge to
-   edge; its padding keeps the first game on the margin. */
-#library-content.lib-list { display: flex; flex-direction: column; justify-content: center; padding-left: 0; padding-right: 0; }   /* the shelf, centred */
-.lib-row {
-  display: flex;
-  align-items: flex-start;
-  overflow-x: auto;
-  overflow-y: hidden;
-  padding: 0 var(--m) var(--s2);
-  scroll-snap-type: x proximity;
-  scroll-padding-left: var(--m);
-  scrollbar-width: none;
-}
-.lib-row::-webkit-scrollbar { display: none; }
-.lib-group { flex: none; }
-.lib-group + .lib-group { margin-left: var(--s5); }
+/* The list: the groups one under the other ("Sur la console", then each
+   console), each a grid of covers. It scrolls down, never sideways. */
+.lib-group + .lib-group { margin-top: var(--s4); }
 .lib-group .section-title { margin: 0 0 var(--s2); }
-.lib-group-apps { display: flex; }
-.lib-group-apps { gap: var(--gap); }
-.lib-row::after { content: ''; flex: none; width: var(--m); }   /* right margin at the end */
-/* Every app the same way: a banner in its colours, its box art fading in on
-   the right (or its icon in the top right corner), its name and button at
-   the bottom left, at the same place on every card. */
+.lib-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(24vh, 1fr));
+  gap: var(--s4) var(--gap);
+}
+/* A card: the cover, the name, the console under it. */
 .lib-card {
-  position: relative;
-  flex: none;
   display: flex;
-  align-items: flex-end;
-  width: 66vh;
-  height: 56vh;
-  border-radius: var(--r-l);
-  overflow: hidden;
-  color: #fff;
-  scroll-snap-align: start;
+  flex-direction: column;
+  min-width: 0;
+  text-align: left;
   cursor: pointer;
   transition: transform 0.25s var(--ease);
 }
-.lib-card:active { transform: scale(0.98); }
-.card-art {
-  position: absolute;
-  top: 0; right: 0; bottom: 0;
-  width: 62%;
+.lib-card:active { transform: scale(0.97); }
+.lib-name {
+  margin-top: var(--s2);
+  overflow: hidden;
+  font-size: var(--fs-s);
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.lib-sub { margin-top: 0.4vh; color: var(--text-3); font-size: var(--fs-xs); }
+
+/* A cover (jaquette): the box's 3:4 shape. The picture whole in front of a
+   blurred copy of itself; no picture: the game's colours and drawn icon. */
+.lib-cover {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
-  -webkit-mask-image: linear-gradient(to right, transparent, #000 45%);
-  mask-image: linear-gradient(to right, transparent, #000 45%);
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  border-radius: var(--r-m);
+  overflow: hidden;
+  box-shadow: var(--tile-shadow);
 }
-.card-art .tile-art { border-radius: 0; }
-.card-art .tile-icon {                 /* no box art: the icon, soft, in its corner */
+.lib-cover .tile-icon { display: none; width: 34%; height: 34%; }
+.lib-cover.no-art .tile-icon { display: block; }
+.lib-cover-bg, .lib-cover-img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.lib-cover-bg { object-fit: cover; filter: blur(3vh) saturate(1.3); transform: scale(1.3); opacity: 0.85; }
+.lib-cover-img { object-fit: contain; image-rendering: pixelated; }   /* title screens stay crisp */
+/* Installing: a thin bar at the bottom of the cover. */
+.lib-progress {
   position: absolute;
-  top: var(--s4);
-  right: var(--s4);
-  width: 34%;
-  height: 34%;
-  opacity: 0.6;
+  left: var(--s2); right: var(--s2); bottom: var(--s2);
+  height: 1.2vh;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.45);
+  overflow: hidden;
 }
-.card-text {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  max-width: 100%;
+.lib-progress i { display: block; height: 100%; border-radius: inherit; background: #fff; transition: width 0.08s linear; }
+.lib-progress[hidden] { display: none; }
+
+/* Two columns under the bar, each scrolling down on its own: the covers,
+   and a third of the screen for the game in focus. */
+#library-content { display: flex; padding: 0; overflow: hidden; }
+.lib-list {
+  flex: 1;
+  min-width: 0;
+  padding: var(--s4) var(--gap) var(--s4) var(--m);
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.lib-list::-webkit-scrollbar, .lib-panel::-webkit-scrollbar { display: none; }
+/* The game in focus: its cover ringed like a selected home tile. */
+.lib-card.selected .lib-cover { box-shadow: 0 0 0 4px var(--bg), 0 0 0 7px var(--accent), var(--tile-shadow); }
+.lib-panel {
+  flex: none;
+  width: calc(100vw / 3 - var(--m));
+  margin: var(--s2) var(--m) var(--s4) 0;
   padding: var(--s4);
+  border-radius: var(--r-l);
+  background: var(--surface);
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: none;
 }
-.card-text strong {
-  max-width: 100%;
-  margin: 0 0 var(--s2);
-  overflow-wrap: break-word;
-  font-size: var(--fs-l);
+.lib-panel[hidden] { display: none; }
+.panel-head { display: flex; flex-direction: column; align-items: flex-start; }
+.lib-cover.panel-cover { flex: none; width: 24vh; margin-bottom: var(--s3); border-radius: var(--r-m); box-shadow: none; }
+.panel-title { max-width: 100%; }
+.detail-cat { color: var(--accent); font-size: var(--fs-xs); font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
+.panel-name {
+  margin: var(--s1) 0 0;
+  font-size: var(--fs-xl);
   font-weight: 600;
   letter-spacing: -0.02em;
   line-height: 1.1;
+  overflow-wrap: break-word;
 }
-.card-text .get-btn { min-width: 0; height: var(--h-btn-s); font-size: var(--fs-s); }
-.get-btn.light { background: #fff; color: var(--text); }
-.get-btn.light.open { color: var(--accent); }
-.get-btn.light.busy { background: rgba(255, 255, 255, 0.85); }
-
-/* One app's page: big icon on the left, details on the right. */
-.lib-detail { display: flex; align-items: center; min-height: 100%; }
-.detail-info { flex: 1; min-width: 0; margin-left: var(--m); }
-.detail-cat { color: var(--accent); font-size: var(--fs-s); font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
-.detail-name { margin: var(--s1) 0 0; font-size: var(--fs-hero); font-weight: 600; letter-spacing: -0.03em; line-height: 1.05; }
-.detail-meta { display: flex; flex-wrap: wrap; row-gap: var(--s2); margin: var(--s3) 0; }
-.detail-meta span {
-  display: flex;
-  flex-direction: column;
-  padding-right: var(--s4);
-  color: var(--text-3);
-  font-size: var(--fs-xs);
-}
-.detail-meta span + span { padding-left: var(--s4); border-left: 1px solid var(--line-strong); }
-.detail-meta b { margin-top: 0.4vh; color: var(--text); font-size: var(--fs-m); font-weight: 500; white-space: nowrap; }
-.detail-actions { display: flex; align-items: center; }
-.detail-actions { gap: var(--s2); }
+.panel-actions { margin-top: var(--s4); }
+.panel-actions .get-btn { width: 100%; }
+/* Details two by two: the label small, the value under it. */
+.panel-meta { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s3) var(--s3); margin-top: var(--s4); }
+.panel-meta span { display: flex; flex-direction: column; min-width: 0; color: var(--text-3); font-size: var(--fs-xs); }
+.panel-meta b { margin-top: 0.4vh; color: var(--text); font-size: var(--fs-s); font-weight: 500; overflow-wrap: anywhere; }
+/* Its title screen and a screenshot, side by side. */
+.lib-shots { display: flex; gap: var(--s2); margin-top: var(--s4); }
+.lib-shot { flex: 1; min-width: 0; border-radius: var(--r-s); image-rendering: pixelated; }
+/* A row of buttons (profiles, settings). */
+.detail-actions { display: flex; align-items: center; gap: var(--s2); }
 .detail-actions .pill-btn { margin-top: 0; padding: 0 var(--s4); }
+.panel-uninstall { display: block; height: var(--h-btn-s); margin-top: var(--s4); font-size: var(--fs-s); }
 /* An installed game's saves (profile playing now), under its buttons. */
-.lib-saves { max-width: 110vh; margin-top: var(--s4); }
+.lib-saves { margin-top: var(--s4); }
 .lib-saves .section-title { margin-bottom: var(--s1); }
 /* Nothing installed nor available (no retro games, no free games). */
-.lib-empty { margin: auto; color: var(--text-3); font-size: var(--fs-m); }
+.lib-empty { margin: var(--s5) 0; text-align: center; color: var(--text-3); font-size: var(--fs-m); }
 
 /* ------------------------------------------------------------- Profiles ---- */
 

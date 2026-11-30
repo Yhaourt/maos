@@ -20,7 +20,8 @@ by cable (`docs/CRDROID.md`). Why it is built this way: `docs/DECISIONS.md`.
 | `build.ps1`       | Builds the shell APK, optionally installs it on the phone    |
 | `release.ps1`     | Publishes a new UI version as a GitHub Release               |
 | `tools/serve.ps1` | Tiny local web server to preview the UI on the PC            |
-| `tools/games.ps1` | Names the retro games' files and copies them to the console |
+| `tools/pack-game.ps1` | Makes a game package (.mgame): the game, its info and box art (docs/GAME-PACKAGE.md) |
+| `tools/games.ps1` | Copies game packages (and loose ROMs, box art) to the console |
 | `tools/fetch-libs.ps1` | Downloads the libraries the shell builds with (LibretroDroid) |
 | `tools/boot/`     | Draws maOS's start-up screens (splash, boot animation)       |
 | `tools/magisk-grant/` | Once per rooted phone: lets maOS use root, even after a reinstall |

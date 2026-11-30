@@ -18,7 +18,7 @@ import java.util.zip.ZipInputStream;
 
 /**
  * Free games from the Bibliothèque: the console downloads them for real, into
- * /sdcard/maOS/roms/<file>, where RetroArch starts them (see Games).
+ * maOS's games folder (files/roms/<file>), where GameActivity runs them.
  *
  * Only games whose authors allow free redistribution are listed (ui/js/apps.js,
  * with their licence), and only from https. The file is checked against the
@@ -58,8 +58,11 @@ final class GameDownloads {
         return new File(Games.maosDir(), "roms");
     }
 
-    /** Every game file on the console, as JSON: [{"file": "zelda.nes", "size": bytes}]. */
+    /** Every game file on the console, as JSON: [{"file": "zelda.nes", "size": bytes,
+     *  "info": {...}, "images": ["cover", "title", "snap"]}] (info and images
+     *  from its game package, see GamePackages). Packages waiting are opened first. */
     String list() {
+        GamePackages.unpackAll();
         org.json.JSONArray out = new org.json.JSONArray();
         java.util.Set<String> seen = new java.util.HashSet<>();
         for (File dir : new File[] { romsDir(), oldRomsDir() }) {
@@ -68,7 +71,9 @@ final class GameDownloads {
             for (File f : files) {
                 if (!f.isFile() || !isGameFile(f.getName()) || !seen.add(f.getName())) continue;
                 try {
-                    out.put(new JSONObject().put("file", f.getName()).put("size", f.length()));
+                    JSONObject entry = new JSONObject().put("file", f.getName()).put("size", f.length());
+                    GamePackages.describe(entry, f.getName().substring(0, f.getName().lastIndexOf('.')));
+                    out.put(entry);
                 } catch (Exception ignored) { /* skip it */ }
             }
         }
@@ -97,11 +102,13 @@ final class GameDownloads {
         return true;
     }
 
-    /** Remove a downloaded game (its saves stay, in each profile's folder). */
+    /** Remove a game, with the pictures and info its package brought (its
+     *  saves stay, in each profile's folder). */
     boolean delete(String file) {
         if (!isGameFile(file)) return false;
         boolean a = new File(romsDir(), file).delete();
         boolean b = new File(oldRomsDir(), file).delete();
+        GamePackages.forget(file.substring(0, file.lastIndexOf('.')));
         return a || b;
     }
 
