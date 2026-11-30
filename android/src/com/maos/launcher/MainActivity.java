@@ -183,6 +183,8 @@ public class MainActivity extends Activity {
                 // Only the maOS page itself (file://) gets the bridge key.
                 if (url != null && url.startsWith("file://")) {
                     view.evaluateJavascript("window.maosKey = '" + bridgeKey + "'", null);
+                    // The front camera's notch on the left: the page leaves it room (maos.css, "Camera notch").
+                    view.evaluateJavascript("document.documentElement.style.setProperty('--cutout-left', '" + cutoutLeftCss() + "px')", null);
                 }
             }
 
@@ -316,6 +318,14 @@ public class MainActivity extends Activity {
             SystemSetup.apply(this);
             Battery.ensure();
         }
+    }
+
+    /** Width of the camera notch on the left edge, in CSS pixels (0 if none). */
+    private int cutoutLeftCss() {
+        android.view.WindowInsets insets = getWindow().getDecorView().getRootWindowInsets();
+        android.view.DisplayCutout cut = insets != null ? insets.getDisplayCutout() : null;
+        if (cut == null) return 0;
+        return Math.round(cut.getSafeInsetLeft() / getResources().getDisplayMetrics().density);
     }
 
     /** Load the interface; a new one on trial must say it started (Updater, "Trial"). */

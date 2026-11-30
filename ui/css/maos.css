@@ -1097,3 +1097,13 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 /* Top bar: the maOS logo, then the profile chip. */
 .topbar-left { display: flex; align-items: center; }
 .topbar-logo { width: 6.4vh; height: 6.4vh; margin-right: var(--s3); }   /* as tall as the avatar */
+
+/* --------------------------------------------------------- Camera notch ---- */
+/* The front camera sits in the left edge in landscape (80 px on the family
+   console). The shell measures it and sets --cutout-left (MainActivity,
+   onPageFinished); every screen leaves that room on the left, its
+   background running under the camera. 0 when there is no notch. */
+:root { --cutout-left: 0px; }
+.home { padding-left: var(--cutout-left); }
+.page, .app-view, .lock { left: var(--cutout-left); }
+.page, .app-view { box-shadow: calc(-1 * var(--cutout-left)) 0 0 var(--bg); }   /* the page's colour under the camera too */
