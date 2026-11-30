@@ -123,6 +123,7 @@ window.MAOS_APPS = [
   },
   {
     id: 'libbet',
+    cover: 'art/libbet.png',   // captured on the console
     players: '1',
     name: 'Libbet and the Magic Floor',
     category: 'Game Boy',
@@ -148,6 +149,7 @@ window.MAOS_APPS = [
   },
   {
     id: '2048',
+    cover: 'art/2048.png',   // captured on the console
     year: '2014',
     players: '1',
     name: '2048',
@@ -167,6 +169,7 @@ window.MAOS_APPS = [
   },
   {
     id: 'waternet',
+    cover: 'art/waternet.png',   // captured on the console
     players: '1',
     name: 'Waternet',
     category: 'Game Boy',
@@ -186,6 +189,7 @@ window.MAOS_APPS = [
   },
   {
     id: 'ucity',
+    cover: 'art/ucity.png',   // captured on the console
     year: '2017',
     players: '1',
     name: 'µCity',
