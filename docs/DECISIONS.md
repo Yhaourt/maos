@@ -4,6 +4,13 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-11-30 — Switches keep their own size
+
+**Decided** (UI 0.9.64): the on/off switches go back to 6.4vh (69 px): at
+button height they looked disproportionate (owner). The sleep choice stays
+at `--h-btn-s`.
+**Supersedes:** the switches part of the entry below.
+
 ## 2026-11-30 — Every control in a row is as tall as its buttons
 
 **Decided** (UI 0.9.62–0.9.63): the sleep choice (segmented control) and
