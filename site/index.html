@@ -1,0 +1,349 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>maOS</title>
+<meta name="description" content="maOS : une console de jeux rétro pour la famille, faite d'un vieux téléphone et d'une manette.">
+<!-- maOS's showcase page: the console in 3D (a Redmi Note 7 in a GameSir G8
+     Galileo), its screens drawn like maOS. Not published (private
+     repository): open it locally. Three.js from jsDelivr, nothing else. -->
+<style>
+  @font-face { font-family: 'Inter'; src: url('../ui/fonts/Inter-Regular.woff2') format('woff2'); font-weight: 400; }
+  @font-face { font-family: 'Inter'; src: url('../ui/fonts/Inter-Medium.woff2') format('woff2'); font-weight: 500; }
+  @font-face { font-family: 'Inter'; src: url('../ui/fonts/Inter-SemiBold.woff2') format('woff2'); font-weight: 600; }
+  /* brand.css's colours */
+  :root {
+    --bg: #f4f5f8; --surface: #fff; --surface-2: #eef0f4; --text: #1d2028; --text-2: #6b7080; --text-3: #a4a8b4;
+    --line: rgba(29, 32, 40, 0.09); --accent: #36b9e8; --accent-soft: #eef9fd; --accent-text: #1d7fa6;
+    --font: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); font: 17px/1.5 var(--font); -webkit-font-smoothing: antialiased; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+  header { display: flex; align-items: center; gap: 12px; padding: 28px 0 0; }
+  header svg { width: 30px; height: 30px; }
+  header b { font-size: 22px; font-weight: 600; letter-spacing: -0.02em; }
+  .hero { text-align: center; padding: 56px 0 8px; }
+  .hero h1 { margin: 0; font-size: clamp(36px, 6vw, 64px); font-weight: 600; letter-spacing: -0.035em; line-height: 1.05; }
+  .hero p { margin: 18px auto 0; max-width: 560px; color: var(--text-2); font-size: 19px; }
+  .stage { position: relative; height: min(62vh, 560px); margin: 12px 0 0; cursor: grab; touch-action: pan-y; }
+  .stage:active { cursor: grabbing; }
+  .stage canvas { display: block; width: 100%; height: 100%; }
+  .stage .hint { position: absolute; left: 0; right: 0; bottom: 6px; text-align: center; color: var(--text-3); font-size: 14px; pointer-events: none; }
+  .segmented { display: flex; width: max-content; margin: 8px auto 0; padding: 4px; border-radius: 999px; background: var(--surface-2); }
+  .segmented button { height: 40px; padding: 0 20px; border: 0; border-radius: 999px; background: none; color: var(--text-2); font: 500 15px var(--font); cursor: pointer; }
+  .segmented button.on { background: var(--surface); color: var(--text); box-shadow: 0 1px 3px rgba(29, 32, 40, 0.08); }
+  .features { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; padding: 72px 0 24px; }
+  .card { padding: 26px; border-radius: 26px; background: var(--surface); }
+  .card i { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; background: var(--accent-soft); color: var(--accent-text); font-style: normal; font-size: 20px; }
+  .card h3 { margin: 16px 0 6px; font-size: 19px; font-weight: 600; letter-spacing: -0.01em; }
+  .card p { margin: 0; color: var(--text-2); font-size: 15.5px; }
+  .hardware { display: flex; flex-wrap: wrap; gap: 10px 28px; justify-content: center; padding: 24px 0 72px; color: var(--text-2); font-size: 15px; }
+  .hardware b { color: var(--text); font-weight: 500; }
+  footer { padding: 28px 0 40px; border-top: 1px solid var(--line); color: var(--text-3); font-size: 14px; text-align: center; }
+  @media (max-width: 600px) { .segmented button { padding: 0 14px; } .stage { height: 52vh; } }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="8" r="6" fill="#36b9e8"/><circle cx="8" cy="20" r="6" fill="#1d2028"/><circle cx="32" cy="20" r="6" fill="#1d2028"/><circle cx="20" cy="32" r="6" fill="#1d2028"/></svg>
+    <b>maOS</b>
+  </header>
+
+  <section class="hero">
+    <h1>Un vieux téléphone.<br>Une vraie console.</h1>
+    <p>maOS transforme un smartphone et une manette en console de jeux rétro pour toute la famille. Simple, calme, sans compte ni pub.</p>
+  </section>
+
+  <div class="stage" id="stage"><span class="hint">Fais-la tourner</span></div>
+  <div class="segmented" id="screens">
+    <button class="on" data-screen="home">Accueil</button>
+    <button data-screen="library">Bibliothèque</button>
+    <button data-screen="game">En jeu</button>
+  </div>
+
+  <section class="features">
+    <div class="card"><i>▶</i><h3>Les jeux rétro</h3><p>Game Boy, NES, Mega Drive. Les jeux s'ouvrent en un geste, avec leur jaquette.</p></div>
+    <div class="card"><i>☺</i><h3>Un profil chacun</h3><p>Chacun ses parties et ses réglages. L'adulte garde la main sur la console.</p></div>
+    <div class="card"><i>✦</i><h3>Les manettes</h3><p>DualShock, DualSense, GameSir : on les associe depuis les paramètres, rien d'autre.</p></div>
+    <div class="card"><i>☁</i><h3>Les parties à l'abri</h3><p>Sur le serveur de la famille, si on en a un. Une console remise à zéro retrouve tout.</p></div>
+  </section>
+
+  <div class="hardware">
+    <span><b>Téléphone</b> Redmi Note 7, crDroid</span>
+    <span><b>Manette</b> GameSir G8 Galileo</span>
+    <span><b>Écran</b> 6,3″, 2340 × 1080</span>
+  </div>
+
+  <footer>maOS · fait pour la famille</footer>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+// ------------------------------------------------------------- Screens ----
+// Drawn like maOS (2340 × 1080, at half size): the home, the Bibliothèque, a game.
+
+const SW = 1170, SH = 540;
+const screen = document.createElement('canvas');
+screen.width = SW * 2; screen.height = SH * 2;
+const ctx = screen.getContext('2d');
+const C = { bg: '#f4f5f8', surface: '#fff', s2: '#eef0f4', text: '#1d2028', t2: '#6b7080', t3: '#a4a8b4', accent: '#36b9e8', line: 'rgba(29,32,40,.09)' };
+const GAMES = [
+  { name: 'µCity', a: '#a8d18a', b: '#4e8a3c', kind: 'city' },
+  { name: 'Waternet', a: '#9bc8ef', b: '#3a6fb5', kind: 'pipes' },
+  { name: '2048', a: '#f6d28b', b: '#e09a3a', kind: 'grid' },
+  { name: 'Libbet', a: '#e8e3f5', b: '#a99cd6', kind: 'text' },
+  { name: 'Tobu Tobu Girl', a: '#ffb3c7', b: '#e8608a', kind: 'sky' },
+  { name: 'Thwaite', a: '#5a5f78', b: '#1d2132', kind: 'stars' },
+];
+
+function rr(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
+function logo(x, y, s) {
+  const u = s / 40;
+  [[20, 8, C.accent], [8, 20, C.text], [32, 20, C.text], [20, 32, C.text]].forEach(([cx, cy, c]) => {
+    ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x + cx * u, y + cy * u, 6 * u, 0, Math.PI * 2); ctx.fill();
+  });
+}
+// A tile's picture: a few shapes in the game's colours (no real box art here).
+function art(g, x, y, w, h, r) {
+  ctx.save(); rr(x, y, w, h, r); ctx.clip();
+  const grad = ctx.createLinearGradient(x, y, x + w, y + h);
+  grad.addColorStop(0, g.a); grad.addColorStop(1, g.b);
+  ctx.fillStyle = grad; ctx.fillRect(x, y, w, h);
+  ctx.fillStyle = 'rgba(255,255,255,.55)';
+  const p = w / 10;
+  if (g.kind === 'grid') for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) { rr(x + p * (1.6 + i * 2.4), y + p * (1.6 + j * 2.4), p * 2, p * 2, p * .4); ctx.fill(); }
+  if (g.kind === 'city') for (let i = 0; i < 5; i++) { const hh = p * (2 + (i * 7 % 5)); ctx.fillRect(x + p * (1 + i * 1.7), y + h - p * 1.5 - hh, p * 1.3, hh); }
+  if (g.kind === 'pipes') { ctx.lineWidth = p * .9; ctx.strokeStyle = 'rgba(255,255,255,.6)'; ctx.beginPath(); ctx.moveTo(x + p, y + p * 3); ctx.lineTo(x + p * 5, y + p * 3); ctx.lineTo(x + p * 5, y + p * 7); ctx.lineTo(x + p * 9, y + p * 7); ctx.stroke(); }
+  if (g.kind === 'text') for (let i = 0; i < 6; i++) ctx.fillRect(x + p * 1.5, y + p * (1.6 + i * 1.3), p * (4 + (i * 3 % 4)), p * .5);
+  if (g.kind === 'sky') for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.arc(x + p * (2 + i * 2.2), y + p * (3 + (i % 2) * 3), p * .9, 0, 7); ctx.fill(); }
+  if (g.kind === 'stars') for (let i = 0; i < 14; i++) ctx.fillRect(x + (i * 37 % 10) * p, y + (i * 53 % 10) * p, p * .3, p * .3);
+  ctx.restore();
+}
+function topbar(profile) {
+  logo(70, 34, 44);
+  rr(140, 26, 190, 60, 30); ctx.fillStyle = C.surface; ctx.fill(); ctx.strokeStyle = C.line; ctx.lineWidth = 2; ctx.stroke();
+  ctx.fillStyle = '#e8608a'; ctx.beginPath(); ctx.arc(176, 56, 22, 0, 7); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.font = '600 24px Inter'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(profile[0], 176, 57);
+  ctx.fillStyle = C.text; ctx.font = '500 28px Inter'; ctx.textAlign = 'left'; ctx.fillText(profile, 210, 57);
+  ctx.textAlign = 'right'; ctx.fillStyle = C.t2; ctx.font = '500 30px Inter'; ctx.fillText('16:42', SW * 2 - 300, 57);
+  ctx.fillStyle = C.t2; ctx.fillText('80 %', SW * 2 - 70, 57);
+  ctx.strokeStyle = C.line; ctx.beginPath(); ctx.moveTo(0, 112); ctx.lineTo(SW * 2, 112); ctx.stroke();
+}
+// The front camera's drop, left in landscape (2340 × 1080 screen: 80 px wide).
+function notch() {
+  ctx.fillStyle = '#000'; ctx.beginPath();
+  ctx.moveTo(0, SH - 90); ctx.quadraticCurveTo(0, SH - 40, 44, SH - 30); ctx.arc(44, SH, 30, -Math.PI / 2, Math.PI / 2); ctx.quadraticCurveTo(0, SH + 40, 0, SH + 90); ctx.fill();
+}
+
+const draw = {
+  home() {
+    ctx.fillStyle = C.bg; ctx.fillRect(0, 0, SW * 2, SH * 2);
+    topbar('Léa');
+    const t = 300, gap = 52, x0 = 118, y0 = 172;
+    const tiles = [...GAMES.slice(0, 4), { name: 'Bibliothèque', icon: 'lib' }, ...GAMES.slice(4), { name: 'Diffusion', icon: 'cast' }];
+    tiles.forEach((g, i) => {
+      const col = Math.floor(i / 2), row = i % 2, x = x0 + col * (t + gap), y = y0 + row * (t + gap);
+      if (g.icon) {
+        const grad = ctx.createLinearGradient(x, y, x, y + t);
+        grad.addColorStop(0, g.icon === 'lib' ? '#5cc8ee' : '#a68cff'); grad.addColorStop(1, g.icon === 'lib' ? '#2d9fd8' : '#7a55e6');
+        rr(x, y, t, t, 66); ctx.fillStyle = grad; ctx.fill();
+        ctx.fillStyle = '#fff';
+        if (g.icon === 'lib') { [0, 1, 2].forEach(k => { rr(x + 96 + k * 40, y + 92, 28, 118, 8); ctx.fill(); }); }
+        else { rr(x + 92, y + 98, 116, 82, 14); ctx.lineWidth = 12; ctx.strokeStyle = '#fff'; ctx.stroke(); ctx.fillRect(x + 126, y + 196, 48, 12); }
+      } else art(g, x, y, t, t, 66);
+      if (i === 0) { rr(x - 12, y - 12, t + 24, t + 24, 76); ctx.lineWidth = 9; ctx.strokeStyle = C.accent; ctx.stroke(); }
+    });
+    for (let k = tiles.length; k < 12; k++) { const col = Math.floor(k / 2), row = k % 2; rr(x0 + col * (t + gap), y0 + row * (t + gap), t, t, 66); ctx.fillStyle = 'rgba(29,32,40,.04)'; ctx.fill(); }
+    ctx.fillStyle = C.accent; ctx.beginPath(); ctx.arc(170, 960, 52, 0, 7); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(156, 934); ctx.lineTo(194, 960); ctx.lineTo(156, 986); ctx.fill();
+    ctx.fillStyle = C.text; ctx.font = '600 64px Inter'; ctx.textAlign = 'left'; ctx.fillText('µCity', 250, 962);
+    notch();
+  },
+  library() {
+    ctx.fillStyle = C.bg; ctx.fillRect(0, 0, SW * 2, SH * 2);
+    rr(70, 28, 64, 64, 32); ctx.fillStyle = C.surface; ctx.fill(); ctx.strokeStyle = C.line; ctx.lineWidth = 2; ctx.stroke();
+    ctx.strokeStyle = C.text; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(108, 46); ctx.lineTo(94, 60); ctx.lineTo(108, 74); ctx.stroke();
+    ctx.fillStyle = C.text; ctx.font = '600 44px Inter'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText('Bibliothèque', 160, 60);
+    ctx.strokeStyle = C.line; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, 112); ctx.lineTo(SW * 2, 112); ctx.stroke();
+    ctx.fillStyle = C.t3; ctx.font = '600 26px Inter'; ctx.fillText('SUR LA CONSOLE', 118, 160);
+    const w = 260, h = 346;
+    GAMES.slice(0, 4).forEach((g, i) => {
+      const x = 118 + i * (w + 40), y = 196;
+      art(g, x, y, w, h, 40);
+      if (i === 1) { rr(x - 10, y - 10, w + 20, h + 20, 48); ctx.lineWidth = 8; ctx.strokeStyle = C.accent; ctx.stroke(); }
+      ctx.fillStyle = C.text; ctx.font = '500 34px Inter'; ctx.fillText(g.name, x, y + h + 44);
+      ctx.fillStyle = C.t3; ctx.font = '400 28px Inter'; ctx.fillText('Game Boy', x, y + h + 86);
+    });
+    GAMES.slice(4).concat(GAMES.slice(0, 2)).forEach((g, i) => art(g, 118 + i * (w + 40), 760, w, h, 40));
+    // The game in focus, on the right.
+    const px = 1340, py = 150;
+    rr(px, py, 880, 880, 60); ctx.fillStyle = C.surface; ctx.fill();
+    art(GAMES[1], px + 52, py + 44, 220, 290, 36);
+    ctx.fillStyle = C.accent; ctx.font = '600 28px Inter'; ctx.fillText('GAME BOY', px + 52, py + 392);
+    ctx.fillStyle = C.text; ctx.font = '600 58px Inter'; ctx.fillText('Waternet', px + 52, py + 456);
+    ctx.fillStyle = C.t3; ctx.font = '400 28px Inter'; ctx.fillText('Année', px + 52, py + 540); ctx.fillText('Joueurs', px + 470, py + 540);
+    ctx.fillStyle = C.text; ctx.font = '500 34px Inter'; ctx.fillText('2017', px + 52, py + 584); ctx.fillText('1', px + 470, py + 584);
+    rr(px + 52, py + 730, 640, 100, 50); ctx.fillStyle = C.s2; ctx.fill();
+    ctx.fillStyle = '#b13a3a'; ctx.font = '500 36px Inter'; ctx.textAlign = 'center'; ctx.fillText('Désinstaller', px + 372, py + 782);
+    ctx.beginPath(); ctx.arc(px + 774, py + 780, 50, 0, 7); ctx.fillStyle = C.s2; ctx.fill();
+    ctx.strokeStyle = C.text; ctx.lineWidth = 5; rr(px + 752, py + 758, 44, 44, 6); ctx.stroke();
+    ctx.textAlign = 'left';
+    notch();
+  },
+  game() {
+    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, SW * 2, SH * 2);
+    // A Game Boy picture (160 × 144 scaled), four greens: a little world.
+    const gx = 570, gw = 1200, gh = 1080, px = gw / 40;
+    const G = ['#e0f0c8', '#a8c878', '#5a8a48', '#203820'];
+    ctx.fillStyle = G[0]; ctx.fillRect(gx, 0, gw, gh);
+    for (let i = 0; i < 40; i++) for (let j = 0; j < 36; j++) {
+      const v = Math.sin(i * .5) + Math.cos(j * .4) + Math.sin((i + j) * .3);
+      const c = j > 26 ? 3 : j > 23 ? 2 : v > 1.2 ? 1 : 0;
+      if (c) { ctx.fillStyle = G[c]; ctx.fillRect(gx + i * px, j * px, px + 1, px + 1); }
+    }
+    ctx.fillStyle = G[3]; [[18, 20], [19, 20], [18, 21], [19, 21], [18, 22], [19, 22], [17, 21], [20, 21]].forEach(([i, j]) => ctx.fillRect(gx + i * px, j * px, px, px));
+    ctx.fillStyle = G[2]; for (let k = 0; k < 6; k++) ctx.fillRect(gx + (4 + k * 6) * px, 10 * px, px * 3, px);
+    // The touch controls, faint (maOS's game screen).
+    ctx.strokeStyle = 'rgba(255,255,255,.22)'; ctx.fillStyle = 'rgba(255,255,255,.12)'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.arc(300, 600, 190, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.arc(2040, 560, 90, 0, 7); ctx.fill(); ctx.beginPath(); ctx.arc(1880, 720, 90, 0, 7); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.font = '600 64px Inter'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('A', 2040, 562); ctx.fillText('B', 1880, 722);
+    ctx.beginPath(); ctx.arc(96, 104, 52, 0, 7); ctx.fillStyle = 'rgba(255,255,255,.12)'; ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.6)'; ctx.fillRect(80, 84, 10, 40); ctx.fillRect(102, 84, 10, 40);
+    ctx.textAlign = 'left';
+    notch();
+  },
+};
+
+// ---------------------------------------------------------------- Scene ----
+// Millimetres. The phone lies in landscape, screen towards +z.
+
+const stage = document.getElementById('stage');
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+stage.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+const camera = new THREE.PerspectiveCamera(30, 1, 1, 3000);
+camera.position.set(-90, 70, 470);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true; controls.enablePan = false; controls.enableZoom = false;
+controls.autoRotate = true; controls.autoRotateSpeed = 0.7;
+controls.minPolarAngle = Math.PI * 0.22; controls.maxPolarAngle = Math.PI * 0.72;
+renderer.domElement.addEventListener('pointerdown', () => { controls.autoRotate = false; });
+
+const key = new THREE.DirectionalLight(0xffffff, 1.6); key.position.set(-200, 300, 400); scene.add(key);
+scene.add(new THREE.HemisphereLight(0xffffff, 0xdde3ee, 0.6));
+
+const rig = new THREE.Group(); scene.add(rig);
+const mat = (color, rough = 0.45, metal = 0) => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal });
+
+// Redmi Note 7: 159.2 × 75.2 × 8.1 mm, Neptune blue glass back.
+const PW = 159.2, PH = 75.2, PD = 8.1;
+rig.add(new THREE.Mesh(new RoundedBoxGeometry(PW, PH, PD, 6, 3.9), mat(0x1c2b52, 0.22, 0.35)));
+const glass = new THREE.Mesh(new RoundedBoxGeometry(PW - 0.6, PH - 0.6, 0.6, 4, 3.6), mat(0x050608, 0.08, 0.1));
+glass.position.z = PD / 2 - 0.1; rig.add(glass);
+
+// The screen: a rounded rectangle with the canvas on it.
+const tex = new THREE.CanvasTexture(screen);
+tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+const sw = 152.6, sh = sw * 1080 / 2340, sr = 3.2;
+const shape = new THREE.Shape();
+shape.moveTo(-sw / 2 + sr, -sh / 2); shape.lineTo(sw / 2 - sr, -sh / 2); shape.quadraticCurveTo(sw / 2, -sh / 2, sw / 2, -sh / 2 + sr);
+shape.lineTo(sw / 2, sh / 2 - sr); shape.quadraticCurveTo(sw / 2, sh / 2, sw / 2 - sr, sh / 2); shape.lineTo(-sw / 2 + sr, sh / 2);
+shape.quadraticCurveTo(-sw / 2, sh / 2, -sw / 2, sh / 2 - sr); shape.lineTo(-sw / 2, -sh / 2 + sr); shape.quadraticCurveTo(-sw / 2, -sh / 2, -sw / 2 + sr, -sh / 2);
+const sg = new THREE.ShapeGeometry(shape, 12);
+const pos = sg.attributes.position, uv = sg.attributes.uv;
+for (let i = 0; i < pos.count; i++) uv.setXY(i, pos.getX(i) / sw + 0.5, pos.getY(i) / sh + 0.5);
+const display = new THREE.Mesh(sg, new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
+display.position.set(0.8, 0, PD / 2 + 0.25); rig.add(display);
+
+// GameSir G8 Galileo: two white grips holding the phone's ends, a bridge behind.
+const white = mat(0xf2f3f5, 0.55), face = mat(0xe4e6ea, 0.5), dark = mat(0x2a2d35, 0.6), rubber = mat(0x1d2028, 0.8);
+function grip(side) {
+  const g = new THREE.Group();
+  const s = side;                                   // -1 left, +1 right
+  const body = new THREE.Mesh(new RoundedBoxGeometry(46, 84, 26, 6, 10), white);
+  g.add(body);
+  const handle = new THREE.Mesh(new THREE.CapsuleGeometry(15, 34, 8, 20), white);
+  handle.position.set(s * 6, -34, -9); handle.rotation.z = s * 0.35; handle.rotation.x = 0.35; g.add(handle);
+  const plate = new THREE.Mesh(new RoundedBoxGeometry(40, 76, 1.5, 4, 8), face);
+  plate.position.z = 12.8; g.add(plate);
+  // Shoulder buttons.
+  const bumper = new THREE.Mesh(new RoundedBoxGeometry(34, 6, 18, 3, 3), face); bumper.position.set(s * 2, 44, -1); g.add(bumper);
+  const trigger = new THREE.Mesh(new RoundedBoxGeometry(28, 8, 14, 3, 3), dark); trigger.position.set(s * 4, 44, -14); g.add(trigger);
+  // A stick: a well, a shaft and a rubber cap.
+  function stick(x, y) {
+    const well = new THREE.Mesh(new THREE.CylinderGeometry(11.5, 11.5, 1.5, 40), dark); well.rotation.x = Math.PI / 2; well.position.set(x, y, 13.6); g.add(well);
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(9, 9.5, 4, 40), rubber); cap.rotation.x = Math.PI / 2; cap.position.set(x, y, 19); g.add(cap);
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(3.5, 3.5, 5, 16), dark); shaft.rotation.x = Math.PI / 2; shaft.position.set(x, y, 15.5); g.add(shaft);
+  }
+  if (s < 0) {
+    stick(0, 18);
+    const dp = new THREE.Group();
+    [[0, 0, 7, 21], [0, 0, 21, 7]].forEach(([x, y, w, h]) => { const b = new THREE.Mesh(new RoundedBoxGeometry(w, h, 3, 2, 1.2), dark); b.position.set(x, y, 0); dp.add(b); });
+    dp.position.set(0, -14, 14.2); g.add(dp);
+    const sel = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.6, 2, 20), dark); sel.rotation.x = Math.PI / 2; sel.position.set(13, 36, 13.8); g.add(sel);
+  } else {
+    [[0, 26], [0, 10], [-8, 18], [8, 18]].forEach(([x, y]) => { const b = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 4.2, 3, 28), dark); b.rotation.x = Math.PI / 2; b.position.set(x, y, 14.2); g.add(b); });
+    stick(0, -14);
+    const start = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.6, 2, 20), dark); start.rotation.x = Math.PI / 2; start.position.set(-13, 36, 13.8); g.add(start);
+  }
+  g.position.set(s * (PW / 2 + 22), 0, -3);
+  return g;
+}
+rig.add(grip(-1), grip(1));
+const bridge = new THREE.Mesh(new RoundedBoxGeometry(PW + 20, 26, 7, 4, 3), white);
+bridge.position.set(0, 0, -PD / 2 - 3.6); rig.add(bridge);
+rig.rotation.x = -0.12;
+
+// Soft floor shadow.
+const shadowTex = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const g = c.getContext('2d'); const r = g.createRadialGradient(128, 128, 0, 128, 128, 128);
+  r.addColorStop(0, 'rgba(29,32,40,.22)'); r.addColorStop(1, 'rgba(29,32,40,0)'); g.fillStyle = r; g.fillRect(0, 0, 256, 256);
+  return new THREE.CanvasTexture(c);
+})();
+const shadow = new THREE.Mesh(new THREE.PlaneGeometry(380, 120), new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false }));
+shadow.rotation.x = -Math.PI / 2; shadow.position.y = -78; scene.add(shadow);
+
+function resize() {
+  const w = stage.clientWidth, h = stage.clientHeight;
+  renderer.setSize(w, h, false); camera.aspect = w / h;
+  camera.position.setLength(w < 600 ? 640 : 470);
+  camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize); resize();
+renderer.setAnimationLoop((t) => {
+  rig.position.y = Math.sin(t / 1400) * 2;
+  controls.update(); renderer.render(scene, camera);
+});
+
+// ------------------------------------------------------- Screen buttons ----
+
+function show(name) {
+  draw[name](); tex.needsUpdate = true;
+  document.querySelectorAll('#screens button').forEach(b => b.classList.toggle('on', b.dataset.screen === name));
+}
+document.getElementById('screens').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) show(b.dataset.screen); });
+document.fonts.ready.then(() => show('home'));
+show('home');
+</script>
+</body>
+</html>

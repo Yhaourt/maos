@@ -4,6 +4,19 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-11-30 — A showcase page, not published
+
+**Decided:** `site/index.html`, one page: the console in 3D (Three.js from
+jsDelivr: a Redmi Note 7 in landscape, its drop notch on the left, in a
+GameSir G8 Galileo), its screen drawn like maOS with three views
+(Accueil, Bibliothèque, En jeu), four short points and the hardware. It
+is not published: GitHub Pages needs a public repository (free plan) and
+the repository stays private ("Private repository, no public installer").
+Open it from the repository root (`tools/serve.ps1 -Root .`, then
+`/site/`), as it uses `ui/fonts`.
+**Why:** the owner asked for a quick project page, and chose to keep it
+unpublished for now.
+
 ## 2026-11-30 — maOS Serveur looks like maOS, and says little
 
 **Decided:** the PC app is drawn like the console: brand.css colours, the
