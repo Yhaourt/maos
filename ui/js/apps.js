@@ -37,69 +37,6 @@
 // Change one here, publish a new maOS version, and every console gets it.
 
 window.MAOS_APPS = [
-  // ---- Free games: their authors allow redistribution (licence below); the
-  // Bibliothèque downloads them from the author's own release (see `download`).
-  {
-    id: 'croom',
-    cover: 'art/croom.png',            // its title screen (libretro-thumbnails)
-    players: '1 à 2',
-    name: 'Concentration Room',
-    category: 'NES',
-    size: '24 Ko',
-    author: 'Damian Yerrick',
-    license: 'GPL-3.0',
-    source: 'github.com/pinobatch/croom-nes',
-    colors: ['#ff9ad5', '#d65db1'],
-    open: 'game',
-    game: { core: 'fceumm', rom: 'croom.nes' },
-    download: { url: 'https://github.com/pinobatch/croom-nes/releases/download/v0.02a/croom.nes' },
-    icon: `<svg viewBox="0 0 40 40" fill="none">
-      <rect x="2" y="6" width="16" height="22" rx="4" fill="white" opacity=".95" transform="rotate(-8 10 17)"/>
-      <rect x="22" y="12" width="16" height="22" rx="4" fill="white" transform="rotate(8 30 23)"/>
-      <circle cx="30" cy="23" r="3.4" fill="#d65db1"/>
-    </svg>`,
-  },
-  {
-    id: 'rfk',
-    cover: 'art/rfk.png',
-    players: '1',
-    name: 'robotfindskitten',
-    category: 'NES',
-    size: '32 Ko',
-    author: 'Damian Yerrick',
-    license: 'zlib',
-    source: 'github.com/pinobatch/rfk-nes',
-    colors: ['#5fd3c4', '#1fa39a'],
-    open: 'game',
-    game: { core: 'fceumm', rom: 'robotfindskitten.nes' },
-    download: { url: 'https://github.com/pinobatch/rfk-nes/releases/download/v0.10/robotfindskitten.nes' },
-    icon: `<svg viewBox="0 0 40 40" fill="none">
-      <path d="M4 14V2l9 7h14l9-7v12a16 16 0 0 1-32 0z" fill="white" opacity=".95"/>
-      <circle cx="14" cy="19" r="2.6" fill="#1fa39a"/>
-      <circle cx="26" cy="19" r="2.6" fill="#1fa39a"/>
-      <path d="M17 26c1.6 1.6 4.4 1.6 6 0" stroke="#1fa39a" stroke-width="2.6" stroke-linecap="round"/>
-    </svg>`,
-  },
-  {
-    id: 'thwaite',
-    cover: 'art/thwaite.png',
-    year: '2011',
-    players: '1 à 2',
-    name: 'Thwaite',
-    category: 'NES',
-    size: '24 Ko',
-    author: 'Damian Yerrick',
-    license: 'GPL-3.0',
-    source: 'github.com/pinobatch/thwaite-nes',
-    colors: ['#6f7fb8', '#2c3a66'],
-    open: 'game',
-    game: { core: 'fceumm', rom: 'thwaite.nes' },
-    download: { url: 'https://github.com/pinobatch/thwaite-nes/releases/download/v0.04/thwaite.nes' },
-    icon: `<svg viewBox="0 0 40 40" fill="none" stroke="white" stroke-width="3.6" stroke-linecap="round">
-      <path d="M20 4v8M20 28v8M4 20h8M28 20h8M8.7 8.7l5.6 5.6M25.7 25.7l5.6 5.6M8.7 31.3l5.6-5.6M25.7 14.3l5.6-5.6"/>
-      <circle cx="20" cy="20" r="3.4" fill="white" stroke="none"/>
-    </svg>`,
-  },
   {
     id: 'library',
     name: 'Bibliothèque',

@@ -4,6 +4,25 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-11-30 — DS speed: melonDS's options really on; no free games left
+
+**Decided** (shell 0.4.51, UI 0.9.74): the DS options were given as
+"Enabled" while melonDS spells them "enabled": the JIT and the threaded
+renderer were most likely off, hence the slow Pokémon Blanche and its
+broken sound. Now lowercase (checked: the core's options are logged at
+each game start, `adb logcat -s maOS`). The DS also gets the normal sound
+buffer instead of the low-latency one (a late frame no longer starves the
+sound), and French as the DS language (games in several languages).
+Measured on the title screen: the emulation thread at about 66 % of one
+core, no new sound underrun in 20 s. To confirm in real play.
+Concentration Room, robotfindskitten and Thwaite leave the catalog too:
+maOS ships no free game any more, the family's games come from the server.
+**Why:** the owner found Pokémon Blanche choppy, sound and picture, and
+asked to remove the last free games.
+**If still slow:** the Redmi has little free memory during a DS game
+(about 100 MB free, swap in use); next levers are closing what the home
+keeps in memory while a game runs, and the newer "melonDS DS" core.
+
 ## 2026-11-30 — The family's games come from the server; five free games go
 
 **Decided** (UI 0.9.73): the owner's games are on the family server

@@ -170,23 +170,34 @@ public class GameActivity extends Activity implements LifecycleOwner {
         data.setGameFilePath(gameFile.getAbsolutePath());
         data.setSystemDirectory(dir("system").getAbsolutePath());
         data.setSavesDirectory(srm.getParentFile().getAbsolutePath());
-        data.setPreferLowLatencyAudio(true);
+        // Low-latency sound, except for the DS: a heavier game, a bigger buffer
+        // smooths the sound when a frame comes late.
+        data.setPreferLowLatencyAudio(!"melonds".equals(core));
         if ("melonds".equals(core)) {
             // The DS: its two screens one above the other in the middle (the
             // controls stay on the sides), the lower one touched with a finger,
             // started straight into the game (no DS BIOS or firmware needed).
+            // Values as the core spells them: "enabled", not "Enabled" (else off).
             data.setVariables(new com.swordfish.libretrodroid.Variable[] {
                 new com.swordfish.libretrodroid.Variable("melonds_screen_layout", "Top/Bottom", ""),
                 new com.swordfish.libretrodroid.Variable("melonds_touch_mode", "Touch", ""),
-                new com.swordfish.libretrodroid.Variable("melonds_boot_directly", "Enabled", ""),
-                new com.swordfish.libretrodroid.Variable("melonds_jit_enable", "Enabled", ""),
-                new com.swordfish.libretrodroid.Variable("melonds_threaded_renderer", "Enabled", ""),
+                new com.swordfish.libretrodroid.Variable("melonds_boot_directly", "enabled", ""),
+                new com.swordfish.libretrodroid.Variable("melonds_jit_enable", "enabled", ""),
+                new com.swordfish.libretrodroid.Variable("melonds_threaded_renderer", "enabled", ""),
+                new com.swordfish.libretrodroid.Variable("melonds_language", "French", ""),   // games in several languages: French
             });
         }
         byte[] ram = read(srm);
         if (ram != null) data.setSaveRAMState(ram);       // the game's own save, this profile's
         retro = new GLRetroView(this, data);
         lifecycle.addObserver(retro);
+        // What the core really offers (its options and their values), in the log:
+        // adb logcat -s maOS. Reading them right away is too early (the core loads first).
+        root.postDelayed(() -> {
+            try {
+                for (com.swordfish.libretrodroid.Variable v : retro.getVariables()) Log.i("maOS", "core option " + v.getKey() + " = " + v.getValue());
+            } catch (Exception e) { Log.i("maOS", "core options: " + e); }
+        }, 8000);
         root.removeAllViews();
         root.addView(retro, new FrameLayout.LayoutParams(-1, -1));
         pad = new GamePad(this, core, new GamePad.Listener() {
