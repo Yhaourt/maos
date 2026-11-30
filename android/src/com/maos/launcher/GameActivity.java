@@ -37,7 +37,7 @@ import java.util.zip.ZipInputStream;
  * (GamePad) on top; a pause menu in maOS's look; saves kept per profile.
  *
  * Extras:
- *   core     libretro core (gambatte, fceumm, genesis_plus_gx)
+ *   core     libretro core (gambatte, fceumm, genesis_plus_gx, melonds)
  *   game     game file name (in maOS's games folder, or the old /sdcard/maOS/roms)
  *   profile  whose saves (maOS profile id)
  *   title    the game's name, for the pause menu
@@ -171,6 +171,18 @@ public class GameActivity extends Activity implements LifecycleOwner {
         data.setSystemDirectory(dir("system").getAbsolutePath());
         data.setSavesDirectory(srm.getParentFile().getAbsolutePath());
         data.setPreferLowLatencyAudio(true);
+        if ("melonds".equals(core)) {
+            // The DS: its two screens one above the other in the middle (the
+            // controls stay on the sides), the lower one touched with a finger,
+            // started straight into the game (no DS BIOS or firmware needed).
+            data.setVariables(new com.swordfish.libretrodroid.Variable[] {
+                new com.swordfish.libretrodroid.Variable("melonds_screen_layout", "Top/Bottom", ""),
+                new com.swordfish.libretrodroid.Variable("melonds_touch_mode", "Touch", ""),
+                new com.swordfish.libretrodroid.Variable("melonds_boot_directly", "Enabled", ""),
+                new com.swordfish.libretrodroid.Variable("melonds_jit_enable", "Enabled", ""),
+                new com.swordfish.libretrodroid.Variable("melonds_threaded_renderer", "Enabled", ""),
+            });
+        }
         byte[] ram = read(srm);
         if (ram != null) data.setSaveRAMState(ram);       // the game's own save, this profile's
         retro = new GLRetroView(this, data);

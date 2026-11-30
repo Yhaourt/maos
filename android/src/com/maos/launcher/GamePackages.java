@@ -60,28 +60,47 @@ final class GamePackages {
 
     private static void unpack(File pkg) throws Exception {
         // Read everything first: nothing is written unless the package is whole.
+        // The pictures and the info in memory; game files (a DS game is up to
+        // 512 MB) straight to a hidden file next to where they go.
         Map<String, byte[]> entries = new HashMap<>();
-        try (ZipInputStream zip = new ZipInputStream(new FileInputStream(pkg))) {
-            ZipEntry e;
-            while ((e = zip.getNextEntry()) != null) {
-                if (e.isDirectory()) continue;
-                String name = e.getName();
-                if (name.contains("/") || name.contains("\\")) continue;   // flat packages only
-                entries.put(name, read(zip));
-            }
-        }
-        byte[] json = entries.get("game.json");
-        if (json == null) throw new IOException("game.json missing");
-        JSONObject info = new JSONObject(new String(json, "UTF-8"));
-        String id = info.optString("id");
-        String rom = info.optString("rom");
-        if (!Games.safeName(id) || !id.matches("[a-z0-9-]+")) throw new IOException("bad id: " + id);
-        if (!GameDownloads.isGameFile(rom) || !rom.startsWith(id + ".")) throw new IOException("bad rom: " + rom);
-        byte[] game = entries.get(rom);
-        if (game == null) throw new IOException("rom missing: " + rom);
-
+        Map<String, File> games = new HashMap<>();
         File home = Games.gamesDir();
-        write(new File(home, "roms/" + rom), game);
+        File roms = new File(home, "roms");
+        try {
+            try (ZipInputStream zip = new ZipInputStream(new FileInputStream(pkg))) {
+                ZipEntry e;
+                while ((e = zip.getNextEntry()) != null) {
+                    if (e.isDirectory()) continue;
+                    String name = e.getName();
+                    if (name.contains("/") || name.contains("\\")) continue;   // flat packages only
+                    if (GameDownloads.isGameFile(name)) {
+                        File part = new File(roms, "." + name + ".part");
+                        copyTo(zip, part);
+                        games.put(name, part);
+                    } else {
+                        entries.put(name, read(zip));
+                    }
+                }
+            }
+            byte[] json = entries.get("game.json");
+            if (json == null) throw new IOException("game.json missing");
+            JSONObject info = new JSONObject(new String(json, "UTF-8"));
+            String id = info.optString("id");
+            String rom = info.optString("rom");
+            if (!Games.safeName(id) || !id.matches("[a-z0-9-]+")) throw new IOException("bad id: " + id);
+            if (!GameDownloads.isGameFile(rom) || !rom.startsWith(id + ".")) throw new IOException("bad rom: " + rom);
+            File game = games.remove(rom);
+            if (game == null) throw new IOException("rom missing: " + rom);
+            File dest = new File(roms, rom);
+            if (dest.exists()) dest.delete();
+            if (!game.renameTo(dest)) throw new IOException("cannot write " + dest);
+            finish(home, id, entries, json);
+        } finally {
+            for (File f : games.values()) f.delete();   // other game files in it, or a broken package
+        }
+    }
+
+    private static void finish(File home, String id, Map<String, byte[]> entries, byte[] json) throws IOException {
         for (String kind : IMAGES) {
             File dest = new File(home, "art/" + id + (kind.equals("cover") ? "" : "." + kind) + ".png");
             byte[] png = entries.get(kind + ".png");
@@ -112,6 +131,21 @@ final class GamePackages {
         new File(home, "info/" + base + ".json").delete();
         for (String kind : IMAGES) {
             new File(home, "art/" + base + (kind.equals("cover") ? "" : "." + kind) + ".png").delete();
+        }
+    }
+
+    private static final long MAX_GAME = 512L * 1024 * 1024;
+
+    private static void copyTo(InputStream in, File dest) throws IOException {
+        File dir = dest.getParentFile();
+        if (dir != null && !dir.isDirectory() && !dir.mkdirs()) throw new IOException("cannot create " + dir);
+        long n = 0;
+        try (OutputStream out = new FileOutputStream(dest)) {
+            byte[] buf = new byte[65536];
+            for (int r; (r = in.read(buf)) > 0; ) {
+                out.write(buf, 0, r);
+                if ((n += r) > MAX_GAME) throw new IOException("game too big");
+            }
         }
     }
 

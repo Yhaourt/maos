@@ -200,7 +200,7 @@ namespace Maos
 
     class Api
     {
-        readonly HttpClient http = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
+        readonly HttpClient http = new HttpClient { Timeout = TimeSpan.FromMinutes(20) };   // a DS game is hundreds of MB
         readonly JavaScriptSerializer json = new JavaScriptSerializer { MaxJsonLength = 64 * 1024 * 1024 };
         public int Port;
 
@@ -548,7 +548,8 @@ namespace Maos
     {
         static readonly Dictionary<string, string> Systems = new Dictionary<string, string> {
             { "nes", "Nintendo - Nintendo Entertainment System" }, { "gb", "Nintendo - Game Boy" }, { "gbc", "Nintendo - Game Boy Color" },
-            { "md", "Sega - Mega Drive - Genesis" }, { "sms", "Sega - Master System - Mark III" }, { "gg", "Sega - Game Gear" } };
+            { "md", "Sega - Mega Drive - Genesis" }, { "sms", "Sega - Master System - Mark III" }, { "gg", "Sega - Game Gear" },
+            { "nds", "Nintendo - Nintendo DS" } };
         static readonly HttpClient http;
 
         static Lookup()
@@ -921,9 +922,9 @@ namespace Maos
         // in its Bibliothèque ("Sur le serveur") and installs them over Wi-Fi.
 
         static readonly Dictionary<string, string> RomPlatforms = new Dictionary<string, string> {
-            { ".nes", "nes" }, { ".gb", "gb" }, { ".gbc", "gbc" }, { ".md", "md" }, { ".gen", "md" }, { ".bin", "md" }, { ".sms", "sms" }, { ".gg", "gg" } };
+            { ".nes", "nes" }, { ".gb", "gb" }, { ".gbc", "gbc" }, { ".md", "md" }, { ".gen", "md" }, { ".bin", "md" }, { ".sms", "sms" }, { ".gg", "gg" }, { ".nds", "nds" } };
         static readonly Dictionary<string, string> PlatformNames = new Dictionary<string, string> {
-            { "nes", "NES" }, { "gb", "Game Boy" }, { "gbc", "Game Boy Color" }, { "md", "Mega Drive" }, { "sms", "Master System" }, { "gg", "Game Gear" } };
+            { "nes", "NES" }, { "gb", "Game Boy" }, { "gbc", "Game Boy Color" }, { "md", "Mega Drive" }, { "sms", "Master System" }, { "gg", "Game Gear" }, { "nds", "Nintendo DS" } };
 
         async Task<bool> Connect(Row wait)
         {

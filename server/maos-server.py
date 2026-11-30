@@ -53,11 +53,11 @@ import zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import unquote
 
-VERSION = 3                        # the PC app offers an update when its copy is newer
+VERSION = 4                        # the PC app offers an update when its copy is newer
 DATA = os.environ.get("MAOS_DATA", "/var/lib/maos-server")
 MAX_SAVE = 32 * 1024 * 1024        # a save state is a few MB at most
 MAX_PROFILES = 256 * 1024
-MAX_PACKAGE = 128 * 1024 * 1024    # a Mega Drive game is 4 MB; room for apps with pictures
+MAX_PACKAGE = 512 * 1024 * 1024    # a DS game is up to 512 MB (a Mega Drive game: 4 MB)
 PACKAGE = re.compile(r"^([a-z0-9][a-z0-9-]{0,63})\.(mgame|mapp)$")
 CONSOLE = re.compile(r"^[a-z0-9][a-z0-9-]{0,31}$")
 # Same rule as the console's own file names (Games.safeName).
@@ -583,7 +583,7 @@ class AdminHandler(Handler):
             n = -1
         if n <= 0 or n > MAX_PACKAGE:
             self.close_connection = True
-            return self.fail(413, "too big (128 MB at most) or empty")
+            return self.fail(413, "too big (512 MB at most) or empty")
         os.makedirs(library_dir(), exist_ok=True)
         fd, tmp = tempfile.mkstemp(dir=library_dir(), prefix=".up-")
         try:

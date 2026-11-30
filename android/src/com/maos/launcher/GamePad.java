@@ -25,6 +25,8 @@ import java.util.Set;
  * Buttons per console (libretro RetroPad, as Android key codes):
  *   NES, Game Boy: B, A
  *   Mega Drive / Master System: A, B, C (Genesis Plus GX: Y, B, A)
+ *   DS: X, A, B, Y in a diamond, L and R at the top; a touch outside the
+ *       controls goes to the game (its lower screen, melonDS)
  */
 final class GamePad extends View {
 
@@ -52,6 +54,8 @@ final class GamePad extends View {
     private final Button[] face;
     private final Button select = new Button("Select", KeyEvent.KEYCODE_BUTTON_SELECT);
     private final Button start = new Button("Start", KeyEvent.KEYCODE_BUTTON_START);
+    private final Button[] shoulders;                    // L, R (the DS); none otherwise
+    private final boolean touchThrough;                  // touches off the controls go to the game
     private float padX, padY, padR, pauseX, pauseY, pauseR;
 
     // What each finger holds: a button, or the pad (its current directions).
@@ -66,7 +70,14 @@ final class GamePad extends View {
     GamePad(Context ctx, String core, Listener listener) {
         super(ctx);
         this.listener = listener;
-        if ("genesis_plus_gx".equals(core)) {
+        touchThrough = "melonds".equals(core);
+        shoulders = touchThrough
+                ? new Button[] { new Button("L", KeyEvent.KEYCODE_BUTTON_L1), new Button("R", KeyEvent.KEYCODE_BUTTON_R1) }
+                : new Button[0];
+        if (touchThrough) {
+            face = new Button[] { new Button("X", KeyEvent.KEYCODE_BUTTON_X), new Button("A", KeyEvent.KEYCODE_BUTTON_A),
+                                  new Button("B", KeyEvent.KEYCODE_BUTTON_B), new Button("Y", KeyEvent.KEYCODE_BUTTON_Y) };
+        } else if ("genesis_plus_gx".equals(core)) {
             face = new Button[] { new Button("A", KeyEvent.KEYCODE_BUTTON_Y), new Button("B", KeyEvent.KEYCODE_BUTTON_B),
                                   new Button("C", KeyEvent.KEYCODE_BUTTON_A) };
         } else {
@@ -85,7 +96,13 @@ final class GamePad extends View {
         padX = u * 0.30f;
         padY = u * 0.60f;
         float r = u * 0.085f;
-        if (face.length == 3) {                        // A B C on a gentle arc
+        if (face.length == 4) {                        // X top, A right, B bottom, Y left
+            float cx = w - u * 0.27f, cy = u * 0.58f, d = u * 0.135f, s = u * 0.072f;
+            place(face[0], cx, cy - d, s);
+            place(face[1], cx + d, cy, s);
+            place(face[2], cx, cy + d, s);
+            place(face[3], cx - d, cy, s);
+        } else if (face.length == 3) {                 // A B C on a gentle arc
             place(face[0], w - u * 0.52f, u * 0.70f, r);
             place(face[1], w - u * 0.34f, u * 0.60f, r);
             place(face[2], w - u * 0.16f, u * 0.50f, r);
@@ -94,6 +111,11 @@ final class GamePad extends View {
             place(face[1], w - u * 0.17f, u * 0.55f, r);
         }
         select.pill = start.pill = true;
+        if (shoulders.length == 2) {                   // L above the pad, R above the buttons
+            shoulders[0].pill = shoulders[1].pill = true;
+            place(shoulders[0], u * 0.30f, u * 0.25f, u * 0.045f);
+            place(shoulders[1], w - u * 0.27f, u * 0.25f, u * 0.045f);
+        }
         place(select, u * 0.22f, u * 0.92f, u * 0.035f);
         place(start, w - u * 0.27f, u * 0.92f, u * 0.035f);
         pauseR = u * 0.05f;
@@ -124,7 +146,9 @@ final class GamePad extends View {
             disc(c, b.x, b.y, b.r, down.contains(b.key));
             c.drawText(b.label, b.x, b.y - (text.descent() + text.ascent()) / 2, text);
         }
-        for (Button b : new Button[] { select, start }) {
+        java.util.List<Button> pills = new java.util.ArrayList<>(java.util.Arrays.asList(select, start));
+        pills.addAll(java.util.Arrays.asList(shoulders));
+        for (Button b : pills) {
             boolean on = down.contains(b.key);
             RectF rr = new RectF(b.x - b.r * 1.9f, b.y - b.r, b.x + b.r * 1.9f, b.y + b.r);
             fill.setColor(on ? ACCENT : 0x26ffffff);
@@ -171,7 +195,10 @@ final class GamePad extends View {
         int a = e.getActionMasked();
         if (a == MotionEvent.ACTION_DOWN || a == MotionEvent.ACTION_POINTER_DOWN) {
             int i = e.getActionIndex();
-            press(e.getPointerId(i), e.getX(i), e.getY(i));
+            boolean hit = press(e.getPointerId(i), e.getX(i), e.getY(i));
+            // The DS: a finger off the controls is the stylus, the game's view takes it
+            // (fingers are split between views, so the controls still work alongside).
+            if (!hit && touchThrough && a == MotionEvent.ACTION_DOWN) return false;
         } else if (a == MotionEvent.ACTION_MOVE) {
             for (int i = 0; i < e.getPointerCount(); i++) move(e.getPointerId(i), e.getX(i), e.getY(i));
         } else if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_POINTER_UP) {
@@ -184,18 +211,21 @@ final class GamePad extends View {
         return true;
     }
 
-    private void press(int id, float x, float y) {
+    /** A finger comes down: on what? False when on none of the controls. */
+    private boolean press(int id, float x, float y) {
         float dx = x - pauseX, dy = y - pauseY;
-        if (dx * dx + dy * dy < pauseR * pauseR * 2.5f) { listener.pause(); return; }
+        if (dx * dx + dy * dy < pauseR * pauseR * 2.5f) { listener.pause(); return true; }
         dx = x - padX; dy = y - padY;
         if (dx * dx + dy * dy < padR * padR * 2.2f) {
             fingerPad.put(id, new HashSet<>());
             pad(id, x, y);
-            return;
+            return true;
         }
-        for (Button b : face) if (b.hit(x, y)) { hold(id, b); return; }
-        if (select.hit(x, y)) hold(id, select);
-        else if (start.hit(x, y)) hold(id, start);
+        for (Button b : face) if (b.hit(x, y)) { hold(id, b); return true; }
+        for (Button b : shoulders) if (b.hit(x, y)) { hold(id, b); return true; }
+        if (select.hit(x, y)) { hold(id, select); return true; }
+        if (start.hit(x, y)) { hold(id, start); return true; }
+        return false;
     }
 
     private void move(int id, float x, float y) {

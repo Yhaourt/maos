@@ -36,7 +36,7 @@
   }
   // ---------------------------------------------------------------- Root ----
   // Root lost (a crDroid update replaced boot.img and Magisk): the battery
-  // limit, the frozen apps and the system setup stop. Said in Système and
+  // limit, the frozen apps and the system setup stop. Said in Maintenance and
   // in a notice at start, so it gets repaired (docs/CRDROID.md, "Root").
 
   var ROOT_LABELS = {
@@ -53,7 +53,7 @@
   }
   window.maosRootState = function (state) {
     rootNotice(state);
-    if (!page.hidden && currentSection === 'updates') showSection('updates');
+    if (!page.hidden && currentSection === 'maintenance') showSection('maintenance');
   };
   // Already known when the page loads (the check runs at maOS's start).
   setTimeout(function () { rootNotice(rootState()); }, 4000);
@@ -175,10 +175,6 @@
           ? '<div class="row"><span class="save-info">Mise à jour<small id="update-state">' + M.esc(updateLabel(lastUpdate)) + '</small></span>' +
               '<button class="pill-btn row-btn" data-action="check-update">Vérifier</button></div>'
           : '') +
-        // Root (shell 0.4.44+): said plainly when it was lost (a crDroid update).
-        (ROOT_LABELS[rootState()]
-          ? '<div class="row"><span>Accès root</span><span class="row-value' + (rootState() === 'ok' ? '' : ' row-alert') + '">' + ROOT_LABELS[rootState()] + '</span></div>'
-          : '') +
         // Battery care: always plugged in, the battery stops charging at 80 %.
         (limit >= 0
           ? '<div class="row"><span>Limiter la charge à ' + (limit || 80) + ' %</span>' +
@@ -193,13 +189,18 @@
           : '');
     } },
     { id: 'maintenance', label: 'Maintenance', admin: true, render: function () {
+      // Root (shell 0.4.44+): said plainly when it was lost (a crDroid update).
+      var root = ROOT_LABELS[rootState()]
+        ? '<div class="row"><span>Accès root</span><span class="row-value' + (rootState() === 'ok' ? '' : ' row-alert') + '">' + ROOT_LABELS[rootState()] + '</span></div>'
+        : '';
       if (!kioskAvailable()) {
-        return '<div class="row"><span>Mode borne</span><span class="row-value">Indisponible</span></div>';
+        return '<div class="row"><span>Mode borne</span><span class="row-value">Indisponible</span></div>' + root;
       }
       var paused = kioskPaused();
       // Basculer: leave the kiosk for maintenance, or lock it again.
       return '<div class="row"><span>Mode borne</span><span class="row-value">' + (paused ? 'En pause' : 'Actif') + '</span></div>' +
-        '<div class="row row-button" data-action="' + (paused ? 'resume-kiosk' : 'maintenance') + '"><span>Maintenance</span><span class="row-value">Basculer</span></div>';
+        '<div class="row row-button" data-action="' + (paused ? 'resume-kiosk' : 'maintenance') + '"><span>Maintenance</span><span class="row-value">Basculer</span></div>' +
+        root;
     } },
   ];
   // Sections this profile may open (Maintenance is for the admin only).

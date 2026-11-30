@@ -21,7 +21,7 @@
 # tools/push.ps1.
 
 param(
-  [Parameter(Mandatory = $true)][string]$Rom,   # a game file (.nes .gb .gbc .md .gen .bin .sms .gg) or a zip holding one
+  [Parameter(Mandatory = $true)][string]$Rom,   # a game file (.nes .gb .gbc .md .gen .bin .sms .gg .nds) or a zip holding one
   [string]$Id,                                  # the game's id (lowercase, a-z 0-9 -); default: from the file name
   [string]$Name,                                # the name shown in maOS; default: the database title, cleaned up
   [string]$Title,                               # exact No-Intro title, when the checksum is not recognised
@@ -49,6 +49,7 @@ $platforms = @{
   '.bin' = @('md', 'Sega - Mega Drive - Genesis')
   '.sms' = @('sms', 'Sega - Master System - Mark III')
   '.gg'  = @('gg', 'Sega - Game Gear')
+  '.nds' = @('nds', 'Nintendo - Nintendo DS')
 }
 
 # --------------------------------------------------------------- The game ----

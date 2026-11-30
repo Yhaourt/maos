@@ -38,7 +38,7 @@ final class ServerLibrary {
     interface Listener { void onEvent(String json); }
 
     private static final Pattern PACKAGE = Pattern.compile("[a-z0-9][a-z0-9-]{0,63}\\.(mgame|mapp)");
-    private static final long MAX = 128L * 1024 * 1024;
+    private static final long MAX = 512L * 1024 * 1024;     // a DS game is up to 512 MB
 
     private final Backup server;
     private final Listener onList;
