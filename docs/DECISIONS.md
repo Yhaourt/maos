@@ -4,6 +4,22 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-11-30 — Custom apps are packages too (.mapp); one way to add things
+
+**Decided:** a custom app (a web app: the home server's page, a site) is an
+app package, `<id>.mapp` (`app.json` with name, address, two colours, a
+built-in drawing; optional `icon.svg`/`icon.png` or `cover.png`), made by
+`tools/pack-app.ps1`, opened by the shell into `files/apps/<id>/`
+(`AppPackages.java`, shell 0.4.42, UI 0.9.49). Like a game on the console,
+it is installed at once and uninstalled from the Bibliothèque.
+**One way for everything:** make the package on the PC, send it with
+`tools/push.ps1` (renamed from `games.ps1`; it sends games, apps and the
+console's config), remove it in the Bibliothèque. Documented in
+`docs/PACKAGES.md` (was `GAME-PACKAGE.md`).
+**Kept:** the config's older `apps` list is still read, so nothing breaks.
+**Tested on the console:** a test app packaged, sent, shown on the home and
+in the Bibliothèque, then uninstalled (its folder removed).
+
 ## 2026-11-30 — Elon off the console; custom apps to be made like games
 
 **Decided:** the Elon web app is removed from the family console's
