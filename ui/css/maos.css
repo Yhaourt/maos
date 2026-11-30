@@ -115,14 +115,13 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 }
 .home.ready { opacity: 1; }
 
-/* Top bar: avatar on the left margin, status on the right margin, and a
-   hairline below that runs from edge to edge. */
+/* Top bar: avatar on the left margin, status on the right margin. No line:
+   space separates it from the tiles (docs/DESIGN-PASS.md). */
 .topbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   padding: 0 var(--m) var(--s2);
-  border-bottom: 1px solid var(--line);
 }
 /* Profile avatar: the first letter on the profile's colour, at any size. */
 .avatar {
@@ -148,7 +147,8 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .profile-chip {
   display: flex;
   align-items: center;
-  padding: 0.8vh var(--s3) 0.8vh 0.8vh;
+  height: var(--h-btn);                 /* the size of every round button */
+  padding: 0 var(--s3) 0 0.9vh;
   border-radius: var(--radius-pill);
   border: 1px solid var(--line-strong);
   background: var(--surface);
@@ -166,10 +166,8 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   display: flex;
   align-items: center;
   height: 100%;
-  padding: 0 var(--s3);
 }
-.status > :last-child { padding-right: 0; }
-.status > * + * { border-left: 1px solid var(--line-strong); }
+.status { gap: var(--s4); }               /* clock, Wi-Fi, battery: space, no separators */
 /* Same size and colour as the battery percentage next to it. */
 .clock { font-size: var(--fs-m); font-weight: 500; font-variant-numeric: tabular-nums; }
 .status-icon svg { width: 4.2vh; height: 4.2vh; }
@@ -234,8 +232,8 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   align-items: center;
   justify-content: center;
   flex: none;
-  width: 7.6vh;
-  height: 7.6vh;
+  width: var(--h-btn);                  /* same size as the dock's buttons */
+  height: var(--h-btn);
   margin-right: var(--s2);
   border-radius: 50%;
   background: var(--accent);
@@ -275,7 +273,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   flex: none;
   width: var(--shelf-tile);
   height: var(--shelf-tile);
-  border-radius: calc(var(--shelf-tile) * 0.22);
+  border-radius: var(--r-l);            /* the large radius (DESIGN-PASS: three radii) */
   display: flex;
   align-items: center;
   justify-content: center;
@@ -300,10 +298,10 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   transform: scale(1.03);
   box-shadow: 0 0 0 4px var(--bg), 0 0 0 7px var(--accent), var(--tile-shadow);
 }
+/* Room for more apps: a very light fill, no outline, so the real tiles lead. */
 .tile.empty {
-  background: transparent;
+  background: rgba(29, 32, 40, 0.035);
   box-shadow: none;
-  border: 1.5px solid var(--line-strong);
 }
 
 /* ---------------------------------------------------------------- Dock ---- */
@@ -316,8 +314,8 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 }
 .dock { gap: var(--gap); }
 .dock-btn {
-  width: 11vh;
-  height: 11vh;
+  width: var(--h-btn);
+  height: var(--h-btn);
   min-width: 44px;
   min-height: 44px;
   border-radius: 50%;
@@ -536,8 +534,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   display: flex;
   align-items: center;
   flex: none;
-  padding: max(3.4vh, env(safe-area-inset-top)) var(--m) var(--s2);
-  border-bottom: 1px solid var(--line);
+  padding: max(3.4vh, env(safe-area-inset-top)) var(--m) 0;   /* no line: the content starts var(--s4) below */
 }
 .page-bar h1 {
   margin: 0 0 0 var(--s3);
@@ -546,8 +543,8 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   letter-spacing: -0.015em;
 }
 .back-btn {
-  width: 9vh;
-  height: 9vh;
+  width: var(--h-btn);
+  height: var(--h-btn);
   min-width: 34px;
   min-height: 34px;
   border-radius: 50%;
@@ -570,8 +567,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .page-menu {
   flex: none;
   width: 33vw;
-  padding: var(--s3) var(--s3) var(--s3) var(--m);
-  border-right: 1px solid var(--line);
+  padding: var(--s4) var(--s3) var(--s4) var(--m);   /* no line: the white section cards set the columns apart */
   overflow-x: hidden;                  /* pages only scroll down: the home shelf is the one sideways scroller */
   overflow-y: auto;
 }
@@ -592,7 +588,6 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   background: var(--surface);
   color: var(--text);
   font-weight: 500;
-  box-shadow: inset 0 0 0 1px var(--line);
 }
 .menu-item.active::before {
   content: '';
@@ -605,7 +600,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .page-content {
   flex: 1;
   min-width: 0;
-  padding: var(--s3) 0 var(--s3) var(--s5);
+  padding: var(--s4) 0 var(--s4) var(--s4);
   overflow-x: hidden;
   overflow-y: auto;
 }
@@ -618,20 +613,27 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
-.page-content .section-title { margin-bottom: var(--s1); }   /* rows below have their own height */
 .section-title.section-gap { margin-top: var(--s4); }   /* a second list in the same section */
+/* List rows: the rows that follow each other make one white card (rounded
+   at its ends); no lines between them, their height spaces them. */
 .row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  min-height: 11.5vh;                  /* every list row; the list's container gives the side margins */
+  gap: var(--s3);
+  min-height: 11.5vh;
+  padding: 0 var(--s4);
+  background: var(--surface);
   font-size: var(--fs-m);
 }
-.row + .row { border-top: 1px solid var(--line); }   /* lines only between rows */
-.row { gap: var(--s3); }
+.row:not(.row + .row) { border-top-left-radius: var(--r-m); border-top-right-radius: var(--r-m); }
+.row:not(:has(+ .row)) { border-bottom-left-radius: var(--r-m); border-bottom-right-radius: var(--r-m); }
+.row + :not(.row) { margin-top: var(--s3); }   /* what follows a card keeps its distance */
 .row-value { color: var(--text-2); text-align: right; }
 .row-value.row-alert { color: var(--danger-text); }   /* something to repair (root lost) */
 .row .pill-btn.row-btn { flex: none; margin-top: 0; height: var(--h-btn-s); padding: 0 var(--s4); }   /* a button inside a row */
+.row-actions { display: flex; flex: none; gap: var(--s2); }   /* several buttons in one row (Redémarrer, Éteindre) */
+.row-actions .pill-btn + .pill-btn { margin-left: 0; }
 /* Wi-Fi: network rows (name, lock, signal) and the password form. */
 .wifi-name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .wifi-meta { display: flex; align-items: center; flex: none; }
@@ -672,7 +674,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .pill-btn + .pill-btn { margin-left: var(--s2); }
 /* Settings: the lines stop as far from the right edge as from the menu; a
    button under the rows sits on the right. */
-#settings-content { padding-right: var(--s5); }
+#settings-content { padding-right: var(--m); }   /* the same margin as every right edge */
 #settings-content > .pill-btn { display: block; margin-left: auto; }
 
 /* On/off switch */
@@ -833,7 +835,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   display: flex;
   flex-direction: column;
   width: calc(100vw / 3 - var(--m));
-  margin: var(--s2) var(--m) var(--s4) 0;
+  margin: var(--s4) var(--m) var(--s4) 0;   /* its top lines up with the list's first title */
   padding: var(--s3) var(--s4) var(--s4);
   border-radius: var(--r-l);
   background: var(--surface);

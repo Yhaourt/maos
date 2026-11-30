@@ -41,10 +41,10 @@
           '<span class="wifi-name">' + M.esc(tv.name) + '</span>' +
           '<span class="row-value">' + (connecting === tv.address ? 'Connexion…' : tv.remembered ? 'Déjà utilisée' : 'Diffuser') + '</span></div>';
       }).join('') +
-        '<div class="row row-button" data-action="scan"><span>Autres télévisions</span><span class="row-value">Rechercher</span></div>';
+        '<div class="row"><span>Autres télévisions</span><button class="pill-btn row-btn" data-action="scan">Rechercher</button></div>';
     } else {
-      html += '<div class="row"><span>Aucune télévision trouvée</span></div>' +
-        '<div class="row row-button" data-action="scan"><span>Recherche</span><span class="row-value">Recommencer</span></div>';
+      // An action is a button, not a grey value (docs/DESIGN-PASS.md).
+      html += '<div class="row"><span>Aucune télévision trouvée</span><button class="pill-btn row-btn" data-action="scan">Recommencer</button></div>';
     }
     content.innerHTML = html;
   }

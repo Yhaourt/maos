@@ -168,8 +168,9 @@
           ? '<div class="row"><span>Base Android</span><span class="row-value">' + M.esc(bridge.getShellVersion()) + '</span></div>'
           : '') +
         (bridge && bridge.checkForUpdate
-          ? '<div class="row"><span>État</span><span class="row-value" id="update-state">' + M.esc(updateLabel(lastUpdate)) + '</span></div>' +
-            '<div class="row row-button" data-action="check-update"><span>Mise à jour</span><span class="row-value">Vérifier</span></div>'
+          // An action is a button, not a grey value (docs/DESIGN-PASS.md).
+          ? '<div class="row"><span class="save-info">Mise à jour<small id="update-state">' + M.esc(updateLabel(lastUpdate)) + '</small></span>' +
+              '<button class="pill-btn row-btn" data-action="check-update">Vérifier</button></div>'
           : '') +
         // Root (shell 0.4.44+): said plainly when it was lost (a crDroid update).
         (ROOT_LABELS[rootState()]
@@ -180,10 +181,13 @@
           ? '<div class="row"><span>Limiter la charge à ' + (limit || 80) + ' %</span>' +
               '<button class="switch' + (limit > 0 ? ' on' : '') + '" data-action="toggle-charge" role="switch" aria-checked="' + (limit > 0) + '"><span></span></button></div>'
           : '') +
-        (bridge && bridge.power && M.powerOptions().reboot
-          ? '<div class="row row-button" data-action="power" data-what="reboot"><span>Console</span><span class="row-value">Redémarrer</span></div>' : '') +
-        (bridge && bridge.power && M.powerOptions().off
-          ? '<div class="row row-button" data-action="power" data-what="off"><span>Console</span><span class="row-value">Éteindre</span></div>' : '');
+        // One "Console" row, its two actions as buttons.
+        (bridge && bridge.power && (M.powerOptions().reboot || M.powerOptions().off)
+          ? '<div class="row"><span>Console</span><span class="row-actions">' +
+              (M.powerOptions().reboot ? '<button class="pill-btn row-btn" data-action="power" data-what="reboot">Redémarrer</button>' : '') +
+              (M.powerOptions().off ? '<button class="pill-btn row-btn" data-action="power" data-what="off">Éteindre</button>' : '') +
+            '</span></div>'
+          : '');
     } },
     { id: 'maintenance', label: 'Maintenance', admin: true, render: function () {
       if (!kioskAvailable()) {
