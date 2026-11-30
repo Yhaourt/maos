@@ -27,6 +27,7 @@ Edge on a computer, and follow the steps (no account, nothing to install).
 | `tools/magisk-grant/` | Once per rooted phone: lets maOS use root, even after a reinstall |
 | `docs/REBUILD.md` | Rebuild a console from a bare phone, step by step            |
 | `docs/DECISIONS.md` | Why maOS is the way it is: every decision, newest first     |
+| `docs/CRDROID.md` | The family console on crDroid: files, steps, result          |
 
 ## How it works
 
