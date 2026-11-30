@@ -3,7 +3,7 @@
 # The way to add a game: make its package with tools/pack-game.ps1 (the game,
 # its info and pictures in games/<id>.mgame, docs/GAME-PACKAGE.md), then run
 # this script: the packages go to maOS's games folder, and maOS opens them
-# when it restarts (this script restarts it).
+# when it reloads (this script reloads it).
 #
 # Loose files still work: roms/<id>.nes (or .gb, .gbc, .md...) and
 # art/<id>.png (box art), named after the game's id in lowercase. (A patch
@@ -94,7 +94,7 @@ foreach ($c in $copies) {
     Write-Host "  $($c.local)/$($file.Name)" -ForegroundColor Green
   }
 }
-# maOS lists (and opens) its games when it starts.
-& adb shell am force-stop com.maos.launcher | Out-Null
-& adb shell am start -n com.maos.launcher/.MainActivity | Out-Null
-Write-Host "  Games copied to the console; maOS restarted." -ForegroundColor Green
+# maOS lists (and opens) its games when its page loads: reload it (a
+# force-stop does not reach maOS, kept running as the console's owner).
+& adb shell am start -n com.maos.launcher/.MainActivity --ez maos_reload true 2>&1 | Out-Null
+Write-Host "  Games copied to the console; maOS reloaded." -ForegroundColor Green
