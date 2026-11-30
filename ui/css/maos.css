@@ -9,7 +9,7 @@
 :root {
   --tile-shadow: 0 14px 28px -14px rgba(29, 32, 40, 0.30), 0 2px 5px rgba(29, 32, 40, 0.05);
 
-  --m: 5.5vw;                         /* one margin for every edge */
+  --m: 6.4vh;                         /* one margin for the four edges of the screen (same on both axes) */
   --gap: 4.4vh;                       /* between tiles (across and down), cards and dock buttons; clears the selection ring */
   --tile: min(44vh, 26vw);            /* a big tile (lock screen) */
   --shelf-tile: 24vh;                 /* home: two rows of these */
@@ -109,7 +109,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   display: grid;
   grid-template-rows: auto 1fr auto;
   grid-template-columns: minmax(0, 1fr);
-  padding: max(3.4vh, env(safe-area-inset-top)) 0 max(5vh, env(safe-area-inset-bottom));
+  padding: max(var(--m), env(safe-area-inset-top)) 0 max(var(--m), env(safe-area-inset-bottom));
   opacity: 0;
   transition: opacity 0.6s var(--ease);
 }
@@ -362,7 +362,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .app-placeholder strong { margin-bottom: var(--s1); color: var(--text); font-size: var(--fs-xl); font-weight: 500; }
 .home-pill {
   position: absolute;
-  top: max(3vh, env(safe-area-inset-top));
+  top: max(var(--m), env(safe-area-inset-top));
   left: var(--m);
   display: flex;
   align-items: center;
@@ -442,7 +442,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 /* The profile signed in, top left like the chip on the home screen. */
 .lock-user {
   position: absolute;
-  top: 3.4vh;
+  top: var(--m);
   left: var(--m);
   display: flex;
   align-items: center;
@@ -537,7 +537,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   display: flex;
   align-items: center;
   flex: none;
-  padding: max(3.4vh, env(safe-area-inset-top)) var(--m) var(--s2);
+  padding: max(var(--m), env(safe-area-inset-top)) var(--m) var(--s2);
   border-bottom: 1px solid var(--line);   /* a hairline under every page bar */
 }
 .page-bar h1 {
@@ -571,7 +571,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .page-menu {
   flex: none;
   width: 33vw;
-  padding: var(--s4) var(--s3) var(--s4) var(--m);
+  padding: var(--s4) var(--s3) var(--m) var(--m);
   border-right: 1px solid var(--line);   /* the menu and its section, apart */
   overflow-x: hidden;                  /* pages only scroll down: the home shelf is the one sideways scroller */
   overflow-y: auto;
@@ -605,7 +605,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .page-content {
   flex: 1;
   min-width: 0;
-  padding: var(--s4) 0 var(--s4) var(--s4);
+  padding: var(--s4) 0 var(--m) var(--s4);
   overflow-x: hidden;
   overflow-y: auto;
 }
@@ -714,7 +714,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .page-scroll {
   flex: 1;
   min-height: 0;
-  padding: var(--s4) var(--m) var(--s4);
+  padding: var(--s4) var(--m) var(--m);
   overflow-x: hidden;
   overflow-y: auto;
   scrollbar-width: none;
@@ -828,7 +828,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .lib-list {
   flex: 1;
   min-width: 0;
-  padding: var(--s4) var(--gap) var(--s4) var(--m);
+  padding: var(--s4) var(--gap) var(--m) var(--m);
   overflow-x: hidden;
   overflow-y: auto;
   scrollbar-width: none;
@@ -843,7 +843,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   display: flex;
   flex-direction: column;
   width: calc(100vw / 3 - var(--m));
-  margin: var(--s4) var(--m) var(--s4) 0;   /* its top lines up with the list's first title */
+  margin: var(--s4) var(--m) var(--m) 0;   /* its top lines up with the list's first title */
   padding: var(--s3) var(--s4) var(--s4);
   border-radius: var(--r-l);
   background: var(--surface);
