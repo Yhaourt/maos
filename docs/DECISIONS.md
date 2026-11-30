@@ -19,7 +19,10 @@ Packages (.mgame, .mapp) on the server: later.
 **Why:** the owner chose linking by cable only (no key typed on the
 console, nothing to pair on screen), our own server over a generic file
 server (one key per console, revocable), and the backup with the link.
-Tested end to end on the console against a local server.
+Tested end to end on the console against a local server, then for real:
+the family's server is the owner's VPS (Ubuntu 26.04) at
+`maos.mattiscrouzet.com`, a block added to the Caddy that already serves
+another site there; the family console is `maos-1`.
 
 ## 2026-11-30 — A server per household, optional (not built yet)
 
