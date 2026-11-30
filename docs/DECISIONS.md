@@ -4,6 +4,12 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-11-30 — Taller buttons
+
+**Decided** (UI 0.9.61): the owner found the buttons too thin. `--h-btn`
+8.4vh → 10vh (standalone and round buttons), `--h-btn-s` 7vh → 8.4vh
+(buttons in a row); list rows 11.5vh → 12.8vh to keep room around them.
+
 ## 2026-11-30 — One margin for the four screen edges
 
 **Decided** (UI 0.9.60): the screen's edge margin `--m` is the same on the
