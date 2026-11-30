@@ -17,7 +17,7 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
 /**
- * Free games from the Boutique: the console downloads them for real, into
+ * Free games from the Bibliothèque: the console downloads them for real, into
  * /sdcard/maOS/roms/<file>, where RetroArch starts them (see Games).
  *
  * Only games whose authors allow free redistribution are listed (ui/js/apps.js,

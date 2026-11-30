@@ -1,4 +1,4 @@
-// cast.js: the Diffusion app (a system app, like the Boutique): the
+// cast.js: the Diffusion app (a system app, like the Bibliothèque): the
 // console's screen on a TV (Miracast, "Screen Share" on LG TVs).
 //
 // On the rooted console the shell scans for TVs and connects one itself

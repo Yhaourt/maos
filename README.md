@@ -12,10 +12,10 @@ by cable (`docs/CRDROID.md`). Why it is built this way: `docs/DECISIONS.md`.
 
 | Path              | Content                                                      |
 |-------------------|--------------------------------------------------------------|
-| `ui/`             | The maOS interface (HTML/CSS/JS): home, Boutique, settings   |
-| `ui/js/apps.js`   | The Boutique catalog: every app maOS can "install"           |
+| `ui/`             | The maOS interface (HTML/CSS/JS): home, Bibliothèque, settings |
+| `ui/js/apps.js`   | The catalog: every app and free game maOS can install        |
 | `ui/js/*.js`      | One file per part: `core` (shared, profiles), `home`,        |
-|                   | `store`, `cast` (Diffusion), `gamesheet` (saves), `profiles`, `settings`, `main` |
+|                   | `library` (games, saves), `cast` (Diffusion), `profiles`, `settings`, `main` |
 | `android/`        | The Android shell: launcher app that hosts the UI            |
 | `build.ps1`       | Builds the shell APK, optionally installs it on the phone    |
 | `release.ps1`     | Publishes a new UI version as a GitHub Release               |
@@ -49,7 +49,7 @@ by cable (`docs/CRDROID.md`). Why it is built this way: `docs/DECISIONS.md`.
   at every start (landscape, wireless display, location, frozen apps),
   keeps the battery charge limit (80 %), connects TVs (Diffusion app) and
   powers off or restarts the console. See `docs/REBUILD.md`.
-- **Apps** are separate projects. maOS lists them in its Boutique
+- **Apps** are separate projects. maOS lists them in its Bibliothèque
   (`ui/js/apps.js`) and opens them, for now as web apps served on the home
   network. "Installing" one only puts it on the shelf: nothing is downloaded.
 
@@ -123,7 +123,7 @@ menu and saves per profile. No other app to install.
   next to `roms/` (copy them there with the phone plugged in). The old shared
   `/sdcard/maOS` is still read on consoles set up before.
 - **Free games** (their authors allow redistribution): listed in
-  `ui/js/apps.js` with `download`, the Boutique downloads them.
+  `ui/js/apps.js` with `download`, the Bibliothèque downloads them.
 - **Emulators**: downloaded once by the console from libretro's own server,
   into maOS's private storage.
 
@@ -146,7 +146,7 @@ older `/sdcard/maOS/config.json`), written by hand, holds what belongs to one co
 ```
 
 Every key is optional: without the file, every module is on. `apps` are
-personal web apps (offered in the Boutique; `icon`: `smile`, `globe`, or the
+personal web apps (offered in the Bibliothèque; `icon`: `smile`, `globe`, or the
 first letter); `games` gives a game file (without extension) its name and box
 art crop.
 

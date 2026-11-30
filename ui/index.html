@@ -60,13 +60,14 @@
     </button>
   </div>
 
-  <!-- Store: the catalog (list), and one app's page (detail) -->
-  <section id="store" class="page" hidden aria-label="Boutique">
+  <!-- Library: every game and app (list), and one game's page (detail):
+       install, play, saves, uninstall -->
+  <section id="library" class="page" hidden aria-label="Bibliothèque">
     <header class="page-bar">
-      <button class="back-btn" id="store-back" aria-label="Retour"></button>
-      <h1>Boutique</h1>
+      <button class="back-btn" id="library-back" aria-label="Retour"></button>
+      <h1>Bibliothèque</h1>
     </header>
-    <div class="page-scroll" id="store-content"></div>
+    <div class="page-scroll" id="library-content"></div>
   </section>
 
   <!-- Diffusion: the console's screen on a TV (Miracast) -->
@@ -100,9 +101,6 @@
     <div class="page-scroll" id="profiles-content"></div>
   </section>
 
-  <!-- Manage mode: one game's saves and "Désinstaller" (gamesheet.js) -->
-  <div id="sheet" class="sheet" hidden><div class="sheet-card" id="sheet-card" role="dialog"></div></div>
-
   <!-- Update notice -->
   <div id="toast" class="toast" hidden role="status"></div>
 
@@ -124,8 +122,7 @@
   <script src="js/apps.js"></script>
   <script src="js/core.js"></script>
   <script src="js/home.js"></script>
-  <script src="js/gamesheet.js"></script>
-  <script src="js/store.js"></script>
+  <script src="js/library.js"></script>
   <script src="js/cast.js"></script>
   <script src="js/profiles.js"></script>
   <script src="js/settings.js"></script>

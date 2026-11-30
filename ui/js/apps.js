@@ -1,5 +1,5 @@
 // apps.js: what maOS itself offers, the same on every console: its own apps
-// (Boutique, Diffusion) and the free games of the Boutique.
+// (Bibliothèque, Diffusion) and the free games of the Bibliothèque.
 //
 // The rest belongs to each console and is not written here (see core.js,
 // "Catalog"): personal apps and game names come from the console's
@@ -8,34 +8,34 @@
 //
 // Each app:
 //   id           unique identifier
-//   name         shown above the shelf and in the Boutique
-//   category     short label in the Boutique ("Application", "NES"...)
-//   size         size shown in the Boutique (for show)
+//   name         shown above the shelf and in the Bibliothèque
+//   category     short label in the Bibliothèque ("Application", "NES"...)
+//   size         size shown in the Bibliothèque
 //   colors       two colors for the tile gradient
 //   icon         inline SVG drawn in white on the tile; its viewBox is the
 //                smallest square around the drawing, so every icon looks the same size
 //   open         'url'   -> opens `url` full screen
 //                'soon'  -> placeholder screen
-//                'store' -> opens the Boutique page
+//                'library' -> opens the Bibliothèque page
 //                'cast'  -> opens the Diffusion page (TV)
-//                'game'  -> retro game: RetroArch starts `game.rom` (a file in
+//                'game'  -> retro game: maOS runs `game.rom` (a file in
 //                           /sdcard/maOS/roms on the console) with the
 //                           `game.core` emulator (fceumm = NES...)
 //   art          box art file in /sdcard/maOS/art on the console (never in maOS),
 //                shown on the tile; artPosition: its vertical crop (CSS %)
 //   download     free games only (their authors allow redistribution): the
-//                Boutique downloads game.rom from { url (https, rom or zip),
+//                Bibliothèque downloads game.rom from { url (https, rom or zip),
 //                sha256 (of the rom itself) } into /sdcard/maOS/roms
 //   author, license  shown on the game's page (the licence asks for credit)
 //   preinstalled true -> already installed on a new console (none for now)
 //   system       true -> always installed, cannot be uninstalled, not listed
-//                in the Boutique, shown after the other apps
+//                in the Bibliothèque, shown after the other apps
 //
 // Change one here, publish a new maOS version, and every console gets it.
 
 window.MAOS_APPS = [
   // ---- Free games: their authors allow redistribution (licence below); the
-  // Boutique downloads them from the author's own release (see `download`).
+  // Bibliothèque downloads them from the author's own release (see `download`).
   {
     id: 'croom',
     name: 'Concentration Room',
@@ -187,17 +187,17 @@ window.MAOS_APPS = [
     </svg>`,
   },
   {
-    id: 'store',
-    name: 'Boutique',
+    id: 'library',
+    name: 'Bibliothèque',
     category: 'Système',
     system: true,
-    open: 'store',
+    open: 'library',                   // every game: install, play, saves, uninstall (library.js)
     colors: ['#5ccbf2', '#2f8fe0'],
-    icon: `<svg viewBox="10.375 9.75 43.25 43.25" fill="none">
-      <path d="M14 22h36l-2.6 26.4A5 5 0 0 1 42.4 53H21.6a5 5 0 0 1-5-4.6z" fill="white" opacity=".95"/>
-      <path d="M24 29v-9a8 8 0 0 1 16 0v9" stroke="white" stroke-width="4.5" stroke-linecap="round"/>
-      <circle cx="24" cy="29" r="2.6" fill="#2f8fe0"/>
-      <circle cx="40" cy="29" r="2.6" fill="#2f8fe0"/>
+    icon: `<svg viewBox="0 0 40 40" fill="none">
+      <rect x="2" y="4" width="9" height="32" rx="3" fill="white"/>
+      <rect x="14" y="8" width="9" height="28" rx="3" fill="white" opacity=".8"/>
+      <rect x="26.5" y="7" width="9" height="30" rx="3" fill="white" opacity=".95" transform="rotate(-14 31 22)"/>
+      <path d="M2 38h36" stroke="white" stroke-width="3" stroke-linecap="round"/>
     </svg>`,
   },
   {

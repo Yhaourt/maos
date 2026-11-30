@@ -11,7 +11,6 @@
   // ---------------------------------------------------------------- Dock ----
 
   var DOCK = [
-    { id: 'manage', label: 'Gérer', icon: M.ICONS.manage, action: M.toggleManaging },
     { id: 'settings', label: 'Paramètres', icon: M.ICONS.settings, action: M.openSettings },
     { id: 'sleep', label: 'Veille', icon: M.ICONS.sleep, action: sleep },
   ];
@@ -220,10 +219,8 @@
     if (!sleepEl.hidden) { sleepTap(); return; }   // counts as a tap on the lock screen
     if (M.isAppOpen()) { M.closeApp(); return; }
     if (M.isProfilesOpen()) { M.profilesBack(); return; }
-    if (M.isStoreOpen()) { M.storeBack(); return; }
+    if (M.isLibraryOpen()) { M.libraryBack(); return; }
     if (M.isCastOpen()) { M.closeCast(); return; }
-    if (M.isGameSheetOpen()) { M.closeGameSheet(); return; }
-    if (M.isManaging()) { M.setManaging(false); return; }
     if (M.isSettingsOpen()) { M.closeSettings(); }
   };
 

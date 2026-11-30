@@ -36,7 +36,7 @@ Diffusion (cast), profile picker.
 6. **Home crowded by empty slots.** 14 outlined empty tiles dominate the
    screen next to 2 real apps; it looks unfinished. The play disc and the
    app's name are not sized like the dock buttons.
-7. **Boutique cards collide.** "robotfindskitten" runs over the cat
+7. **Boutique cards collide** (fixed in 0.9.47, the Bibliothèque). "robotfindskitten" runs over the cat
    illustration; the title and button sit at a different height in each card
    depending on title length; too much room between the header and the first
    section label ("NES").

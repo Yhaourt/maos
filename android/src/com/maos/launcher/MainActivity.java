@@ -157,7 +157,7 @@ public class MainActivity extends Activity {
                 "window.maosWifiEvent && window.maosWifiEvent(" + JSONObject.quote(json) + ")", null)));
         wifi.prepare();
         games = new Games(this);
-        // Boutique downloads: progress goes to the UI as window.maosDownloadEvent(json).
+        // Bibliothèque downloads: progress goes to the UI as window.maosDownloadEvent(json).
         downloads = new GameDownloads(json -> runOnUiThread(() -> web.evaluateJavascript(
                 "window.maosDownloadEvent && window.maosDownloadEvent(" + JSONObject.quote(json) + ")", null)));
 
@@ -536,7 +536,7 @@ public class MainActivity extends Activity {
             return downloads.has(file);
         }
 
-        /** Download a free game from the Boutique (see GameDownloads): progress
+        /** Download a free game from the Bibliothèque (see GameDownloads): progress
          *  comes as maosDownloadEvent; false when refused. */
         @JavascriptInterface
         public boolean downloadGame(String key, String id, String url, String file, String sha256) {

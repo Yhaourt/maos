@@ -78,7 +78,7 @@ landscape.
 
 ## 7. Games
 
-Free games: the Boutique. Your own games:
+Free games: the Bibliothèque. Your own games:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File tools/games.ps1

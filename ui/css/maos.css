@@ -23,7 +23,7 @@
   --fs-m: 4.1vh;                      /* body: rows, menus, buttons, chips */
   --fs-l: 5.2vh;                      /* titles: page bar, selected app, sheet */
   --fs-xl: 6.4vh;                     /* big titles */
-  --fs-hero: 8vh;                     /* Boutique: a game's name */
+  --fs-hero: 8vh;                     /* Bibliothèque: a game's name */
   --s1: 1.2vh;                        /* inside a control (icon to its label) */
   --s2: 2.4vh;                        /* between close items */
   --s3: 3.6vh;                        /* between items of a row, a title and its list */
@@ -239,7 +239,6 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   color: #fff;
 }
 .now-play svg { width: 55%; height: 55%; margin-left: 8%; }   /* a triangle looks centred a bit right */
-.now.no-play .now-play { display: none; }   /* manage mode: just the title */
 .shelf-title {
   margin: 0;
   min-width: 0;
@@ -329,7 +328,6 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 }
 .dock-btn svg { width: 40%; height: 40%; }
 .dock-btn:active { transform: scale(0.92); background: var(--surface-2); }
-.dock-btn.on { background: var(--accent); border-color: transparent; color: #fff; }   /* manage mode is on */
 
 /* ------------------------------------------------------------- App view ---- */
 
@@ -606,7 +604,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   padding: var(--s3) 0 var(--s3) var(--s5);
   overflow-y: auto;
 }
-/* Small uppercase title above a list (settings, Boutique). */
+/* Small uppercase title above a list (settings, Bibliothèque). */
 .section-title {
   margin: 0 0 var(--s2);
   color: var(--text-3);
@@ -694,7 +692,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .switch.on { background: var(--accent); }
 .switch.on span { transform: translateX(4.6vh); }
 
-/* ------------------------------------------------------------ Boutique ---- */
+/* -------------------------------------------------------- Bibliothèque ---- */
 
 .page-scroll {
   flex: 1;
@@ -749,8 +747,8 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 /* Catalog: one shelf that scrolls sideways like the home:
    every category side by side, each under its name. The shelf runs edge to
    edge; its padding keeps the first game on the margin. */
-#store-content.store-list { display: flex; flex-direction: column; justify-content: center; padding-left: 0; padding-right: 0; }   /* the shelf, centred */
-.store-row {
+#library-content.lib-list { display: flex; flex-direction: column; justify-content: center; padding-left: 0; padding-right: 0; }   /* the shelf, centred */
+.lib-row {
   display: flex;
   align-items: flex-start;
   overflow-x: auto;
@@ -760,20 +758,21 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   scroll-padding-left: var(--m);
   scrollbar-width: none;
 }
-.store-row::-webkit-scrollbar { display: none; }
-.store-group { flex: none; }
-.store-group + .store-group { margin-left: var(--s5); }
-.store-group .section-title { margin: 0 0 var(--s2); }
-.store-group-apps { display: flex; }
-.store-group-apps { gap: var(--gap); }
-.store-row::after { content: ''; flex: none; width: var(--m); }   /* right margin at the end */
+.lib-row::-webkit-scrollbar { display: none; }
+.lib-group { flex: none; }
+.lib-group + .lib-group { margin-left: var(--s5); }
+.lib-group .section-title { margin: 0 0 var(--s2); }
+.lib-group-apps { display: flex; }
+.lib-group-apps { gap: var(--gap); }
+.lib-row::after { content: ''; flex: none; width: var(--m); }   /* right margin at the end */
 /* Every app the same way: a banner in its colours, its box art fading in on
-   the right, its name and button on the left. */
-.store-card {
+   the right (or its icon in the top right corner), its name and button at
+   the bottom left, at the same place on every card. */
+.lib-card {
   position: relative;
   flex: none;
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   width: 66vh;
   height: 56vh;
   border-radius: var(--r-l);
@@ -783,7 +782,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   cursor: pointer;
   transition: transform 0.25s var(--ease);
 }
-.store-card:active { transform: scale(0.98); }
+.lib-card:active { transform: scale(0.98); }
 .card-art {
   position: absolute;
   top: 0; right: 0; bottom: 0;
@@ -795,17 +794,26 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   mask-image: linear-gradient(to right, transparent, #000 45%);
 }
 .card-art .tile-art { border-radius: 0; }
-.card-art .tile-icon { width: 34%; height: 34%; opacity: 0.5; }   /* no box art: the icon, big and soft */
+.card-art .tile-icon {                 /* no box art: the icon, soft, in its corner */
+  position: absolute;
+  top: var(--s4);
+  right: var(--s4);
+  width: 34%;
+  height: 34%;
+  opacity: 0.6;
+}
 .card-text {
   position: relative;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  max-width: 64%;
-  padding: 0 var(--s4);
+  max-width: 100%;
+  padding: var(--s4);
 }
 .card-text strong {
-  margin: 0 0 var(--s3);
+  max-width: 100%;
+  margin: 0 0 var(--s2);
+  overflow-wrap: break-word;
   font-size: var(--fs-l);
   font-weight: 600;
   letter-spacing: -0.02em;
@@ -817,11 +825,11 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .get-btn.light.busy { background: rgba(255, 255, 255, 0.85); }
 
 /* One app's page: big icon on the left, details on the right. */
-.store-detail { display: flex; align-items: center; min-height: 100%; }
+.lib-detail { display: flex; align-items: center; min-height: 100%; }
 .detail-info { flex: 1; min-width: 0; margin-left: var(--m); }
 .detail-cat { color: var(--accent); font-size: var(--fs-s); font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
 .detail-name { margin: var(--s1) 0 0; font-size: var(--fs-hero); font-weight: 600; letter-spacing: -0.03em; line-height: 1.05; }
-.detail-meta { display: flex; margin: var(--s3) 0; }
+.detail-meta { display: flex; flex-wrap: wrap; row-gap: var(--s2); margin: var(--s3) 0; }
 .detail-meta span {
   display: flex;
   flex-direction: column;
@@ -830,47 +838,15 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   font-size: var(--fs-xs);
 }
 .detail-meta span + span { padding-left: var(--s4); border-left: 1px solid var(--line-strong); }
-.detail-meta b { margin-top: 0.4vh; color: var(--text); font-size: var(--fs-m); font-weight: 500; }
+.detail-meta b { margin-top: 0.4vh; color: var(--text); font-size: var(--fs-m); font-weight: 500; white-space: nowrap; }
 .detail-actions { display: flex; align-items: center; }
 .detail-actions { gap: var(--s2); }
 .detail-actions .pill-btn { margin-top: 0; padding: 0 var(--s4); }
-
-/* Home manage mode (dock "Gérer"): every removable tile wears a remove
-   badge, maOS's own apps fade. */
-.tiles.managing .tile.locked { opacity: 0.45; }   /* part of maOS: cannot be removed */
-.tiles.managing .tile:active { transform: scale(0.94); }
-.remove-badge {
-  position: absolute;
-  z-index: 2;                          /* above the box art */
-  top: -1.4vh;
-  right: -1.4vh;
-  width: 6.4vh;
-  height: 6.4vh;
-  border-radius: 50%;
-  border: 0.6vh solid var(--bg);
-  background: #ef5a5a;
-  animation: badge-in 0.3s var(--ease) both;
-}
-.remove-badge::after {
-  content: '';
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 3vh;
-  height: 0.6vh;
-  border-radius: 0.3vh;
-  background: #fff;
-  transform: translate(-50%, -50%);
-}
-@keyframes badge-in { from { opacity: 0; transform: scale(0.5); } }
-/* Games: three dots on blue ("more"), their sheet opens. */
-.remove-badge.manage { background: var(--accent); }
-.remove-badge.manage::after {
-  width: 0.75vh;
-  height: 0.75vh;
-  border-radius: 50%;
-  box-shadow: -1.25vh 0 0 #fff, 1.25vh 0 0 #fff;
-}
+/* An installed game's saves (profile playing now), under its buttons. */
+.lib-saves { max-width: 110vh; margin-top: var(--s4); }
+.lib-saves .section-title { margin-bottom: var(--s1); }
+/* Nothing installed nor available (no retro games, no free games). */
+.lib-empty { margin: auto; color: var(--text-3); font-size: var(--fs-m); }
 
 /* ------------------------------------------------------------- Profiles ---- */
 
@@ -1071,46 +1047,6 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .field-with-btn .text-field { flex: 1; margin-bottom: 0; }
 .field-with-btn .row-btn { margin-left: var(--s2); }
 
-/* ------------------------------------------------- Game sheet (Gérer) ---- */
-/* A card over the dimmed home: the game, its saves, "Désinstaller le jeu". */
-
-.sheet {
-  position: fixed;
-  inset: 0;
-  z-index: 26;                         /* above the home, below the toast (35) */
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: rgba(20, 22, 28, 0.32);
-  animation: sheet-in 0.25s var(--ease) both;
-}
-.sheet.closing { animation: sheet-out 0.22s var(--ease) both; }
-@keyframes sheet-in { from { opacity: 0; } }
-@keyframes sheet-out { to { opacity: 0; } }
-.sheet-card {
-  width: 62vw;
-  max-height: 86vh;
-  display: flex;
-  flex-direction: column;
-  padding: var(--s4) var(--s5);
-  border-radius: var(--r-l);
-  background: var(--surface);
-  box-shadow: 0 24px 60px -20px rgba(20, 22, 28, 0.35);
-  animation: sheet-card-in 0.3s var(--ease) both;
-}
-@keyframes sheet-card-in { from { transform: translateY(4vh) scale(0.97); } }
-.sheet-head {
-  display: flex;
-  align-items: center;
-  margin-bottom: var(--s3);
-  font-size: var(--fs-l);
-  font-weight: 500;
-  letter-spacing: -0.02em;
-}
-.sheet-head .app-icon { margin-right: var(--s2); }
-.sheet-list { min-height: 0; overflow-y: auto; scrollbar-width: none; }
-.sheet-list::-webkit-scrollbar { display: none; }
-.sheet-uninstall { align-self: flex-end; margin-top: var(--s3); }
 .pill-btn.confirm { background: #ef5a5a; border-color: transparent; color: #fff; }   /* second tap deletes */
 
 /* Top bar: the maOS logo, then the profile chip. */

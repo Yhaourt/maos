@@ -20,7 +20,7 @@ import org.json.JSONObject;
  * maOS, and visible over a USB cable (file transfer). The old shared
  * /sdcard/maOS (consoles set up by cable before) is still read.
  *
- * The home's manage mode (gamesheet.js) lists a profile's saves (listSaves)
+ * The Bibliothèque (library.js) lists a profile's saves (listSaves)
  * and deletes them (deleteSave).
  */
 class Games {

@@ -6,7 +6,7 @@
 //
 // A WebView cannot load ES modules from local files, so the scripts
 // share one object, `window.maos`, and are loaded in order by index.html:
-// version, apps, core, home, gamesheet, store, cast, profiles, settings, main.
+// version, apps, core, home, library, cast, profiles, settings, main.
 
 (function () {
   'use strict';
@@ -282,7 +282,6 @@
     sleep: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 3v8"/><path d="M6.3 6.8a7.5 7.5 0 1 0 11.4 0"/></svg>',
     back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',
     lock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2.6"/><path d="M8.5 11V8a3.5 3.5 0 0 1 7 0v3"/></svg>',
-    manage: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="4" y="4" width="7" height="7" rx="2.2"/><rect x="13" y="4" width="7" height="7" rx="2.2"/><rect x="4" y="13" width="7" height="7" rx="2.2"/><rect x="13" y="13" width="7" height="7" rx="2.2"/></svg>',
     wifi: function (level) {
       var c = function (i) { return i <= level ? 'currentColor' : 'rgba(127,127,127,.3)'; };
       return '<svg viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round">' +
@@ -345,7 +344,7 @@
   };
 
   // ---------------------------------------------------------------- Pages ----
-  // Full pages (Boutique, settings, profiles) open and close the same way.
+  // Full pages (Bibliothèque, settings, profiles) open and close the same way.
 
   // A page's state is decided at once (page.isOpen); the animations only
   // catch up with it, so closing a page while it still opens (a quick double
@@ -381,14 +380,14 @@
 
   // ------------------------------------------------------------ Catalog ----
   // What this console offers comes from three places:
-  //   - js/apps.js: maOS's own apps and the free Boutique games;
+  //   - js/apps.js: maOS's own apps and the free games of the Bibliothèque;
   //   - the console's config (/sdcard/maOS/config.json, written by the maOS
   //     installer, see docs/INSTALLER.md): modules on or off, personal apps
   //     (a web address), names of personal games;
   //   - the automatic library: every game file in /sdcard/maOS/roms
   //     (shell 0.4.22+), its platform from its extension.
   // Like on the Switch, apps are installed for the whole console: every
-  // profile sees them. System apps (the Boutique) come after the others.
+  // profile sees them. System apps (Bibliothèque, Diffusion) come after the others.
 
   M.config = (function () {
     try {
@@ -397,7 +396,7 @@
       return c && typeof c === 'object' ? c : {};
     } catch (e) { return {}; }
   })();
-  // Modules: retro (games in RetroArch), freeGames (Boutique downloads),
+  // Modules: retro (retro games), freeGames (Bibliothèque downloads),
   // apps (personal web apps), cast (Diffusion). All on unless the config says no.
   M.hasModule = function (name) { return !M.config.modules || M.config.modules[name] !== false; };
 
@@ -491,7 +490,7 @@
     return !!a && (a.system || installed.indexOf(id) !== -1);
   };
   // Most recently launched by this profile first (like the Switch), never
-  // launched ones next in install order; system apps (the Boutique) last.
+  // launched ones next in install order; system apps last.
   M.installedApps = function () {
     var played = M.getSetting('played') || {};
     return installed.map(function (id, i) { return { app: M.appById(id), i: i, t: played[id] || 0 }; })
@@ -513,7 +512,7 @@
     if (yes) installed.push(id);
     store('maos.installed', installed);
   };
-  // Uninstalling is the same from the Boutique and the home manage mode.
+  // Uninstalling, from the Bibliothèque.
   M.uninstallApp = function (app) {
     if (app.system) return;
     M.setInstalled(app.id, false);
