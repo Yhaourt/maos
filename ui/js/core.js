@@ -4,7 +4,7 @@
 // `window.MaOS` bridge for hardware info; without it (in a desktop browser),
 // maOS falls back to web APIs so the UI can be previewed anywhere.
 //
-// The phone's WebView 83 cannot load ES modules from files, so the scripts
+// A WebView cannot load ES modules from local files, so the scripts
 // share one object, `window.maos`, and are loaded in order by index.html:
 // version, apps, core, home, gamesheet, store, cast, profiles, settings, main.
 
@@ -310,20 +310,64 @@
   };
   M.hideToast = function () { clearTimeout(toastTimer); M.$('toast').hidden = true; };
 
+  // ---------------------------------------------------------------- Morph ----
+  // The tapped tile (or dock button) becomes the page or app it opens, and the
+  // page shrinks back into it when it closes: the browser's view transitions
+  // (document.startViewTransition) move one shared snapshot between the two.
+  // M.origin is the element that was tapped, set just before opening.
+  // Without an origin still on screen (or on an engine without the API), the
+  // page's own entrance or exit animation plays instead.
+
+  M.origin = null;
+  var MORPH = 'maos-morph';
+  function onScreen(el) { return !!el && el.isConnected && el.getClientRects().length > 0; }
+
+  // from: the element that morphs; to: the one it becomes; change(): the DOM
+  // change (show or hide). Returns true when it morphed.
+  M.morph = function (from, to, change) {
+    if (!document.startViewTransition || !onScreen(from)) { change(); return false; }
+    to.classList.add('morphing');                       // its own CSS animation off
+    from.style.viewTransitionName = MORPH;
+    var t = document.startViewTransition(function () {
+      from.style.viewTransitionName = '';
+      change();
+      to.style.viewTransitionName = MORPH;
+    });
+    t.ready.catch(function () { /* skipped by a newer transition: fine */ });
+    t.finished.finally(function () {
+      to.style.viewTransitionName = '';
+      to.classList.remove('morphing');
+    });
+    return true;
+  };
+
   // ---------------------------------------------------------------- Pages ----
   // Full pages (Boutique, settings, profiles) open and close the same way.
+
+  // A page's state is decided at once (page.isOpen); the animations only
+  // catch up with it, so closing a page while it still opens (a quick double
+  // tap) always ends closed.
+  function settle(page) { page.hidden = !page.isOpen; }
 
   M.openPage = function (page) {
     clearTimeout(page.closeTimer);
     page.classList.remove('closing');
-    page.hidden = false;
+    page.isOpen = true;
+    page.origin = M.origin;                             // to shrink back into on close
+    M.origin = null;
+    M.morph(page.origin, page, function () { settle(page); });
     M.sfx.open();
   };
   M.closePage = function (page, silent) {
-    if (page.hidden) return;
-    page.classList.add('closing');
+    if (!page.isOpen && page.hidden) return;
+    page.isOpen = false;
     if (!silent) M.sfx.back();
-    page.closeTimer = setTimeout(function () { page.hidden = true; }, 260);
+    if (page.hidden) return;                            // still opening: it stays closed
+    // Back into the tile it came from (if that tile is still there).
+    if (page.origin && page.origin.isConnected &&
+        M.morph(page, page.origin, function () { settle(page); })) return;
+    page.classList.add('closing');
+    page.closeTimer = setTimeout(function () { settle(page); }, 260);
   };
   M.setupBackButton = function (id, action) {
     var b = M.$(id);

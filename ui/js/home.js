@@ -25,6 +25,7 @@
       var tile = document.createElement('button');
       tile.className = 'tile' + (managing && app.system ? ' locked' : '');
       tile.setAttribute('role', 'option');
+      tile.dataset.id = app.id;         // found again after a redraw (an app closing back into it)
       tile.setAttribute('aria-label', (managing && !app.system ? 'Désinstaller ' : '') + app.name);
       tile.style.background = M.gradient(app);
       tile.innerHTML = '<span class="tile-icon">' + app.icon + '</span>' + M.appArt(app) +
@@ -101,6 +102,7 @@
   var placeholder = $('app-placeholder');
 
   M.openApp = function (app, fromEl) {
+    M.origin = fromEl;                  // its page or view grows from this tile (M.morph)
     if (app.open === 'store') { M.haptic(18); M.openStore(); return; }
     if (app.open === 'cast') { M.haptic(18); M.openCast(); return; }
     if (app.open === 'game') { launchGame(app); return; }
@@ -119,13 +121,22 @@
     }
     clearTimeout(closeTimer);           // reopened while closing: keep it open
     openedApp = app;
+    appView.classList.remove('closing');
+    appOpen = true;                     // decided now; the animation catches up (see M.openPage)
+    appOrigin = M.origin;
+    M.origin = null;
+    M.morph(appOrigin, appView, settleApp);
     M.markPlayed(app.id);
     setTimeout(function () { M.renderShelf(true); }, 600);   // reordered behind the open app
-    appView.classList.remove('closing');
-    appView.hidden = false;
     M.sfx.open();
     M.haptic(18);
   };
+  var appOrigin = null;
+  var appOpen = false;
+  function settleApp() {
+    appView.hidden = !appOpen;
+    if (!appOpen) appFrame.src = 'about:blank';
+  }
 
   // Retro games run in RetroArch, outside maOS (see android Games.java);
   // quitting RetroArch comes back here.
@@ -147,16 +158,18 @@
 
   var openedApp = null;
   var closeTimer = null;
-  M.isAppOpen = function () { return !appView.hidden; };
+  M.isAppOpen = function () { return appOpen; };
   M.currentApp = function () { return M.isAppOpen() ? openedApp : null; };
   M.closeApp = function () {
-    if (appView.hidden) return;
-    appView.classList.add('closing');
+    if (!appOpen) return;
+    appOpen = false;
     M.sfx.back();
-    closeTimer = setTimeout(function () {
-      appView.hidden = true;
-      appFrame.src = 'about:blank';
-    }, 320);
+    if (appView.hidden) { settleApp(); return; }   // still opening: it stays closed
+    // Back into its tile (re-rendered meanwhile: find it again by its app).
+    var tile = openedApp && document.querySelector('.tile[data-id="' + CSS.escape(openedApp.id) + '"]');
+    if (tile && M.morph(appView, tile, settleApp)) return;
+    appView.classList.add('closing');
+    closeTimer = setTimeout(settleApp, 320);
   };
   $('home-pill').addEventListener('click', M.closeApp);
 })();

@@ -24,7 +24,7 @@
       b.id = 'dock-' + item.id;
       b.setAttribute('aria-label', item.label);
       b.innerHTML = item.icon;
-      b.addEventListener('click', function () { M.haptic(10); item.action(); });
+      b.addEventListener('click', function () { M.haptic(10); M.origin = b; item.action(); });   // a page grows from its button
       dock.appendChild(b);
     });
   }
@@ -203,12 +203,6 @@
     }
   }
 
-  // Never keep a button focused after a tap: the old WebView would draw its
-  // orange focus outline around it.
-  document.addEventListener('click', function (e) {
-    var b = e.target && e.target.closest ? e.target.closest('button') : null;
-    if (b) b.blur();
-  }, true);
 
   // ---------------------------------------------------------------- Boot ----
 

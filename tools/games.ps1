@@ -1,14 +1,15 @@
 # games.ps1: keep the retro games' files tidy and copy them to the console.
 #
 # Rule: every file of a game is named after its id in ui/js/apps.js, in
-# lowercase: roms/<id>.nes (or .smc, .gb, .md...), roms/<id>.ips (a patch,
-# e.g. a French translation: RetroArch applies it at launch, the ROM stays
-# untouched) and art/<id>.png (box art). roms/ and art/ are git-ignored.
+# lowercase: roms/<id>.nes (or .gb, .gbc, .md...) and art/<id>.png (box art).
+# roms/ and art/ are git-ignored. (A patch roms/<id>.ips, e.g. a translation,
+# is copied too but not applied: the emulators built into maOS do not patch
+# yet; patch the ROM itself instead.)
 #
 #   powershell -ExecutionPolicy Bypass -File tools/games.ps1
-#       checks the names, then copies roms/ and art/ to the console
-#       (/sdcard/maOS/roms and /sdcard/maOS/art) and removes there what is
-#       no longer here
+#       checks the names, then copies roms/ and art/ into maOS's own folder on
+#       the console (Android/data/com.maos.launcher/files/roms and art, where
+#       maOS looks first) and removes there what is no longer here
 #   powershell -ExecutionPolicy Bypass -File tools/games.ps1 -Rename "Legend of Zelda, The (Europe).nes" -Id zelda
 #       renames a file dropped in roms/ (or art/) to the rule (zelda.nes); a
 #       .zip holding one game is extracted under that name, then deleted
@@ -22,7 +23,8 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
-$folders = @{ roms = '/sdcard/maOS/roms'; art = '/sdcard/maOS/art' }
+$maos = '/sdcard/Android/data/com.maos.launcher/files'
+$folders = @{ roms = "$maos/roms"; art = "$maos/art" }
 $valid = '^[a-z0-9-]+\.[a-z0-9]+$'
 
 if ($Rename) {

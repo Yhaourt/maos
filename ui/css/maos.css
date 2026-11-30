@@ -1,6 +1,6 @@
 /* maOS: console home screen. Minimal, airy, very rounded; hairlines instead
-   of heavy shadows. Written for the phone's WebView 83: no `inset`, no
-   flexbox `gap`, no `:focus-visible`. */
+   of heavy shadows. For the family console's web engine (crDroid, WebView 156):
+   modern CSS is fine (gap, inset, :focus-visible, view transitions). */
 
 /* Colours, Inter (SIL Open Font License, see fonts/LICENSE-Inter.txt) and motion:
    brand.css, shared with the installer and the site. */
@@ -38,11 +38,9 @@
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 
-/* The phone's WebView draws an orange outline on touched buttons: remove it.
-   One selector per rule: WebView 83 drops a whole rule it cannot parse. */
-*:focus { outline: none !important; }
-button:focus { outline: 0 !important; }
-button::-moz-focus-inner { border: 0; }
+/* No outline after a tap; a clear one when moving with a keyboard or a pad. */
+:focus:not(:focus-visible) { outline: none; }
+:focus-visible { outline: 0.6vh solid var(--accent); outline-offset: 0.6vh; }
 
 /* Elements with a display rule must still disappear when [hidden]. */
 [hidden] { display: none !important; }
@@ -67,7 +65,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 
 .boot {
   position: fixed;
-  top: 0; right: 0; bottom: 0; left: 0;
+  inset: 0;
   z-index: 50;
   display: flex;
   align-items: center;
@@ -84,7 +82,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   letter-spacing: -0.03em;
   animation: boot-in 1.1s var(--ease) both;
 }
-.boot-logo > * + * { margin-left: 0.3em; }
+.boot-logo { gap: 0.3em; }
 .boot-word b { font-weight: 500; color: var(--accent); }
 /* maOS logo: four buttons like a gamepad's, the top one in the accent blue. */
 .maos-logo { flex: none; fill: var(--text); }
@@ -314,7 +312,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   flex: none;
   padding: 0 var(--m) 0 var(--s4);
 }
-.dock > * + * { margin-left: var(--gap); }
+.dock { gap: var(--gap); }
 .dock-btn {
   width: 11vh;
   height: 11vh;
@@ -337,7 +335,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 
 .app-view {
   position: fixed;
-  top: 0; right: 0; bottom: 0; left: 0;
+  inset: 0;
   z-index: 30;                         /* above the pages: apps open from the Store too */
   background: var(--bg);
   transform-origin: var(--ox, 50%) var(--oy, 50%);
@@ -374,7 +372,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   font-size: var(--fs-m);
   font-weight: 500;
 }
-.home-pill > * + * { margin-left: var(--s1); }
+.home-pill { gap: var(--s1); }
 .home-pill-dot { width: 1.3vh; height: 1.3vh; border-radius: 50%; background: var(--accent); }
 
 /* ---------------------------------------------------------------- Toast ---- */
@@ -402,8 +400,8 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 }
 .toast.with-action { padding-top: var(--s1); padding-bottom: var(--s1); padding-right: var(--s1); }
 .toast b { color: var(--text); font-weight: 600; }
-.toast > * + * { margin-left: var(--s2); }
-.toast > .toast-btn { margin-left: var(--s4); }
+.toast { gap: var(--s2); }
+.toast > .toast-btn { margin-left: calc(var(--s4) - var(--s2)); }
 .toast-dot { flex: none; width: 1.6vh; height: 1.6vh; border-radius: 50%; background: var(--accent); }
 .toast-btn {
   height: var(--h-btn);
@@ -419,7 +417,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 
 .sleep {
   position: fixed;
-  top: 0; right: 0; bottom: 0; left: 0;
+  inset: 0;
   z-index: 40;
   background: #000;
   animation: fade-in 0.6s var(--ease) both;
@@ -431,7 +429,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 /* Lock screen shown on the first tap: time, date and three dots to fill. */
 .lock {
   position: absolute;
-  top: 0; right: 0; bottom: 0; left: 0;
+  inset: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -513,7 +511,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 
 .page {
   position: fixed;
-  top: 0; right: 0; bottom: 0; left: 0;
+  inset: 0;
   z-index: 25;
   display: flex;
   flex-direction: column;
@@ -521,6 +519,14 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   animation: page-in 0.35s var(--ease) both;
 }
 .page.closing { animation: page-out 0.26s var(--ease) both; }
+
+/* A tile becoming its page or app (M.morph, view transitions): the page's own
+   animation steps aside; the shared snapshot glides and grows, the rest of
+   the screen cross-fades quickly. */
+.page.morphing, .app-view.morphing { animation: none; }
+::view-transition-group(maos-morph) { animation-duration: 0.45s; animation-timing-function: var(--ease); }
+::view-transition-old(maos-morph), ::view-transition-new(maos-morph) { animation-duration: 0.3s; height: 100%; object-fit: cover; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.25s; }
 .page.over-lock { z-index: 45; }   /* admin code asked over the lock screen (z 40) */
 @keyframes page-in { from { opacity: 0; transform: translateY(2.5vh); } }
 @keyframes page-out { to { opacity: 0; transform: translateY(2.5vh); } }
@@ -618,7 +624,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   font-size: var(--fs-m);
 }
 .row + .row { border-top: 1px solid var(--line); }   /* lines only between rows */
-.row > * + * { margin-left: var(--s3); }
+.row { gap: var(--s3); }
 .row-value { color: var(--text-2); text-align: right; }
 .row .pill-btn.row-btn { flex: none; margin-top: 0; height: var(--h-btn-s); padding: 0 var(--s4); }   /* a button inside a row */
 /* Wi-Fi: network rows (name, lock, signal) and the password form. */
@@ -759,7 +765,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .store-group + .store-group { margin-left: var(--s5); }
 .store-group .section-title { margin: 0 0 var(--s2); }
 .store-group-apps { display: flex; }
-.store-group-apps > * + * { margin-left: var(--gap); }
+.store-group-apps { gap: var(--gap); }
 .store-row::after { content: ''; flex: none; width: var(--m); }   /* right margin at the end */
 /* Every app the same way: a banner in its colours, its box art fading in on
    the right, its name and button on the left. */
@@ -826,7 +832,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .detail-meta span + span { padding-left: var(--s4); border-left: 1px solid var(--line-strong); }
 .detail-meta b { margin-top: 0.4vh; color: var(--text); font-size: var(--fs-m); font-weight: 500; }
 .detail-actions { display: flex; align-items: center; }
-.detail-actions > * + * { margin-left: var(--s2); }
+.detail-actions { gap: var(--s2); }
 .detail-actions .pill-btn { margin-top: 0; padding: 0 var(--s4); }
 
 /* Home manage mode (dock "Gérer"): every removable tile wears a remove
@@ -1006,7 +1012,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   border-radius: 50%;
   transition: transform 0.2s var(--ease), box-shadow 0.2s var(--ease);
 }
-.swatch + .swatch { margin-left: var(--s3); }
+.swatches { gap: var(--s3); }
 .swatch:active { transform: scale(0.9); }
 .swatch.selected { box-shadow: 0 0 0 3px var(--bg), 0 0 0 6px var(--text); }
 
@@ -1070,7 +1076,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 
 .sheet {
   position: fixed;
-  top: 0; right: 0; bottom: 0; left: 0;
+  inset: 0;
   z-index: 26;                         /* above the home, below the toast (35) */
   display: flex;
   align-items: center;

@@ -153,7 +153,7 @@ if ($Publish) {
 
 if ($Install) {
   Step 'Installing on the phone'
-  Run 'adb' @('install', '-r', '-t', "$out\maos.apk")   # -t: the shell is testOnly (see manifest)
+  Run 'adb' @('install', '-r', '-t', "$out\maos.apk")
   Step 'Setting maOS as the home screen'
   Run 'adb' @('shell', 'cmd', 'package', 'set-home-activity', "$pkg/.MainActivity")
   # Wi-Fi in maOS: seeing network names needs the location permission and location on.
@@ -166,7 +166,7 @@ if ($Install) {
   Run 'adb' @('shell', 'settings', 'put', 'system', 'accelerometer_rotation', '0')
   Run 'adb' @('shell', 'settings', 'put', 'system', 'user_rotation', '1')
   # Even screens that ask for portrait (Android's Cast list, its settings) stay landscape.
-  Run 'adb' @('shell', 'wm', 'set-fix-to-user-rotation', 'enabled')
+  & adb shell "wm set-fix-to-user-rotation enabled 2>/dev/null; true"   # gone in recent Android (crDroid 17): harmless
   # maOS puts these settings back by itself at every start, no root needed.
   Run 'adb' @('shell', 'pm', 'grant', $pkg, 'android.permission.WRITE_SECURE_SETTINGS')
   Run 'adb' @('shell', 'appops', 'set', $pkg, 'WRITE_SETTINGS', 'allow')

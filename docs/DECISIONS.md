@@ -4,6 +4,21 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-11-30 — The interface is written for a modern web engine
+
+**Decided:** maOS's interface targets the family console's engine (crDroid,
+WebView 156), no longer MIUI's WebView 83: `gap` and `inset` instead of
+hand-placed margins, `:focus-visible` (an outline for a pad or keyboard, none
+after a tap), and view transitions: the tapped tile becomes the page or app it
+opens and the page shrinks back into it (`M.morph` in core.js; a page's state
+is decided at once and the animation catches up, so a quick double tap never
+leaves a page half open). Without the API, the old entrance animations play.
+The UI still loads as classic scripts (a WebView cannot load ES modules from
+local files).
+**Also:** the MIUI-only tools are gone (`tools/root.ps1`, `phone/debloat.ps1`);
+`docs/REBUILD.md` is rewritten for crDroid, `tools/games.ps1` copies into
+maOS's own folder, `build.ps1 -Install` works on Android 17.
+
 ## 2026-11-30 — Private repository, no public installer
 
 **Decided:** following "The family first", the public side is removed: the

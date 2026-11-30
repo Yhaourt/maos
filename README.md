@@ -1,7 +1,7 @@
 # maOS
 
 maOS is a home-screen "console OS" for an old Android phone (Redmi Note 7,
-MIUI 12, Android 10): turn the phone on and maOS shows up full screen, with a
+crDroid 13.1, Android 17): turn the phone on and maOS shows up full screen, with a
 Switch-like menu, very rounded and soft, and the apps you choose. You publish
 new versions whenever you want; consoles download them by themselves.
 
@@ -19,11 +19,10 @@ by cable (`docs/CRDROID.md`). Why it is built this way: `docs/DECISIONS.md`.
 | `android/`        | The Android shell: launcher app that hosts the UI            |
 | `build.ps1`       | Builds the shell APK, optionally installs it on the phone    |
 | `release.ps1`     | Publishes a new UI version as a GitHub Release               |
-| `phone/`          | Phone preparation (MIUI debloat)                             |
 | `tools/serve.ps1` | Tiny local web server to preview the UI on the PC            |
 | `tools/games.ps1` | Names the retro games' files and copies them to the console |
 | `tools/fetch-libs.ps1` | Downloads the libraries the shell builds with (LibretroDroid) |
-| `tools/root.ps1`  | Roots the console with Magisk (patch, test boot, flash)      |
+| `tools/boot/`     | Draws maOS's start-up screens (splash, boot animation)       |
 | `tools/magisk-grant/` | Once per rooted phone: lets maOS use root, even after a reinstall |
 | `docs/REBUILD.md` | Rebuild a console from a bare phone, step by step            |
 | `docs/DECISIONS.md` | Why maOS is the way it is: every decision, newest first     |
@@ -47,7 +46,7 @@ by cable (`docs/CRDROID.md`). Why it is built this way: `docs/DECISIONS.md`.
   `build.ps1 -Publish`): the rooted console installs it by itself and
   restarts maOS. Without root, shells still go through `build.ps1 -Install`.
 - On the **rooted** console the shell also re-applies the system settings
-  at every start (landscape, wireless display, location, frozen MIUI apps),
+  at every start (landscape, wireless display, location, frozen apps),
   keeps the battery charge limit (80 %), connects TVs (Diffusion app) and
   powers off or restarts the console. See `docs/REBUILD.md`.
 - **Apps** are separate projects. maOS lists them in its Boutique
@@ -67,7 +66,7 @@ The phone's WebView is version 83 (2020): write the UI for Chrome 83 (no CSS
 
 ## Build and install the shell
 
-Phone connected over USB, USB debugging on, MIUI optimization off:
+Phone connected over USB, USB debugging on:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File build.ps1 -Install
@@ -153,10 +152,8 @@ art crop.
 
 ## Phone preparation
 
-Full procedure, from a bare phone to a rooted console: `docs/REBUILD.md`.
-
-`phone/debloat.ps1` removes MIUI bloatware for the user (reversible with
-`-Restore`).
+Full procedure, from a bare phone to the rooted crDroid console:
+`docs/REBUILD.md` (overview) and `docs/CRDROID.md` (tested commands).
 
 ## License
 
