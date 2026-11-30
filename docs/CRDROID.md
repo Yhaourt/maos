@@ -75,3 +75,33 @@ again with step 3 without `format data`.
    maOS 0.4.38 also looks for `su` in `/product/bin` (`isRooted`).
 
 Updating crDroid (OTA) replaces boot.img: patch the new one the same way.
+
+## Lighter console: apps frozen (same evening)
+
+Memory before: 2.7 GB in all, about 0.9 GB available (`MemAvailable`), with
+crDroid's own home screen (Trebuchet, 83 MB), settings search (50 MB), doze,
+weather, backup and game-overlay services loaded for nothing.
+
+32 apps frozen (`pm disable-user --user 0`: still installed, nothing deleted),
+listed with the reason for each in `SystemSetup.FROZEN`: crDroid's home screen
+(maOS is the home), camera, gallery, calendar, contacts, dialer, messages,
+browser, music, recorder, calculator, clock, FM radio, logcat viewer, easter
+egg, screen savers, live wallpapers, printing, backups (Seedvault, contacts),
+crDroid's game overlay, weather, floating windows and sidebar, theme store,
+Google camera test app, back-tap gesture, settings search, SIM toolkit, avatar
+picker.
+
+Kept on purpose: keyboard (Wi-Fi passwords), settings, documents (file
+picker), Bluetooth, sound and AudioFX, telephony and network services (more
+delicate), crDroid's updater (monthly updates), Magisk, WebView, the Lineage
+settings and device services.
+
+Checked with a full restart: the phone came straight back to maOS, root and
+battery limit working, no crash. Memory available after: about 1.1 GB
+(+230 MB for the games).
+
+maOS 0.4.39 freezes the same list at every start (as root, a missing package
+is skipped) and enables all of it again when maOS is removed (`undo`, so the
+phone gets its home screen back). By hand: `adb shell pm enable <package>`.
+Rule (see the lightening incident in docs/INSTALLER.md): any change to the
+list is tested with a restart first.

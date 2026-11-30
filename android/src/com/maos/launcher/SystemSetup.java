@@ -45,12 +45,16 @@ final class SystemSetup {
         "pm grant %1$s android.permission.WRITE_EXTERNAL_STORAGE",
     };
 
-    // Phone apps a console never uses, frozen so they stop running in the
-    // background (memory for the games). The keyboard (Facemoji), the Magisk
-    // file picker (documentsui), Google services and MIUI's power and audio
-    // services stay. Undo one: adb shell pm enable <package>. The installer
-    // removes the same ones (and more) on any Xiaomi phone, without root.
+    // Phone apps a console never uses, frozen ("pm disable-user": still
+    // installed, back with "pm enable <package>") so they stop running in the
+    // background: memory for the games. Re-applied at every maOS start (as
+    // root), all enabled again by undo() when maOS is removed (the phone's own
+    // home screen among them). A package not on this phone is skipped.
+    // Kept on purpose: keyboard, settings, documents (file picker), Bluetooth,
+    // sound, telephony and network services, the system updater, Magisk.
+    // Any change: restart the phone with it before shipping (docs/CRDROID.md).
     static final String[] FROZEN = {
+        // MIUI (consoles still on it)
         "com.android.vending",               // Play Store (no account)
         "com.android.camera",
         "com.android.htmlviewer",
@@ -60,6 +64,39 @@ final class SystemSetup {
         "com.xiaomi.xmsfkeeper",
         "com.xiaomi.simactivate.service",
         "com.xiaomi.mircs",
+        // crDroid / LineageOS (the family console; tested with a restart, 2026-11-30)
+        "com.android.launcher3",             // its home screen: maOS is the home
+        "org.lineageos.aperture",            // camera
+        "org.lineageos.glimpse",             // gallery
+        "org.lineageos.etar",                // calendar
+        "com.android.contacts",
+        "com.android.dialer",
+        "com.android.messaging",
+        "org.lineageos.jelly",               // browser
+        "org.lineageos.twelve",              // music
+        "org.lineageos.recorder",
+        "com.android.calculator2",
+        "com.android.deskclock",
+        "com.caf.fmradio",
+        "org.omnirom.logcat",
+        "com.android.egg",                   // Android's easter egg
+        "com.android.dreams.basic",          // screen savers
+        "com.android.dreams.phototable",
+        "com.android.wallpaper.livepicker",
+        "com.android.bips",                  // printing
+        "com.android.printservice.recommendation",
+        "com.stevesoltys.seedvault",         // backups
+        "org.calyxos.backup.contacts",
+        "io.chaldeaprjkt.gamespace",         // crDroid's game overlay
+        "org.omnirom.omnijaws",              // weather
+        "com.libremobileos.freeform",        // floating windows
+        "com.libremobileos.sidebar",
+        "com.android.axion.axthemestore",
+        "com.google.android.apps.googlecamera.fishfood",
+        "org.protonaosp.columbus",           // back-tap gesture
+        "com.android.settings.intelligence", // settings search
+        "com.android.stk",                   // SIM toolkit
+        "com.android.avatarpicker",
     };
 
     /** Everything, at maOS start. */
