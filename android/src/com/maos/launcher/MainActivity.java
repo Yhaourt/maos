@@ -520,10 +520,22 @@ public class MainActivity extends Activity {
             return downloads.list();
         }
 
+        /** This console's custom apps, from their packages (AppPackages), as JSON. */
+        @JavascriptInterface
+        public String listApps() {
+            return AppPackages.list();
+        }
+
+        /** Remove a packaged app (uninstall from the Bibliothèque). */
+        @JavascriptInterface
+        public boolean deleteApp(String key, String id) {
+            return allowed(key) && AppPackages.delete(id);
+        }
+
         /**
-         * This console's configuration, written by the maOS installer (or by
-         * hand): /sdcard/maOS/config.json, as text ("" when there is none).
-         * Modules, personal apps, game names (see docs/INSTALLER.md).
+         * This console's configuration, written by hand and sent by
+         * tools/push.ps1: config.json in maOS's folder, as text ("" when there
+         * is none). Modules, game names (see README).
          */
         @JavascriptInterface
         public String getConfig() {

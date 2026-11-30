@@ -17,7 +17,7 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
 /**
- * Game packages (docs/GAME-PACKAGE.md): one file, "<id>.mgame", made on the
+ * Game packages (docs/PACKAGES.md): one file, "<id>.mgame", made on the
  * PC by tools/pack-game.ps1, that holds a game and everything about it:
  *
  *   game.json    {"format": 1, "id", "name", "platform", "rom", "year",

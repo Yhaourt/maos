@@ -1,22 +1,23 @@
-# games.ps1: copy the games to the console.
+# push.ps1: send this console's games, apps and configuration to it.
 #
-# The way to add a game: make its package with tools/pack-game.ps1 (the game,
-# its info and pictures in games/<id>.mgame, docs/GAME-PACKAGE.md), then run
-# this script: the packages go to maOS's games folder, and maOS opens them
-# when it reloads (this script reloads it).
+# The way to add a game or a custom app is the same (docs/PACKAGES.md):
+#   1. make its package on the PC: tools/pack-game.ps1 (games/<id>.mgame) or
+#      tools/pack-app.ps1 (apps/<id>.mapp);
+#   2. run this script: the packages go to maOS's folder on the console, and
+#      maOS opens them when it reloads (this script reloads it).
 #
 # Loose files still work: roms/<id>.nes (or .gb, .gbc, .md...) and
 # art/<id>.png (box art), named after the game's id in lowercase. (A patch
 # roms/<id>.ips, e.g. a translation, is copied too but not applied: patch the
-# ROM itself instead.) games/, roms/ and art/ are git-ignored.
-# Nothing is removed from the console: games are uninstalled from the
-# Bibliothèque.
+# ROM itself instead.) games/, apps/, roms/ and art/ are git-ignored.
+# Nothing is removed from the console: games and apps are uninstalled from
+# the Bibliothèque.
 #
-#   powershell -ExecutionPolicy Bypass -File tools/games.ps1
-#       checks the names, then copies games/*.mgame, roms/ and art/ into
-#       maOS's own folder on the console (Android/data/com.maos.launcher/files),
-#       with console/config.json
-#   powershell -ExecutionPolicy Bypass -File tools/games.ps1 -Rename "Legend of Zelda, The (Europe).nes" -Id zelda
+#   powershell -ExecutionPolicy Bypass -File tools/push.ps1
+#       checks the names, then copies games/*.mgame, apps/*.mapp, roms/ and
+#       art/ into maOS's own folder on the console
+#       (Android/data/com.maos.launcher/files), with console/config.json
+#   powershell -ExecutionPolicy Bypass -File tools/push.ps1 -Rename "Legend of Zelda, The (Europe).nes" -Id zelda
 #       renames a file dropped in roms/ (or art/) to the rule (zelda.nes); a
 #       .zip holding one game is extracted under that name, then deleted
 #
@@ -30,7 +31,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 $maos = '/sdcard/Android/data/com.maos.launcher/files'
-$folders = @{ roms = "$maos/roms"; art = "$maos/art" }
+$folders = @{ roms = "$maos/roms"; art = "$maos/art"; apps = "$maos/apps" }
 $valid = '^[a-z0-9-]+\.[a-z0-9]+$'
 
 if ($Rename) {
@@ -83,6 +84,7 @@ if ($bad) {
 if ($LASTEXITCODE -ne 0) { throw 'No console over USB (adb devices)' }
 $copies = @(
   @{ local = 'games'; remote = $folders.roms; filter = '*.mgame' },
+  @{ local = 'apps'; remote = $folders.apps; filter = '*.mapp' },
   @{ local = 'roms'; remote = $folders.roms; filter = '*' },
   @{ local = 'art'; remote = $folders.art; filter = '*' }
 )
@@ -104,4 +106,4 @@ if (Test-Path -LiteralPath $config) {
 # maOS lists (and opens) its games when its page loads: reload it (a
 # force-stop does not reach maOS, kept running as the console's owner).
 & cmd /c "adb shell am start -n com.maos.launcher/.MainActivity --ez maos_reload true >nul 2>nul"   # adb warns that maOS is already running: expected
-Write-Host "  Games copied to the console; maOS reloaded." -ForegroundColor Green
+Write-Host "  Sent to the console; maOS reloaded." -ForegroundColor Green

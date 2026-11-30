@@ -20,8 +20,9 @@ by cable (`docs/CRDROID.md`). Why it is built this way: `docs/DECISIONS.md`.
 | `build.ps1`       | Builds the shell APK, optionally installs it on the phone    |
 | `release.ps1`     | Publishes a new UI version as a GitHub Release               |
 | `tools/serve.ps1` | Tiny local web server to preview the UI on the PC            |
-| `tools/pack-game.ps1` | Makes a game package (.mgame): the game, its info and box art (docs/GAME-PACKAGE.md) |
-| `tools/games.ps1` | Copies game packages (and loose ROMs, box art) to the console |
+| `tools/pack-game.ps1` | Makes a game package (.mgame): the game, its info and box art (docs/PACKAGES.md) |
+| `tools/pack-app.ps1` | Makes a custom app package (.mapp): a web app's name, address, colours, drawing |
+| `tools/push.ps1` | Sends game and app packages and the console's config.json to the console |
 | `tools/fetch-libs.ps1` | Downloads the libraries the shell builds with (LibretroDroid) |
 | `tools/boot/`     | Draws maOS's start-up screens (splash, boot animation)       |
 | `tools/magisk-grant/` | Once per rooted phone: lets maOS use root, even after a reinstall |
@@ -115,6 +116,11 @@ Games run inside maOS: its emulators are built in (libretro cores through
 LibretroDroid, see `docs/EMULATORS.md`), with maOS's touch controls, a pause
 menu and saves per profile. No other app to install.
 
+**Adding a game or a custom app** (a web app, like the home server's) works
+the same way: make its package on the PC (`tools/pack-game.ps1`,
+`tools/pack-app.ps1`), then send it with `tools/push.ps1`. See
+`docs/PACKAGES.md`.
+
 - **Your own games** (never in git, never in maOS): every game file in maOS's
   folder, `Android/data/com.maos.launcher/files/roms` (visible when the phone
   is plugged into a computer), shows up on the home by itself (the automatic
@@ -134,22 +140,22 @@ save (`.state`).
 
 ## The console's configuration
 
-`config.json` in maOS's folder (`Android/data/com.maos.launcher/files`, or the
-older `/sdcard/maOS/config.json`), written by hand, holds what belongs to one console:
+`console/config.json` (git-ignored), written by hand and sent by
+`tools/push.ps1` to maOS's folder (`Android/data/com.maos.launcher/files`;
+the older `/sdcard/maOS/config.json` is still read), holds what belongs to
+one console:
 
 ```json
 {
   "modules": { "retro": true, "freeGames": true, "apps": true, "cast": true },
-  "apps": [ { "id": "elon", "name": "Elon", "url": "http://192.168.1.36:8080/console/",
-              "colors": ["#ff8a8a", "#ff5d73"], "icon": "smile" } ],
   "games": { "zelda": { "name": "The Legend of Zelda", "artPosition": "50%" } }
 }
 ```
 
-Every key is optional: without the file, every module is on. `apps` are
-personal web apps (offered in the Bibliothèque; `icon`: `smile`, `globe`, or the
-first letter); `games` gives a game file (without extension) its name and box
-art crop.
+Every key is optional: without the file, every module is on. `games` gives a
+game (its id) another name and its box art's crop in the square home tile.
+Custom apps are app packages now (docs/PACKAGES.md); an older `apps` list in
+the config is still read.
 
 ## Phone preparation
 

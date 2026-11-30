@@ -279,7 +279,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   transition: transform 0.35s var(--ease), box-shadow 0.35s var(--ease);
 }
 .tile-icon { width: 30%; height: 30%; }   /* icons fill their viewBox square */
-.tile-icon svg { width: 100%; height: 100%; }
+.tile-icon svg, .tile-icon img { display: block; width: 100%; height: 100%; object-fit: contain; }   /* a custom app's drawing can be a picture */
 /* A game's box art covers its tile, icons included (see M.appArt). */
 .tile-art {
   position: absolute;

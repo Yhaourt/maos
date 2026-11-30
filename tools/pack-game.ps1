@@ -1,5 +1,5 @@
 ﻿# pack-game.ps1: turn a game file into a maOS game package (<id>.mgame, see
-# docs/GAME-PACKAGE.md): the game, its info and its pictures in one file
+# docs/PACKAGES.md): the game, its info and its pictures in one file
 # that maOS opens by itself once it is in its games folder.
 #
 #   powershell -ExecutionPolicy Bypass -File tools/pack-game.ps1 -Rom roms/zelda.nes
@@ -18,7 +18,7 @@
 #
 # The database files are downloaded once into tools/cache/ (git-ignored);
 # packages are written to games/ (git-ignored). Copy them to the console with
-# tools/games.ps1.
+# tools/push.ps1.
 
 param(
   [Parameter(Mandatory = $true)][string]$Rom,   # a game file (.nes .gb .gbc .md .gen .bin .sms .gg) or a zip holding one

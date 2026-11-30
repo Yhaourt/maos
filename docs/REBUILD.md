@@ -81,7 +81,7 @@ landscape.
 Free games: the Bibliothèque. Your own games:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File tools/games.ps1
+powershell -ExecutionPolicy Bypass -File tools/push.ps1
 ```
 
 copies `roms/` and `art/` into maOS's folder on the console (or copy them by

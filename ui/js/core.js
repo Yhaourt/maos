@@ -430,14 +430,44 @@
     return bytes < 1024 * 1024 ? Math.max(1, Math.round(bytes / 1024)) + ' Ko' : (bytes / 1024 / 1024).toFixed(1).replace('.', ',') + ' Mo';
   }
 
-  function personalApps() {
-    if (!M.hasModule('apps') || !Array.isArray(M.config.apps)) return [];
-    return M.config.apps.filter(function (a) { return a && a.name && /^https?:\/\//.test(a.url || ''); }).map(function (a) {
+  // Custom apps of this console (web apps, like the home server's): from
+  // their packages (.mapp, docs/PACKAGES.md), on the console like its games,
+  // so installed at once and removed from the Bibliothèque; or, the older
+  // way, listed in the console's config ("apps").
+  M.APPS_DIR = 'file:///storage/emulated/0/Android/data/com.maos.launcher/files/apps/';
+  function personalApps(builtIn) {
+    if (!M.hasModule('apps')) return [];
+    var taken = {};
+    builtIn.forEach(function (a) { taken[a.id] = true; });
+    function make(a, extra) {
       var colors = Array.isArray(a.colors) && a.colors.length === 2 ? a.colors : ['#8fa3bf', '#5b6f8f'];
-      var icon = APP_ICONS[a.icon] || letterIcon(a.name);
-      return { id: slug(a.id || a.name), name: String(a.name), category: 'Application', open: 'url', url: a.url,
-        colors: colors, icon: icon.replace(/currentColor/g, colors[1]) };
+      var icon = (APP_ICONS[a.icon] || letterIcon(a.name)).replace(/currentColor/g, colors[1]);
+      var app = { id: slug(a.id || a.name), name: String(a.name), category: 'Application', open: 'url', url: a.url,
+        colors: colors, icon: icon };
+      Object.keys(extra || {}).forEach(function (k) { app[k] = extra[k]; });
+      return app;
+    }
+    var out = [];
+    var packaged = [];
+    if (M.bridge && M.bridge.listApps) {
+      try { packaged = JSON.parse(M.bridge.listApps()) || []; } catch (e) { packaged = []; }
+    }
+    packaged.forEach(function (a) {
+      if (!a || !a.name || !/^https?:\/\//.test(a.url || '') || taken[a.id]) return;
+      var files = a.files || [];
+      var dir = M.APPS_DIR + a.id + '/';
+      var picture = files.indexOf('icon.svg') !== -1 ? 'icon.svg' : files.indexOf('icon.png') !== -1 ? 'icon.png' : '';
+      var app = make(a, { library: true, appPackage: true });
+      if (picture) app.icon = '<img alt="" src="' + M.esc(dir + picture) + '">';   // its own drawing
+      if (files.indexOf('cover.png') !== -1) app.cover = dir + 'cover.png';         // a picture over the whole tile
+      taken[app.id] = true;
+      out.push(app);
     });
+    (Array.isArray(M.config.apps) ? M.config.apps : []).forEach(function (a) {
+      if (!a || !a.name || !/^https?:\/\//.test(a.url || '') || taken[slug(a.id || a.name)]) return;
+      out.push(make(a));
+    });
+    return out;
   }
 
   function library(builtIn) {
@@ -452,7 +482,7 @@
       var base = f.file.slice(0, -(ext.length + 1));
       var p = PLATFORMS[ext];
       if (!p) return null;
-      // A game added as a package (.mgame, docs/GAME-PACKAGE.md) brings its
+      // A game added as a package (.mgame, docs/PACKAGES.md) brings its
       // own info and images; the console's config can still rename it.
       var pkg = f.info && typeof f.info === 'object' ? f.info : {};
       var info = names[base] || {};
@@ -473,7 +503,7 @@
     if (a.open === 'game') return M.hasModule('retro');
     return true;
   });
-  M.CATALOG = builtIn.concat(personalApps(), library(builtIn));
+  M.CATALOG = builtIn.concat(personalApps(builtIn), library(builtIn));
   M.appById = function (id) { return M.CATALOG.filter(function (a) { return a.id === id; })[0]; };
   function isUserApp(id) { var a = M.appById(id); return !!a && !a.system; }
   var systemApps = M.CATALOG.filter(function (a) { return a.system; });
@@ -525,7 +555,9 @@
     M.setInstalled(app.id, false);
     // A downloaded game: its file goes too (the profiles' saves stay).
     if ((app.download || app.library) && app.game && M.bridge && M.bridge.deleteGame) M.bridge.deleteGame(window.maosKey, app.game.rom);
-    // A library game is its file: gone from the console, gone from the catalog.
+    // A packaged app: its folder goes.
+    if (app.appPackage && M.bridge && M.bridge.deleteApp) M.bridge.deleteApp(window.maosKey, app.id);
+    // A library game or packaged app is its files: gone from the console, gone from the catalog.
     if (app.library) M.CATALOG = M.CATALOG.filter(function (a) { return a.id !== app.id; });
     M.renderShelf();
     M.sfx.back();
