@@ -4,6 +4,20 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-11-30 — A server per household, optional (not built yet)
+
+**Decided:** saves backup, and later the Bibliothèque's packages (.mgame,
+.mapp), may come from a server that each maOS setup configures for
+itself: its address and a per-console key. The owner's VPS is one such
+server, for the owner's family only. It is never a shared or public
+store. Without a server, maOS works as today: packages come by cable
+(`tools/push.ps1`), and saves stay on the console.
+**Why:** the owner has a small VPS for their family's consoles. Other
+households would bring their own server. Commercial games must never be
+distributed, so a server only serves the consoles it knows, over HTTPS.
+**Does not replace** "For non-technical people, open source, no server":
+maOS still needs no server; this one is optional.
+
 ## 2026-11-30 — Game names, title screens for every free game, Mega Drive checked
 
 **Decided** (shell 0.4.47, UI 0.9.67–0.9.69): the pause menu shows the
