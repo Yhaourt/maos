@@ -6,12 +6,13 @@ direction; never rewrite an old one (mark it superseded instead).
 
 ## 2026-11-30 — Game names, title screens for every free game, Mega Drive checked
 
-**Decided** (shell 0.4.47, UI 0.9.67–0.9.68): the pause menu shows the
+**Decided** (shell 0.4.47, UI 0.9.67–0.9.69): the pause menu shows the
 game's name from its package (`playGame`, with the name; older shells
 keep the file name). The four free games without a picture (Libbet,
 2048, Waternet, µCity) get their title screen, captured on the console
 and scaled back to the Game Boy's 160×144. The Bibliothèque panel's
-head no longer shrinks: a two-line name ran into the details below.
+head no longer runs into the details: a two-line name takes its room
+from the cover, which shrinks, and the buttons stay on the screen.
 Sonic (Mega Drive) was played on the console: picture, sound and
 controls work. The touch A button overlaps the right edge of the
 Mega Drive picture (wider than the Game Boy's); left as is for now.
