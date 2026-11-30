@@ -4,6 +4,21 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-11-30 — maOS Serveur finds a game's box art by itself
+
+**Decided:** before wrapping a bare game file, the PC app looks it up the
+way `tools/pack-game.ps1` does: its CRC32 (and without the NES header) in
+the libretro database's No-Intro list gives the exact title; the year and
+players come from the same database; box art, title screen and screenshot
+from libretro-thumbnails (the title screen stands in when there is no box
+art). Unknown checksum: the file's name is tried against the list (World,
+Europe or USA first). The name window shows the box art found, what was
+recognised, and the name to check. The lists are cached in
+`%LOCALAPPDATA%\maOS\cache`; without network the game goes without.
+**Why:** the owner asked for the thumbnail to be found automatically.
+Tested: `tetris.gb` recognised as "Tetris (World) (Rev 1)", 1989, with its
+three pictures. The name fallback is not tested yet.
+
 ## 2026-11-30 — The family library on the maOS server
 
 **Decided** (server version 3, shell 0.4.49, UI 0.9.71): the server keeps

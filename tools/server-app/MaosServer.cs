@@ -527,6 +527,174 @@ namespace Maos
         }
     }
 
+    // ------------------------------------------------------------- Lookup ----
+    // A game file's info and pictures, found by itself (tools/pack-game.ps1's
+    // way): its CRC32 in the libretro database's No-Intro list gives its exact
+    // title, then the year and players (same database), and its box art, title
+    // screen and screenshot from libretro-thumbnails (the pictures RetroArch
+    // shows). Unknown checksum (a hack, a renamed dump): the file's name is
+    // tried against the same list. The lists are cached in
+    // %LOCALAPPDATA%\maOS\cache.
+
+    class GameInfo
+    {
+        public string Title;               // No-Intro's, e.g. "Tetris (World) (Rev 1)"; null: not found
+        public string Name;                // what maOS shows: "Tetris"
+        public string Year, Players;
+        public byte[] Cover, TitleScreen, Snap;
+    }
+
+    static class Lookup
+    {
+        static readonly Dictionary<string, string> Systems = new Dictionary<string, string> {
+            { "nes", "Nintendo - Nintendo Entertainment System" }, { "gb", "Nintendo - Game Boy" }, { "gbc", "Nintendo - Game Boy Color" },
+            { "md", "Sega - Mega Drive - Genesis" }, { "sms", "Sega - Master System - Mark III" }, { "gg", "Sega - Game Gear" } };
+        static readonly HttpClient http;
+
+        static Lookup()
+        {
+            ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
+            http = new HttpClient { Timeout = TimeSpan.FromSeconds(60) };
+            http.DefaultRequestHeaders.UserAgent.ParseAdd("maOS-Serveur");
+        }
+
+        static string Cache
+        {
+            get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "maOS", "cache"); }
+        }
+
+        static uint[] table;
+        static string Crc(byte[] d, int start)
+        {
+            if (table == null)
+            {
+                table = new uint[256];
+                for (uint i = 0; i < 256; i++) { uint c = i; for (int k = 0; k < 8; k++) c = (c & 1) != 0 ? 0xEDB88320u ^ (c >> 1) : c >> 1; table[i] = c; }
+            }
+            uint x = 0xFFFFFFFFu;
+            for (int i = start; i < d.Length; i++) x = table[(x ^ d[i]) & 0xFF] ^ (x >> 8);
+            return (x ^ 0xFFFFFFFFu).ToString("X8");
+        }
+
+        static async Task<string> Dat(string kind, string system)
+        {
+            Directory.CreateDirectory(Cache);
+            var file = Path.Combine(Cache, kind + " - " + system + ".dat");
+            if (!File.Exists(file))
+            {
+                var url = "https://raw.githubusercontent.com/libretro/libretro-database/master/metadat/" + kind + "/" + Uri.EscapeDataString(system + ".dat");
+                File.WriteAllBytes(file, await http.GetByteArrayAsync(url));
+            }
+            return File.ReadAllText(file);
+        }
+
+        // The "game ( ... )" block holding one of the checksums.
+        static string BlockByCrc(string text, IEnumerable<string> crcs)
+        {
+            foreach (var crc in crcs)
+            {
+                int at = text.IndexOf("crc " + crc, StringComparison.OrdinalIgnoreCase);
+                if (at < 0) continue;
+                int start = text.LastIndexOf("game (", at, StringComparison.Ordinal);
+                return start < 0 ? null : text.Substring(start, at - start);
+            }
+            return null;
+        }
+
+        // Every block of a title, any region ("Tetris" -> "Tetris (World)", "Tetris (Japan)"...).
+        static List<string> BlocksByTitle(string text, string baseTitle)
+        {
+            var blocks = new List<string>();
+            if (string.IsNullOrEmpty(baseTitle)) return blocks;
+            int at = 0;
+            while ((at = text.IndexOf("\"" + baseTitle + " (", at, StringComparison.OrdinalIgnoreCase)) >= 0)
+            {
+                int start = text.LastIndexOf("game (", at, StringComparison.Ordinal);
+                int end = text.IndexOf("\n)", at, StringComparison.Ordinal);
+                if (end < 0) end = text.Length;
+                if (start >= 0) blocks.Add(text.Substring(start, end - start));
+                at = end;
+            }
+            return blocks;
+        }
+
+        static string Field(string block, string field)
+        {
+            if (block == null) return null;
+            var m = Regex.Match(block, @"(?m)^\s*" + field + @"\s+(?:""([^""]*)""|(\S+))");
+            return !m.Success ? null : m.Groups[1].Success ? m.Groups[1].Value : m.Groups[2].Value;
+        }
+
+        public static string BaseTitle(string title)
+        {
+            return Regex.Replace(Regex.Replace(title, @"\s*\([^)]*\)", ""), @"\s*\[[^\]]*\]", "").Trim();
+        }
+
+        /// <summary>What can be found for this game file; never throws (no network: just less).</summary>
+        public static async Task<GameInfo> Find(string fileName, string platform, byte[] rom)
+        {
+            var info = new GameInfo();
+            string system;
+            if (!Systems.TryGetValue(platform, out system)) return info;
+            try
+            {
+                var crcs = new List<string> { Crc(rom, 0) };
+                // A NES file starts with a 16-byte header the database may leave out.
+                if (platform == "nes" && rom.Length > 16 && rom[0] == 0x4E && rom[1] == 0x45 && rom[2] == 0x53) crcs.Add(Crc(rom, 16));
+                var noIntro = await Dat("no-intro", system);
+                var block = BlockByCrc(noIntro, crcs);
+                if (block == null)                // unknown checksum: by the file's name
+                {
+                    var guess = BaseTitle(Path.GetFileNameWithoutExtension(fileName)).Replace('_', ' ');
+                    var m = Regex.Match(guess, @"^(The|A|An) (.+)$", RegexOptions.IgnoreCase);
+                    foreach (var t in new[] { guess, m.Success ? m.Groups[2].Value + ", " + m.Groups[1].Value : null })
+                    {
+                        var all = BlocksByTitle(noIntro, t);
+                        block = all.FirstOrDefault(b => Regex.IsMatch(b, @"\((World|Europe|USA)")) ?? all.FirstOrDefault();
+                        if (block != null) break;
+                    }
+                }
+                info.Title = Field(block, "name");
+                if (info.Title == null) return info;
+                var baseTitle = BaseTitle(info.Title);
+                info.Name = Regex.Replace(baseTitle, @"^(.+), (The|A|An)$", "$2 $1");   // "Legend of Zelda, The" -> "The Legend of Zelda"
+
+                // Year and players: this version, else another of the same game.
+                Func<string, string, Task<string>> get = async (kind, field) =>
+                {
+                    try
+                    {
+                        var text = await Dat(kind, system);
+                        var v = Field(BlockByCrc(text, crcs), field);
+                        if (v != null) return v;
+                        foreach (var b in BlocksByTitle(text, baseTitle)) { v = Field(b, field); if (v != null) return v; }
+                    }
+                    catch (Exception) { }
+                    return null;
+                };
+                info.Year = await get("releaseyear", "releaseyear");
+                var users = await get("maxusers", "users");
+                int n;
+                if (users != null && int.TryParse(users, out n)) info.Players = n > 1 ? "1 à " + n : "1";
+
+                // Pictures: libretro-thumbnails names them after the No-Intro title.
+                var repo = system.Replace(' ', '_');
+                var name = Regex.Replace(info.Title, @"[&*/:`<>?\\|""]", "_") + ".png";
+                Func<string, Task<byte[]>> thumb = async folder =>
+                {
+                    try { return await http.GetByteArrayAsync("https://raw.githubusercontent.com/libretro-thumbnails/" + repo + "/master/" + folder + "/" + Uri.EscapeDataString(name)); }
+                    catch (Exception) { return null; }
+                };
+                info.Cover = await thumb("Named_Boxarts");
+                info.TitleScreen = await thumb("Named_Titles");
+                info.Snap = await thumb("Named_Snaps");
+                if (info.Cover == null) info.Cover = info.TitleScreen;   // no box art: the title screen stands in
+            }
+            catch (Exception) { /* no network or no list: the game goes without */ }
+            return info;
+        }
+    }
+
     // ------------------------------------------------------------- Window ----
 
     class MainForm : Form
@@ -840,12 +1008,15 @@ namespace Maos
                 }
                 else if (RomPlatforms.ContainsKey(ext))
                 {
-                    var name = AskName(GuessName(Path.GetFileNameWithoutExtension(path)));
+                    var rom = File.ReadAllBytes(path);
+                    Say(libraryMsg, "Recherche de " + Path.GetFileName(path) + "…", false);
+                    var found = await Lookup.Find(Path.GetFileName(path), RomPlatforms[ext], rom);
+                    var name = AskName(found.Name ?? GuessName(Path.GetFileNameWithoutExtension(path)), found);
                     if (name == null) continue;
                     var id = Slug(name);
                     if (id.Length == 0) continue;
                     file = id + ".mgame";
-                    data = PackGame(id, name, RomPlatforms[ext], ext == ".gen" || ext == ".bin" ? ".md" : ext, File.ReadAllBytes(path));
+                    data = PackGame(id, name, RomPlatforms[ext], ext == ".gen" || ext == ".bin" ? ".md" : ext, rom, found);
                 }
                 else { Say(libraryMsg, Path.GetFileName(path) + " : ce n'est pas un jeu reconnu.", true); continue; }
                 Say(libraryMsg, "Envoi de " + Path.GetFileName(path) + "…", false);
@@ -865,34 +1036,51 @@ namespace Maos
             return s.Length > 0 ? Pretty(s) : file;
         }
 
-        /// <summary>A game package (docs/PACKAGES.md) for a ROM: game.json and the game.</summary>
-        static byte[] PackGame(string id, string name, string platform, string ext, byte[] rom)
+        /// <summary>A game package (docs/PACKAGES.md) for a ROM: game.json, the game and the pictures found.</summary>
+        static byte[] PackGame(string id, string name, string platform, string ext, byte[] rom, GameInfo found)
         {
-            var info = new JavaScriptSerializer().Serialize(new Dictionary<string, object> {
-                { "format", 1 }, { "id", id }, { "name", name }, { "platform", platform }, { "rom", id + ext } });
+            var meta = new Dictionary<string, object> { { "format", 1 }, { "id", id }, { "name", name }, { "platform", platform }, { "rom", id + ext } };
+            if (found.Year != null) meta["year"] = found.Year;
+            if (found.Players != null) meta["players"] = found.Players;
+            var info = new JavaScriptSerializer().Serialize(meta);
             using (var ms = new MemoryStream())
             {
                 using (var zip = new System.IO.Compression.ZipArchive(ms, System.IO.Compression.ZipArchiveMode.Create, true))
                 {
                     using (var w = new StreamWriter(zip.CreateEntry("game.json").Open(), new UTF8Encoding(false))) w.Write(info);
-                    using (var o = zip.CreateEntry(id + ext).Open()) o.Write(rom, 0, rom.Length);
+                    Action<string, byte[]> add = (entry, bytes) => { if (bytes != null) using (var o = zip.CreateEntry(entry).Open()) o.Write(bytes, 0, bytes.Length); };
+                    add(id + ext, rom);
+                    add("cover.png", found.Cover);
+                    add("title.png", found.TitleScreen);
+                    add("snap.png", found.Snap);
                 }
                 return ms.ToArray();
             }
         }
 
-        /// <summary>A small window that asks the game's name; null when cancelled.</summary>
-        string AskName(string guess)
+        /// <summary>A small window: the box art found, the game's name to check; null when cancelled.</summary>
+        string AskName(string guess, GameInfo found)
         {
+            int pic = found.Cover != null ? Look.S(150) : 0, x = Look.S(24) + (pic > 0 ? pic + Look.S(20) : 0);
             using (var f = new Form { Text = "maOS Serveur", FormBorderStyle = FormBorderStyle.FixedDialog, MaximizeBox = false, MinimizeBox = false,
-                StartPosition = FormStartPosition.CenterParent, BackColor = Look.Bg, ClientSize = new Size(Look.S(440), Look.S(190)), ShowInTaskbar = false })
+                StartPosition = FormStartPosition.CenterParent, BackColor = Look.Bg, ClientSize = new Size(x + Look.S(416), Math.Max(Look.S(196), pic + Look.S(48))), ShowInTaskbar = false })
             {
-                var label = new Label { Text = "Nom du jeu", Font = Look.Font(12f, true), AutoSize = true, Location = new Point(Look.S(24), Look.S(22)), BackColor = Look.Bg };
-                var field = new Field(Look.S(392), "Nom du jeu") { Location = new Point(Look.S(24), Look.S(62)), BackColor = Look.Bg, Text = guess };
-                var ok = new Pill("Ajouter", PillKind.Primary, false) { Location = new Point(0, Look.S(124)) };
-                var cancel = new Pill("Annuler", PillKind.Quiet, false) { Location = new Point(0, Look.S(124)) };
-                ok.Left = Look.S(416) - ok.Width;
+                if (pic > 0)
+                {
+                    var box = new PictureBox { SizeMode = PictureBoxSizeMode.Zoom, Bounds = new Rectangle(Look.S(24), Look.S(24), pic, pic), BackColor = Look.Bg };
+                    try { box.Image = Image.FromStream(new MemoryStream(found.Cover)); } catch (Exception) { }
+                    f.Controls.Add(box);
+                }
+                var label = new Label { Text = "Nom du jeu", Font = Look.Font(12f, true), AutoSize = true, Location = new Point(x, Look.S(22)), BackColor = Look.Bg };
+                var field = new Field(Look.S(392), "Nom du jeu") { Location = new Point(x, Look.S(62)), BackColor = Look.Bg, Text = guess };
+                var what = new Label { AutoSize = true, ForeColor = found.Title != null ? Look.Text2 : Look.Text3, Font = Look.Font(9.5f, false), BackColor = Look.Bg,
+                    Location = new Point(x + Look.S(4), Look.S(108)), MaximumSize = new Size(Look.S(392), 0), UseMnemonic = false,
+                    Text = found.Title != null ? "Reconnu : " + found.Title + (found.Year != null ? " · " + found.Year : "") : "Pas reconnu : ni jaquette ni infos" };
+                var ok = new Pill("Ajouter", PillKind.Primary, false) { Location = new Point(0, f.ClientSize.Height - Look.S(68)) };
+                var cancel = new Pill("Annuler", PillKind.Quiet, false) { Location = new Point(0, f.ClientSize.Height - Look.S(68)) };
+                ok.Left = x + Look.S(392) - ok.Width;
                 cancel.Left = ok.Left - Look.S(10) - cancel.Width;
+                f.Controls.Add(what);
                 string result = null;
                 ok.Pressed += (s, e) => { if (field.Text.Trim().Length > 0) { result = field.Text.Trim(); f.Close(); } };
                 cancel.Pressed += (s, e) => f.Close();
