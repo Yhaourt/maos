@@ -43,6 +43,9 @@ final class SystemSetup {
         "pm grant %1$s android.permission.ACCESS_FINE_LOCATION",
         "pm grant %1$s android.permission.READ_EXTERNAL_STORAGE",
         "pm grant %1$s android.permission.WRITE_EXTERNAL_STORAGE",
+        // Android's location indicator: a blue dot top right whenever an app
+        // uses location, so for good with maOS (Wi-Fi network names).
+        "device_config put privacy location_indicators_enabled false",
     };
 
     // Phone apps a console never uses, frozen ("pm disable-user": still
@@ -163,6 +166,7 @@ final class SystemSetup {
         put(() -> Settings.System.putInt(cr, Settings.System.ACCELEROMETER_ROTATION, 1), "rotation");
         java.util.List<String> all = new java.util.ArrayList<>();
         all.add("wm set-fix-to-user-rotation default");
+        all.add("device_config put privacy location_indicators_enabled true");
         for (String p : FROZEN) all.add("pm enable " + p + " >/dev/null 2>&1");
         all.add("kill $(cat /data/adb/maos/battery.pid 2>/dev/null) 2>/dev/null");
         all.add("rm -rf /data/adb/service.d/maos-battery.sh /data/adb/maos");

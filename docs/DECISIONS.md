@@ -4,6 +4,19 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-11-30 — No location dot; landscape that never flips
+
+**Decided** (shell 0.4.45):
+- Android's location indicator (a blue dot top right, always on since maOS
+  uses location for Wi-Fi names) is turned off: `device_config put privacy
+  location_indicators_enabled false`, applied by maOS at every start
+  (`SystemSetup`), turned back on by `undo()`.
+- maOS and its games ask for fixed landscape (`screenOrientation=
+  "landscape"`) instead of landscape following the sensor: turning the
+  console upside down no longer flips the screen. It stays the way the
+  start-up screens are drawn (rotation 90°).
+**Why:** asked by the owner.
+
 ## 2026-11-30 — Switches keep their own size
 
 **Decided** (UI 0.9.64): the on/off switches go back to 6.4vh (69 px): at
