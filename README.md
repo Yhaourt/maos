@@ -5,8 +5,8 @@ MIUI 12, Android 10): turn the phone on and maOS shows up full screen, with a
 Switch-like menu, very rounded and soft, and the apps you choose. You publish
 new versions whenever you want; consoles download them by themselves.
 
-**Install it on a phone:** open https://maattisc.github.io/maos/ in Chrome or
-Edge on a computer, and follow the steps (no account, nothing to install).
+maOS is first the family's console: a Redmi Note 7 on crDroid, rooted, set up
+by cable (`docs/CRDROID.md`). Why it is built this way: `docs/DECISIONS.md`.
 
 ## Layout
 
@@ -121,7 +121,7 @@ menu and saves per profile. No other app to install.
   library), its console from the extension (.nes, .gb, .gbc, .md/.bin/.gen,
   .sms, .gg). Its name comes from the file ("super-mario.nes" -> "Super Mario"),
   or from the console's `config.json` (below). Box art: `art/<file name>.png`
-  next to `roms/`. The cable installer drops games there too. The old shared
+  next to `roms/` (copy them there with the phone plugged in). The old shared
   `/sdcard/maOS` is still read on consoles set up before.
 - **Free games** (their authors allow redistribution): listed in
   `ui/js/apps.js` with `download`, the Boutique downloads them.
@@ -134,8 +134,8 @@ save (`.state`).
 
 ## The console's configuration
 
-`/sdcard/maOS/config.json` (written by the maOS installer, see
-`docs/INSTALLER.md`, or by hand) holds what belongs to one console:
+`config.json` in maOS's folder (`Android/data/com.maos.launcher/files`, or the
+older `/sdcard/maOS/config.json`), written by hand, holds what belongs to one console:
 
 ```json
 {

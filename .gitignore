@@ -23,6 +23,4 @@ root/
 # This console's own configuration (pushed to /sdcard/maOS/config.json)
 console/
 
-# Installer test files (the maOS APK copied from build/)
-installer/files/
 android/libs/

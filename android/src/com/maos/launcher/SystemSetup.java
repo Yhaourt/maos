@@ -106,6 +106,11 @@ final class SystemSetup {
         for (String c : OTHERS) all.add(String.format(c, ctx.getPackageName()));
         for (String p : FROZEN) all.add("pm disable-user --user 0 " + p + " >/dev/null 2>&1");
         all.addAll(rootKeeper(ctx));
+        // No "maOS was granted superuser rights" toast at every start: maOS's
+        // Magisk rule without notification or log (a rule made in the Magisk
+        // app has both; the root keeper makes them without).
+        all.add("magisk --sqlite \"UPDATE policies SET notification=0, logging=0 WHERE uid="
+                + android.os.Process.myUid() + "\" >/dev/null 2>&1");
         all.add("true");                       // a missing frozen app is not a failure
         Root.runAsync("system setup", all.toArray(new String[0]));
     }

@@ -4,6 +4,21 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-11-30 — Private repository, no public installer
+
+**Decided:** following "The family first", the public side is removed: the
+web installer and its QR code page (`installer/`), the showcase site
+(`site/`), the GitHub Pages workflow and site, the web emulator lab (`labs/`)
+and `docs/INSTALLER.md`. The repository is private again.
+**Why:** they only served other people's phones; the family console is set up
+by cable (docs/CRDROID.md). Kept in git history if the public project comes
+back.
+**Consequence:** a private repository answers releases only with a key, so the
+console has the read-only GitHub key again (sent by cable, `maos_github_token`,
+as before); `Updater` uses it when set.
+**Supersedes:** "Public repository, site on GitHub Pages", "Install by QR code
+at the phone's welcome screen", "Plain words" installer work.
+
 ## 2026-11-30 — crDroid replaces MIUI on the family console
 
 **Decided:** the Redmi Note 7 runs crDroid 13.1 (Android 17, based on

@@ -7,6 +7,7 @@
 #   - bootanimation.zip: Android's boot animation, the four dots appearing one
 #     by one (the blue one first), then the blue one breathing until maOS starts.
 # Same light background as maOS ("Doux", ui/css/brand.css): no black screen.
+# Drawn upright for the console held in landscape (maOS's ROTATION_90).
 # See docs/CRDROID.md, "Start-up 100 % maOS".
 #
 #   powershell -ExecutionPolicy Bypass -File tools/boot/make-boot-art.ps1 -Stock root/splash/splash-stock.img -Out root/splash
@@ -42,8 +43,13 @@ function New-Frame([double[]]$scales) {
     $s = $scales[$i]
     if ($s -le 0) { continue }
     $r = 6 * $unit * $s
-    $x = $cx + ($dots[$i].x - 20) * $unit
-    $y = $cy + ($dots[$i].y - 20) * $unit
+    # Upright for someone holding the console in landscape: maOS turns the
+    # screen to ROTATION_90 (the phone turned a quarter left), so the logo's
+    # "up" is the portrait image's right: (dx, dy) -> (-dy, dx).
+    $dx = ($dots[$i].x - 20) * $unit
+    $dy = ($dots[$i].y - 20) * $unit
+    $x = $cx - $dy
+    $y = $cy + $dx
     $brush = New-Object Drawing.SolidBrush $dots[$i].c
     $g.FillEllipse($brush, [float]($x - $r), [float]($y - $r), [float](2 * $r), [float](2 * $r))
     $brush.Dispose()

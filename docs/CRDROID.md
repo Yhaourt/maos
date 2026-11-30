@@ -103,7 +103,7 @@ battery limit working, no crash. Memory available after: about 1.1 GB
 maOS 0.4.39 freezes the same list at every start (as root, a missing package
 is skipped) and enables all of it again when maOS is removed (`undo`, so the
 phone gets its home screen back). By hand: `adb shell pm enable <package>`.
-Rule (see the lightening incident in docs/INSTALLER.md): any change to the
+Rule (see the lightening incident in docs/DECISIONS.md): any change to the
 list is tested with a restart first.
 
 ## Start-up 100 % maOS (same evening)
