@@ -33,9 +33,13 @@ namespace Maos
 {
     static class Program
     {
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        static extern bool SetProcessDPIAware();
+
         [STAThread]
         static void Main()
         {
+            try { SetProcessDPIAware(); } catch (Exception) { }   // sharp on scaled screens (sizes use Look.S)
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             Application.Run(new MainForm());
@@ -231,488 +235,727 @@ namespace Maos
         public static string EncPath(string p) { return string.Join("/", p.Split('/').Select(Enc)); }
     }
 
-    // ----------------------------------------------------------------- UI ----
+    // ----------------------------------------------------------- The look ----
+    // maOS's ("Doux", ui/css/brand.css): light, calm, one blue, very rounded.
+
+    static class Look
+    {
+        public static float K = 1f;                       // screen scale (DPI / 96)
+        public static int S(float v) { return (int)Math.Round(v * K); }
+
+        public static readonly Color Bg = Color.FromArgb(244, 245, 248);
+        public static readonly Color Surface = Color.White;
+        public static readonly Color Surface2 = Color.FromArgb(238, 240, 244);
+        public static readonly Color Text = Color.FromArgb(29, 32, 40);
+        public static readonly Color Text2 = Color.FromArgb(107, 112, 128);
+        public static readonly Color Text3 = Color.FromArgb(164, 168, 180);
+        public static readonly Color Line = Color.FromArgb(232, 233, 237);
+        public static readonly Color Accent = Color.FromArgb(54, 185, 232);
+        public static readonly Color AccentText = Color.FromArgb(29, 127, 166);
+        public static readonly Color Danger = Color.FromArgb(239, 90, 90);
+        public static readonly Color DangerText = Color.FromArgb(177, 58, 58);
+        public static readonly Color Ok = Color.FromArgb(52, 194, 122);
+
+        public static Font Font(float pt, bool bold)
+        {
+            return new Font(bold ? "Segoe UI Semibold" : "Segoe UI", pt);
+        }
+
+        public static System.Drawing.Drawing2D.GraphicsPath Round(RectangleF r, float radius)
+        {
+            var p = new System.Drawing.Drawing2D.GraphicsPath();
+            float d = Math.Min(radius * 2, Math.Min(r.Width, r.Height));
+            if (d <= 0) { p.AddRectangle(r); return p; }
+            p.AddArc(r.X, r.Y, d, d, 180, 90);
+            p.AddArc(r.Right - d, r.Y, d, d, 270, 90);
+            p.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90);
+            p.AddArc(r.X, r.Bottom - d, d, d, 90, 90);
+            p.CloseFigure();
+            return p;
+        }
+
+        public static void Smooth(Graphics g)
+        {
+            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.HighQuality;
+        }
+
+        /// <summary>The maOS logo: four buttons, the top one blue.</summary>
+        public static void Logo(Graphics g, RectangleF r)
+        {
+            Smooth(g);
+            float u = Math.Min(r.Width, r.Height) / 40f, x = r.X, y = r.Y;
+            Action<float, float, Color> dot = (cx, cy, c) => { using (var b = new SolidBrush(c)) g.FillEllipse(b, x + (cx - 6) * u, y + (cy - 6) * u, 12 * u, 12 * u); };
+            dot(20, 8, Accent); dot(8, 20, Text); dot(32, 20, Text); dot(20, 32, Text);
+        }
+    }
+
+    /// <summary>A white rounded card; its children sit on white.</summary>
+    class Card : FlowLayoutPanel
+    {
+        public Card(int width)
+        {
+            FlowDirection = FlowDirection.TopDown;
+            WrapContents = false;
+            AutoSize = true;
+            AutoSizeMode = AutoSizeMode.GrowAndShrink;
+            MinimumSize = new Size(width, 0);
+            MaximumSize = new Size(width, 0);
+            Padding = new Padding(Look.S(6), Look.S(4), Look.S(6), Look.S(4));
+            Margin = new Padding(0, 0, 0, Look.S(20));
+            BackColor = Look.Bg;
+            DoubleBuffered = true;
+        }
+
+        protected override void OnPaintBackground(PaintEventArgs e)
+        {
+            e.Graphics.Clear(Look.Bg);
+            Look.Smooth(e.Graphics);
+            using (var b = new SolidBrush(Look.Surface))
+            using (var p = Look.Round(new RectangleF(0, 0, Width - 1, Height - 1), Look.S(20)))
+                e.Graphics.FillPath(b, p);
+        }
+    }
+
+    /// <summary>A row of a card: a title, a quieter line under it, controls on the right.</summary>
+    class Row : Panel
+    {
+        public readonly Label Title = new Label { AutoSize = true, BackColor = Look.Surface, ForeColor = Look.Text, UseMnemonic = false };
+        public readonly Label Sub = new Label { AutoSize = true, BackColor = Look.Surface, ForeColor = Look.Text2, UseMnemonic = false };
+        public readonly FlowLayoutPanel Right = new FlowLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = false, BackColor = Look.Surface, FlowDirection = FlowDirection.RightToLeft };
+        public bool Separator;
+
+        public Row(int width, string title, string sub)
+        {
+            Width = width - Look.S(12);
+            Height = Look.S(sub == null ? 60 : 70);
+            BackColor = Look.Surface;
+            Margin = Padding.Empty;
+            Title.Font = Look.Font(11f, false);
+            Sub.Font = Look.Font(9.5f, false);
+            Title.Text = title;
+            Sub.Text = sub ?? "";
+            Sub.Visible = sub != null;
+            Controls.Add(Title);
+            Controls.Add(Sub);
+            Controls.Add(Right);
+            Layout += (s, e) => Place();
+            Right.SizeChanged += (s, e) => Place();          // its size is known only once its controls are in
+            Title.SizeChanged += (s, e) => Place();
+            Sub.SizeChanged += (s, e) => Place();
+        }
+
+        void Place()
+        {
+            Right.Location = new Point(Width - Right.Width - Look.S(14), (Height - Right.Height) / 2);
+            int textH = Title.Height + (Sub.Visible ? Sub.Height : 0);
+            Title.Location = new Point(Look.S(16), (Height - textH) / 2);
+            Sub.Location = new Point(Look.S(16), Title.Bottom);
+            Title.MaximumSize = Sub.MaximumSize = new Size(Math.Max(Look.S(80), Right.Left - Look.S(28)), 0);
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            base.OnPaint(e);
+            if (Separator) using (var p = new Pen(Look.Line)) e.Graphics.DrawLine(p, Look.S(16), 0, Width - Look.S(16), 0);
+        }
+    }
+
+    enum PillKind { Primary, Quiet, Danger }
+
+    /// <summary>maOS's button: a pill, blue for the main action.</summary>
+    class Pill : Control
+    {
+        public PillKind Kind;
+        bool hover, down;
+
+        public Pill(string text, PillKind kind, bool small)
+        {
+            Text = text;
+            Kind = kind;
+            Font = Look.Font(small ? 9.5f : 10.5f, kind == PillKind.Primary);
+            Height = Look.S(small ? 36 : 44);
+            Width = TextRenderer.MeasureText(text, Font).Width + Look.S(small ? 32 : 44);
+            Cursor = Cursors.Hand;
+            Margin = new Padding(Look.S(8), 0, 0, 0);
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.SupportsTransparentBackColor, true);
+            BackColor = Color.Transparent;
+        }
+
+        public void SetText(string text)
+        {
+            Text = text;
+            Width = TextRenderer.MeasureText(text, Font).Width + (Height < Look.S(40) ? Look.S(32) : Look.S(44));
+            Invalidate();
+        }
+
+        protected override void OnMouseEnter(EventArgs e) { hover = true; Invalidate(); base.OnMouseEnter(e); }
+        protected override void OnMouseLeave(EventArgs e) { hover = down = false; Invalidate(); base.OnMouseLeave(e); }
+        protected override void OnMouseDown(MouseEventArgs e) { down = true; Invalidate(); base.OnMouseDown(e); }
+        protected override void OnMouseUp(MouseEventArgs e) { down = false; Invalidate(); base.OnMouseUp(e); }
+        protected override void OnEnabledChanged(EventArgs e) { Invalidate(); base.OnEnabledChanged(e); }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            Look.Smooth(g);
+            Color fill = Kind == PillKind.Primary ? Look.Accent : Look.Surface2;
+            Color text = Kind == PillKind.Primary ? Color.White : Kind == PillKind.Danger ? Look.DangerText : Look.Text;
+            if (!Enabled) { fill = Look.Surface2; text = Look.Text3; }
+            else if (down) fill = ControlPaint.Dark(fill, 0.08f);
+            else if (hover) fill = ControlPaint.Dark(fill, 0.03f);
+            using (var b = new SolidBrush(fill))
+            using (var p = Look.Round(new RectangleF(0, 0, Width - 1, Height - 1), Height / 2f))
+                g.FillPath(b, p);
+            TextRenderer.DrawText(g, Text, Font, ClientRectangle, text, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+        }
+    }
+
+    /// <summary>A text field: a soft rounded box, a hint while empty.</summary>
+    class Field : Panel
+    {
+        public readonly TextBox Box = new TextBox { BorderStyle = BorderStyle.None, BackColor = Look.Surface2, ForeColor = Look.Text };
+
+        [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+        static extern IntPtr SendMessage(IntPtr h, int msg, IntPtr w, string l);
+
+        public Field(int width, string hint)
+        {
+            Width = width;
+            Height = Look.S(40);
+            BackColor = Look.Surface;
+            Margin = new Padding(Look.S(8), 0, 0, 0);
+            Box.Font = Look.Font(10.5f, false);
+            Box.Width = width - Look.S(32);
+            Box.Location = new Point(Look.S(16), (Height - Box.PreferredHeight) / 2);
+            Controls.Add(Box);
+            Box.HandleCreated += (s, e) => SendMessage(Box.Handle, 0x1501, (IntPtr)1, hint);   // EM_SETCUEBANNER
+            Click += (s, e) => Box.Focus();
+            DoubleBuffered = true;
+        }
+
+        public override string Text { get { return Box.Text; } set { Box.Text = value; } }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            Look.Smooth(e.Graphics);
+            using (var b = new SolidBrush(Look.Surface2))
+            using (var p = Look.Round(new RectangleF(0, 0, Width - 1, Height - 1), Look.S(12)))
+                e.Graphics.FillPath(b, p);
+        }
+    }
+
+    /// <summary>maOS's segmented control: the choice on a white pill.</summary>
+    class Segmented : Control
+    {
+        public readonly List<string> Items = new List<string>();
+        public int Selected;
+        public event Action<int> Picked;
+
+        public Segmented()
+        {
+            Font = Look.Font(10.5f, false);
+            Height = Look.S(44);
+            Cursor = Cursors.Hand;
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
+        }
+
+        public void Fit()
+        {
+            Width = Items.Sum(i => TextRenderer.MeasureText(i, Look.Font(10.5f, true)).Width + Look.S(40)) + Look.S(8);
+            Invalidate();
+        }
+
+        Rectangle Seg(int i)
+        {
+            int x = Look.S(4);
+            for (int j = 0; j < i; j++) x += TextRenderer.MeasureText(Items[j], Look.Font(10.5f, true)).Width + Look.S(40);
+            return new Rectangle(x, Look.S(4), TextRenderer.MeasureText(Items[i], Look.Font(10.5f, true)).Width + Look.S(40), Height - Look.S(8));
+        }
+
+        protected override void OnMouseClick(MouseEventArgs e)
+        {
+            for (int i = 0; i < Items.Count; i++)
+                if (Seg(i).Contains(e.Location)) { Selected = i; Invalidate(); if (Picked != null) Picked(i); }
+            base.OnMouseClick(e);
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.Clear(Parent != null ? Parent.BackColor : Look.Bg);
+            Look.Smooth(g);
+            using (var b = new SolidBrush(Look.Surface2))
+            using (var p = Look.Round(new RectangleF(0, 0, Width - 1, Height - 1), Height / 2f))
+                g.FillPath(b, p);
+            for (int i = 0; i < Items.Count; i++)
+            {
+                var r = Seg(i);
+                bool on = i == Selected;
+                if (on)
+                    using (var b = new SolidBrush(Look.Surface))
+                    using (var p = Look.Round(r, r.Height / 2f))
+                        g.FillPath(b, p);
+                TextRenderer.DrawText(g, Items[i], Look.Font(10.5f, on), r, on ? Look.Text : Look.Text2, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+            }
+        }
+    }
+
+    class LogoMark : Control
+    {
+        public LogoMark(int size)
+        {
+            Size = new Size(size, size);
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
+        }
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            e.Graphics.Clear(Parent != null ? Parent.BackColor : Look.Bg);
+            Look.Logo(e.Graphics, new RectangleF(1, 1, Width - 2, Height - 2));
+        }
+    }
+
+    // ------------------------------------------------------------- Window ----
 
     class MainForm : Form
     {
-        static readonly Color Bg = Color.FromArgb(243, 244, 248);
-        static readonly Color Surface = Color.White;
-        static readonly Color Accent = Color.FromArgb(47, 182, 232);
-        static readonly Color Text2 = Color.FromArgb(91, 96, 110);
-        static readonly Color Danger = Color.FromArgb(217, 58, 74);
         static readonly Regex ConsoleName = new Regex("^[a-z0-9][a-z0-9-]{0,31}$");
         static readonly Regex SshTarget = new Regex(@"^[A-Za-z0-9_.@-]+$");
+        static readonly System.Globalization.CultureInfo Fr = new System.Globalization.CultureInfo("fr-FR");
 
         readonly Settings settings = Settings.Load();
         readonly Tunnel tunnel = new Tunnel();
         readonly Api api = new Api();
-        readonly Panel content = new Panel { Dock = DockStyle.Fill, Padding = new Padding(28, 20, 28, 20), BackColor = Bg };
-        readonly List<Button> nav = new List<Button>();
-        Panel pageConsole, pageSaves, pageServer;
+        readonly Segmented tabs = new Segmented();
+        readonly FlowLayoutPanel page = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true, BackColor = Look.Bg };
+        readonly Timer poll = new Timer { Interval = 2500 };
+        int W;                                         // the column's width
+        int current = -1;
 
         public MainForm()
         {
+            using (var g = CreateGraphics()) Look.K = g.DpiX / 96f;
+            W = Look.S(720);
             Text = "maOS Serveur";
-            Font = new Font("Segoe UI", 10f);
-            BackColor = Bg;
-            ClientSize = new Size(1280, 720);
-            MinimumSize = new Size(1180, 600);
-            StartPosition = FormStartPosition.CenterScreen;
+            Font = Look.Font(10.5f, false);
+            BackColor = Look.Bg;
+            ForeColor = Look.Text;
+            AutoScaleMode = AutoScaleMode.None;
+            ClientSize = new Size(Look.S(860), Look.S(700));
+            MinimumSize = new Size(Look.S(800), Look.S(480));
+            var screen = Screen.PrimaryScreen.WorkingArea;          // never taller than the screen
+            if (Height > screen.Height - Look.S(24)) Height = screen.Height - Look.S(24);
+            Location = new Point(screen.X + (screen.Width - Width) / 2, screen.Y + (screen.Height - Height) / 2);
+            StartPosition = FormStartPosition.Manual;
+            try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch (Exception) { }
 
-            var side = new FlowLayoutPanel { Dock = DockStyle.Left, Width = 230, FlowDirection = FlowDirection.TopDown, Padding = new Padding(16, 20, 8, 0), BackColor = Bg };
-            side.Controls.Add(new Label { Text = "maOS Serveur", Font = new Font("Segoe UI Semibold", 15f), AutoSize = true, Margin = new Padding(8, 0, 0, 18) });
-            pageConsole = BuildConsolePage();
-            pageSaves = BuildSavesPage();
-            pageServer = BuildServerPage();
-            AddNav(side, "Console branchée", pageConsole);
-            AddNav(side, "Consoles et sauvegardes", pageSaves);
-            AddNav(side, "Serveur", pageServer);
-            Controls.Add(content);
-            Controls.Add(side);
-            FormClosed += (s, e) => tunnel.Dispose();
-            Shown += (s, e) => ShowPage(string.IsNullOrEmpty(settings.Ssh) ? pageServer : pageConsole);
-        }
+            // Top: the logo and the name, then the three parts.
+            var top = new Panel { Dock = DockStyle.Top, Height = Look.S(150), BackColor = Look.Bg };
+            var logo = new LogoMark(Look.S(34)) { Location = new Point(Look.S(70), Look.S(30)) };
+            var name = new Label { Text = "maOS Serveur", Font = Look.Font(17f, true), AutoSize = true, BackColor = Look.Bg, Location = new Point(Look.S(116), Look.S(28)) };
+            tabs.Items.AddRange(new[] { "Console", "Sauvegardes", "Serveur" });
+            tabs.Fit();
+            tabs.Location = new Point(Look.S(70), Look.S(88));
+            tabs.Picked += i => ShowTab(i);
+            top.Controls.AddRange(new Control[] { logo, name, tabs });
+            page.Padding = new Padding(Look.S(70), Look.S(6), Look.S(70), Look.S(30));
+            Controls.Add(page);
+            Controls.Add(top);
 
-        void AddNav(Control side, string text, Panel page)
-        {
-            var b = new Button { Text = text, Width = 200, Height = 44, FlatStyle = FlatStyle.Flat, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(10, 0, 0, 0), Tag = page, Cursor = Cursors.Hand };
-            b.FlatAppearance.BorderSize = 0;
-            b.Click += (s, e) => ShowPage(page);
-            nav.Add(b);
-            side.Controls.Add(b);
-        }
-
-        void ShowPage(Panel page)
-        {
-            content.Controls.Clear();
-            content.Controls.Add(page);
-            foreach (var b in nav)
-            {
-                bool on = b.Tag == page;
-                b.BackColor = on ? Surface : Bg;
-                b.Font = on ? new Font("Segoe UI Semibold", 10.5f) : new Font("Segoe UI", 10.5f);
-            }
-            if (page == pageConsole) RefreshConsole();
-            if (page == pageSaves) RefreshConsoles();
-            if (page == pageServer) RefreshServer();
+            poll.Tick += async (s, e) => { if (current == 0) await PollConsole(); };
+            poll.Start();
+            FormClosed += (s, e) => { poll.Stop(); tunnel.Dispose(); };
+            Shown += (s, e) => ShowTab(Configured ? 0 : 2);
         }
 
-        // Helpers to build the pages.
-        static Label Title(string text)
+        bool Configured { get { return !string.IsNullOrEmpty(settings.Ssh) && !string.IsNullOrEmpty(settings.Url); } }
+
+        void ShowTab(int i)
         {
-            return new Label { Text = text, Font = new Font("Segoe UI Semibold", 16f), AutoSize = true, Margin = new Padding(0, 0, 0, 12) };
-        }
-        static Label Note(string text, int width)
-        {
-            return new Label { Text = text, ForeColor = Text2, MaximumSize = new Size(width, 0), AutoSize = true, Margin = new Padding(0, 4, 0, 12) };
-        }
-        static Button Btn(string text, bool primary)
-        {
-            var b = new Button { Text = text, AutoSize = true, Height = 36, Padding = new Padding(10, 0, 10, 0), FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand, Margin = new Padding(0, 4, 10, 4) };
-            b.FlatAppearance.BorderSize = primary ? 0 : 1;
-            b.FlatAppearance.BorderColor = Color.FromArgb(220, 223, 230);
-            b.BackColor = primary ? Accent : Surface;
-            b.ForeColor = primary ? Color.White : Color.Black;
-            if (primary) b.Font = new Font("Segoe UI Semibold", 10f);
-            return b;
-        }
-        static FlowLayoutPanel Column()
-        {
-            return new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true, BackColor = Bg };
-        }
-        static FlowLayoutPanel Line()
-        {
-            return new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.LeftToRight, WrapContents = false, Margin = new Padding(0, 0, 0, 6) };
-        }
-        bool Configured(Label status)
-        {
-            if (!string.IsNullOrEmpty(settings.Ssh) && !string.IsNullOrEmpty(settings.Url)) return true;
-            status.Text = "Indique d'abord le serveur (page Serveur).";
-            status.ForeColor = Danger;
-            return false;
+            current = i;
+            tabs.Selected = i;
+            tabs.Invalidate();
+            page.SuspendLayout();
+            foreach (Control c in page.Controls.Cast<Control>().ToList()) c.Dispose();
+            page.Controls.Clear();
+            page.ResumeLayout();
+            if (i == 0) { consoleSeen = null; BuildConsole(); }
+            if (i == 1) BuildSaves();
+            if (i == 2) BuildServer();
         }
 
-        // ----------------------------------------------- Console branchée ----
-
-        Label consoleState, consoleResult;
-        TextBox consoleName;
-        Button linkBtn, unlinkBtn;
-        string consoleSerial;
-
-        Panel BuildConsolePage()
+        Label Heading(string text)
         {
-            var page = new Panel { Dock = DockStyle.Fill };
-            var col = Column();
-            col.Controls.Add(Title("Console branchée"));
-            col.Controls.Add(Note("Branche la console au PC en USB. Relier lui donne sa clé pour le serveur : elle y sauvegarde ensuite ses parties toute seule.", 640));
-            consoleState = new Label { AutoSize = true, Font = new Font("Segoe UI Semibold", 11f), Margin = new Padding(0, 4, 0, 14) };
-            col.Controls.Add(consoleState);
-            col.Controls.Add(new Label { Text = "Nom de la console sur le serveur", AutoSize = true, ForeColor = Text2 });
-            consoleName = new TextBox { Width = 280, Margin = new Padding(0, 4, 0, 4) };
-            col.Controls.Add(consoleName);
-            col.Controls.Add(Note("Minuscules, chiffres et tirets, comme salon ou console-lea. Un nom déjà connu reçoit une nouvelle clé : ses sauvegardes restent.", 640));
-            var line = Line();
-            linkBtn = Btn("Relier au serveur", true);
-            unlinkBtn = Btn("Délier", false);
-            var again = Btn("Actualiser", false);
-            linkBtn.Click += async (s, e) => await LinkConsole();
-            unlinkBtn.Click += async (s, e) => await UnlinkConsole();
-            again.Click += (s, e) => RefreshConsole();
-            line.Controls.AddRange(new Control[] { linkBtn, unlinkBtn, again });
-            col.Controls.Add(line);
-            consoleResult = new Label { AutoSize = true, MaximumSize = new Size(640, 0), Margin = new Padding(0, 10, 0, 0) };
-            col.Controls.Add(consoleResult);
-            page.Controls.Add(col);
-            return page;
+            return new Label { Text = text, Font = Look.Font(9f, true), ForeColor = Look.Text3, AutoSize = true, Margin = new Padding(Look.S(4), Look.S(6), 0, Look.S(8)) };
         }
 
-        async void RefreshConsole()
+        Label Message()
         {
-            consoleState.Text = "Recherche de la console…";
-            consoleState.ForeColor = Color.Black;
-            var r = await Shell.Adb("devices -l");
-            consoleSerial = null;
-            if (!r.Ok)
-            {
-                consoleState.Text = "adb introuvable (Android platform-tools).";
-                consoleState.ForeColor = Danger;
-            }
-            else
-            {
-                var lines = r.Out.Split('\n').Select(l => l.Trim()).Where(l => Regex.IsMatch(l, @"\sdevice(\s|$)")).ToList();
-                if (lines.Count == 0) { consoleState.Text = "Aucune console branchée (USB, débogage autorisé)."; consoleState.ForeColor = Text2; }
-                else if (lines.Count > 1) { consoleState.Text = "Plusieurs appareils branchés : n'en garde qu'un."; consoleState.ForeColor = Danger; }
-                else
-                {
-                    consoleSerial = lines[0].Split(' ')[0];
-                    var m = Regex.Match(lines[0], @"model:(\S+)");
-                    var maos = await Shell.Adb("-s " + consoleSerial + " shell pm path com.maos.launcher");
-                    if (!maos.Out.Contains("package:"))
-                    {
-                        consoleState.Text = (m.Success ? m.Groups[1].Value.Replace('_', ' ') : consoleSerial) + " : maOS n'est pas installé.";
-                        consoleState.ForeColor = Danger;
-                        consoleSerial = null;
-                    }
-                    else
-                    {
-                        consoleState.Text = "Console branchée : " + (m.Success ? m.Groups[1].Value.Replace('_', ' ') : consoleSerial);
-                        consoleState.ForeColor = Color.FromArgb(45, 157, 99);
-                    }
-                }
-            }
-            linkBtn.Enabled = unlinkBtn.Enabled = consoleSerial != null;
-        }
-
-        async Task LinkConsole()
-        {
-            if (!Configured(consoleResult) || consoleSerial == null) return;
-            var name = consoleName.Text.Trim();
-            if (!ConsoleName.IsMatch(name)) { Say(consoleResult, "Nom : minuscules, chiffres et tirets (ex. salon).", true); return; }
-            linkBtn.Enabled = false;
-            Say(consoleResult, "Création de la clé sur le serveur…", false);
-            var list = await Shell.Ssh(settings.Ssh, "sudo -n maos-server list");
-            if (!list.Ok) { Say(consoleResult, "Serveur injoignable : " + list.Message, true); linkBtn.Enabled = true; return; }
-            if (Regex.IsMatch(list.Out, "^" + Regex.Escape(name) + @"\s", RegexOptions.Multiline))
-            {
-                if (MessageBox.Show(this, name + " est déjà connue du serveur. Lui donner une nouvelle clé ? L'ancienne cessera de marcher (ses sauvegardes restent).",
-                        "maOS Serveur", MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) { Say(consoleResult, "", false); linkBtn.Enabled = true; return; }
-                await Shell.Ssh(settings.Ssh, "sudo -n maos-server remove " + name);
-            }
-            var add = await Shell.Ssh(settings.Ssh, "sudo -n maos-server add " + name);
-            var key = add.Out.Trim().Split('\n').Last().Trim();
-            if (!add.Ok || !Regex.IsMatch(key, "^[A-Za-z0-9_-]{20,}$")) { Say(consoleResult, "Le serveur n'a pas créé de clé : " + add.Message, true); linkBtn.Enabled = true; return; }
-            var send = await Shell.Adb("-s " + consoleSerial + " shell am start -n com.maos.launcher/.MainActivity --es maos_server_url " + settings.Url + " --es maos_server_key " + key);
-            key = null;
-            if (!send.Ok) Say(consoleResult, "La clé n'a pas pu être envoyée à la console : " + send.Message, true);
-            else Say(consoleResult, name + " est reliée à " + settings.Url + ". Elle envoie ses sauvegardes maintenant (Paramètres › Serveur sur la console).", false);
-            linkBtn.Enabled = true;
-        }
-
-        async Task UnlinkConsole()
-        {
-            if (consoleSerial == null) return;
-            var r = await Shell.Adb("-s " + consoleSerial + " shell am start -n com.maos.launcher/.MainActivity --ez maos_server_forget true");
-            Say(consoleResult, r.Ok ? "La console n'utilise plus de serveur. Sa clé reste valable sur le serveur : retire-la dans Consoles et sauvegardes." : r.Message, !r.Ok);
+            return new Label { AutoSize = true, MaximumSize = new Size(W, 0), Margin = new Padding(Look.S(4), 0, 0, Look.S(16)), Font = Look.Font(10f, false), UseMnemonic = false };
         }
 
         static void Say(Label l, string text, bool error)
         {
             l.Text = text;
-            l.ForeColor = error ? Danger : Color.Black;
+            l.ForeColor = error ? Look.DangerText : Look.AccentText;
         }
 
-        // ---------------------------------------- Consoles et sauvegardes ----
+        Card AddCard(params Row[] rows)
+        {
+            var c = new Card(W);
+            for (int i = 0; i < rows.Length; i++) { rows[i].Separator = i > 0; c.Controls.Add(rows[i]); }
+            page.Controls.Add(c);
+            return c;
+        }
 
-        ListBox consoleList;
-        ListView savesList, deletedList;
-        Label savesState;
-        Button removeKeyBtn;
+        // ------------------------------------------------------- Console ----
+
+        string consoleSerial, consoleSeen;          // the console plugged in; what is on screen
+        bool linking;
+
+        void BuildConsole()
+        {
+            if (!Configured)
+            {
+                var row = new Row(W, "Aucun serveur", "Indique-le d'abord.");
+                var go = new Pill("Choisir le serveur", PillKind.Primary, true);
+                go.Click += (s, e) => ShowTab(2);
+                row.Right.Controls.Add(go);
+                AddCard(row);
+                return;
+            }
+            var wait = new Row(W, "Recherche de la console…", null);
+            AddCard(wait);
+            var t = PollConsole();
+        }
+
+        async Task PollConsole()
+        {
+            if (linking || !Configured) return;
+            var r = await Shell.Adb("devices -l");
+            string state, model = null;
+            consoleSerial = null;
+            if (!r.Ok) state = "no-adb";
+            else
+            {
+                var lines = r.Out.Split('\n').Select(l => l.Trim()).Where(l => Regex.IsMatch(l, @"\sdevice(\s|$)")).ToList();
+                if (lines.Count == 0) state = "none";
+                else if (lines.Count > 1) state = "many";
+                else
+                {
+                    var serial = lines[0].Split(' ')[0];
+                    var m = Regex.Match(lines[0], @"model:(\S+)");
+                    model = m.Success ? m.Groups[1].Value.Replace('_', ' ') : serial;
+                    var maos = await Shell.Adb("-s " + serial + " shell pm path com.maos.launcher");
+                    if (maos.Out.Contains("package:")) { state = "ok"; consoleSerial = serial; } else state = "no-maos";
+                }
+            }
+            var seen = state + "|" + model;
+            if (seen == consoleSeen || current != 0 || linking) return;
+            consoleSeen = seen;
+            page.Controls.Clear();
+            switch (state)
+            {
+                case "no-adb": AddCard(new Row(W, "Outils Android manquants", "Installe adb (Android platform-tools).")); break;
+                case "none": AddCard(new Row(W, "Branche la console", "Avec un câble USB.")); break;
+                case "many": AddCard(new Row(W, "Plusieurs appareils branchés", "N'en garde qu'un.")); break;
+                case "no-maos": AddCard(new Row(W, model, "maOS n'est pas installé dessus.")); break;
+                default: ConsoleCard(model); break;
+            }
+        }
+
+        void ConsoleCard(string model)
+        {
+            var head = new Row(W, model, "Branchée");
+            head.Sub.ForeColor = Look.Ok;
+            var nameRow = new Row(W, "Nom", null);
+            var field = new Field(Look.S(260), "salon, chambre…");
+            nameRow.Right.Controls.Add(field);
+            AddCard(head, nameRow);
+
+            var actions = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, 0, 0, Look.S(14)), BackColor = Look.Bg };
+            var link = new Pill("Relier au serveur", PillKind.Primary, false) { Margin = Padding.Empty };
+            var unlink = new Pill("Délier", PillKind.Quiet, false) { Margin = new Padding(Look.S(10), 0, 0, 0) };
+            actions.Controls.AddRange(new Control[] { link, unlink });
+            page.Controls.Add(actions);
+            var msg = Message();
+            page.Controls.Add(msg);
+
+            link.Click += async (s, e) =>
+            {
+                var name = Slug(field.Text);
+                if (name.Length == 0) { Say(msg, "Donne un nom à la console.", true); return; }
+                link.Enabled = false;
+                linking = true;
+                Say(msg, "Un instant…", false);
+                var err = await Link(name);
+                Say(msg, err ?? "C'est fait : « " + name + " » sauvegarde ses parties sur le serveur.", err != null);
+                linking = false;
+                link.Enabled = true;
+            };
+            unlink.Click += async (s, e) =>
+            {
+                if (consoleSerial == null) return;
+                var r = await Shell.Adb("-s " + consoleSerial + " shell am start -n com.maos.launcher/.MainActivity --ez maos_server_forget true");
+                Say(msg, r.Ok ? "La console ne sauvegarde plus sur le serveur." : r.Message, !r.Ok);
+            };
+        }
+
+        /// <summary>"Salon de Léa" -> "salon-de-lea": the name the server takes.</summary>
+        static string Slug(string s)
+        {
+            var d = (s ?? "").Trim().ToLowerInvariant().Normalize(NormalizationForm.FormD);
+            var b = new StringBuilder();
+            foreach (var c in d)
+            {
+                if (System.Globalization.CharUnicodeInfo.GetUnicodeCategory(c) == System.Globalization.UnicodeCategory.NonSpacingMark) continue;
+                b.Append(c >= 'a' && c <= 'z' || c >= '0' && c <= '9' ? c : '-');
+            }
+            var r = Regex.Replace(b.ToString(), "-+", "-").Trim('-');
+            return r.Length > 32 ? r.Substring(0, 32).Trim('-') : r;
+        }
+
+        /// <summary>Key made on the server, sent to the console; null when it worked.</summary>
+        async Task<string> Link(string name)
+        {
+            if (consoleSerial == null || !ConsoleName.IsMatch(name)) return "Console ou nom invalide.";
+            var list = await Shell.Ssh(settings.Ssh, "sudo -n maos-server list");
+            if (!list.Ok) return "Le serveur ne répond pas.";
+            if (Regex.IsMatch(list.Out, "^" + Regex.Escape(name) + @"\s", RegexOptions.Multiline))
+            {
+                if (MessageBox.Show(this, "« " + name + " » existe déjà sur le serveur.\nLa relier à nouveau ? Ses sauvegardes restent.",
+                        "maOS Serveur", MessageBoxButtons.OKCancel) != DialogResult.OK) return "Annulé.";
+                await Shell.Ssh(settings.Ssh, "sudo -n maos-server remove " + name);
+            }
+            var add = await Shell.Ssh(settings.Ssh, "sudo -n maos-server add " + name);
+            var key = add.Out.Trim().Split('\n').Last().Trim();
+            if (!add.Ok || !Regex.IsMatch(key, "^[A-Za-z0-9_-]{20,}$")) return "Le serveur n'a pas pu créer la clé.";
+            var send = await Shell.Adb("-s " + consoleSerial + " shell am start -n com.maos.launcher/.MainActivity --es maos_server_url " + settings.Url + " --es maos_server_key " + key);
+            return send.Ok ? null : "La console n'a pas reçu sa clé : rebranche-la et réessaie.";
+        }
+
+        // --------------------------------------------------- Sauvegardes ----
+
         List<Dictionary<string, object>> consoles = new List<Dictionary<string, object>>();
-        Dictionary<string, object> profiles = new Dictionary<string, object>();
+        string chosen;
 
-        Panel BuildSavesPage()
+        async void BuildSaves()
         {
-            var page = new Panel { Dock = DockStyle.Fill };
-            var grid = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 2, BackColor = Bg };
-            grid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 240));
-            grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            grid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            grid.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-
-            var head = Line();
-            head.Controls.Add(Title("Consoles et sauvegardes"));
-            savesState = new Label { AutoSize = true, ForeColor = Text2, Margin = new Padding(12, 10, 0, 0) };
-            head.Controls.Add(savesState);
-            grid.Controls.Add(head, 0, 0);
-            grid.SetColumnSpan(head, 2);
-
-            var left = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false };
-            consoleList = new ListBox { Width = 220, Height = 300, BorderStyle = BorderStyle.None, IntegralHeight = false, ItemHeight = 28, DrawMode = DrawMode.OwnerDrawFixed };
-            consoleList.DrawItem += DrawConsole;
-            consoleList.SelectedIndexChanged += async (s, e) => await LoadFiles();
-            left.Controls.Add(consoleList);
-            var refresh = Btn("Actualiser", false);
-            refresh.Click += (s, e) => RefreshConsoles();
-            removeKeyBtn = Btn("Retirer la clé", false);
-            removeKeyBtn.ForeColor = Danger;
-            removeKeyBtn.Click += async (s, e) => await RemoveKey();
-            left.Controls.Add(refresh);
-            left.Controls.Add(removeKeyBtn);
-            left.Controls.Add(Note("Retirer la clé : la console ne peut plus sauvegarder. Ses sauvegardes restent ici.", 220));
-            grid.Controls.Add(left, 0, 1);
-
-            var right = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 6 };
-            right.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            right.RowStyles.Add(new RowStyle(SizeType.Percent, 62));
-            right.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            right.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            right.RowStyles.Add(new RowStyle(SizeType.Percent, 38));
-            right.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            right.Controls.Add(new Label { Text = "SAUVEGARDES", ForeColor = Text2, AutoSize = true, Font = new Font("Segoe UI Semibold", 9f) }, 0, 0);
-            savesList = MakeList(new[] { "Profil", "Jeu", "Sauvegarde", "Date", "Taille", "Précédente" }, new[] { 100, 140, 150, 140, 70, 90 });
-            right.Controls.Add(savesList, 0, 1);
-            var saveBtns = Line();
-            var dl = Btn("Télécharger", false);
-            var dlPrev = Btn("Télécharger la version précédente", false);
-            dl.Click += async (s, e) => await DownloadSelected(savesList, "saves");
-            dlPrev.Click += async (s, e) => await DownloadSelected(savesList, "previous");
-            saveBtns.Controls.AddRange(new Control[] { dl, dlPrev });
-            right.Controls.Add(saveBtns, 0, 2);
-            right.Controls.Add(new Label { Text = "SUPPRIMÉES SUR LA CONSOLE", ForeColor = Text2, AutoSize = true, Font = new Font("Segoe UI Semibold", 9f), Margin = new Padding(0, 10, 0, 0) }, 0, 3);
-            deletedList = MakeList(new[] { "Profil", "Jeu", "Sauvegarde", "Supprimée le", "Taille" }, new[] { 100, 140, 150, 140, 70 });
-            right.Controls.Add(deletedList, 0, 4);
-            var delBtns = Line();
-            var undelete = Btn("Remettre", false);
-            var dlDel = Btn("Télécharger", false);
-            undelete.Click += async (s, e) => await Undelete();
-            dlDel.Click += async (s, e) => await DownloadSelected(deletedList, "deleted");
-            delBtns.Controls.AddRange(new Control[] { undelete, dlDel });
-            delBtns.Controls.Add(Note("Remettre : la console la récupère avec Paramètres › Serveur › Récupérer.", 330));
-            right.Controls.Add(delBtns, 0, 5);
-            grid.Controls.Add(right, 1, 1);
-            page.Controls.Add(grid);
-            return page;
-        }
-
-        static ListView MakeList(string[] cols, int[] widths)
-        {
-            var l = new ListView { Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true, HideSelection = false, BorderStyle = BorderStyle.None, HeaderStyle = ColumnHeaderStyle.Nonclickable };
-            for (int i = 0; i < cols.Length; i++) l.Columns.Add(cols[i], widths[i]);
-            return l;
-        }
-
-        void DrawConsole(object sender, DrawItemEventArgs e)
-        {
-            if (e.Index < 0) return;
-            var c = consoles[e.Index];
-            bool on = (e.State & DrawItemState.Selected) != 0;
-            e.Graphics.FillRectangle(new SolidBrush(on ? Color.FromArgb(232, 246, 252) : Surface), e.Bounds);
-            if (on) e.Graphics.FillRectangle(new SolidBrush(Accent), e.Bounds.X, e.Bounds.Y, 3, e.Bounds.Height);
-            var linked = (bool)c["linked"];
-            TextRenderer.DrawText(e.Graphics, c["name"].ToString() + (linked ? "" : "  (clé retirée)"), Font, new Point(e.Bounds.X + 10, e.Bounds.Y + 4), linked ? Color.Black : Danger);
-        }
-
-        async void RefreshConsoles()
-        {
-            if (!Configured(savesState)) return;
-            savesState.Text = "Connexion au serveur…";
-            savesState.ForeColor = Text2;
+            if (!Configured) { AddCard(new Row(W, "Aucun serveur", "Indique-le dans Serveur.")); return; }
+            var wait = new Row(W, "Connexion au serveur…", null);
+            AddCard(wait);
             var err = await tunnel.Open(settings.Ssh);
-            if (err != null) { savesState.Text = err; savesState.ForeColor = Danger; return; }
+            if (current != 1) return;
+            if (err != null) { wait.Title.Text = "Le serveur ne répond pas"; return; }
             api.Port = tunnel.Port;
             try
             {
-                var selected = consoleList.SelectedIndex >= 0 ? consoles[consoleList.SelectedIndex]["name"].ToString() : null;
                 consoles = ((object[])await api.Get("/api/consoles")).Cast<Dictionary<string, object>>().ToList();
-                consoleList.Items.Clear();
-                foreach (var c in consoles) consoleList.Items.Add(c["name"]);
-                savesState.Text = consoles.Count + " console" + (consoles.Count > 1 ? "s" : "") + " · " + settings.Url;
-                if (consoles.Count > 0)
-                {
-                    int i = consoles.FindIndex(c => c["name"].ToString() == selected);
-                    consoleList.SelectedIndex = i >= 0 ? i : 0;
-                }
-                else { savesList.Items.Clear(); deletedList.Items.Clear(); }
             }
-            catch (Exception ex)
+            catch (Exception)
             {
-                savesState.Text = "Le serveur ne répond pas (" + ex.Message + "). Mets-le à jour depuis la page Serveur.";
-                savesState.ForeColor = Danger;
+                wait.Title.Text = "Le serveur doit être mis à jour";
+                wait.Sub.Text = "Dans Serveur.";
+                wait.Sub.Visible = true;
+                return;
             }
+            if (current != 1) return;
+            if (consoles.Count == 0) { wait.Title.Text = "Aucune console reliée"; return; }
+            if (chosen == null || !consoles.Any(c => (string)c["name"] == chosen)) chosen = (string)consoles[0]["name"];
+            await ShowConsoleSaves();
         }
 
-        string Selected { get { return consoleList.SelectedIndex >= 0 ? consoles[consoleList.SelectedIndex]["name"].ToString() : null; } }
-
-        async Task LoadFiles()
+        async Task ShowConsoleSaves()
         {
-            var name = Selected;
-            if (name == null) return;
-            removeKeyBtn.Enabled = (bool)consoles[consoleList.SelectedIndex]["linked"];
-            try
+            Dictionary<string, object> files;
+            try { files = (Dictionary<string, object>)await api.Get("/api/consoles/" + Api.Enc(chosen) + "/files"); }
+            catch (Exception) { return; }
+            if (current != 1) return;
+            var profiles = (Dictionary<string, object>)files["profiles"];
+            var me = consoles.First(c => (string)c["name"] == chosen);
+            page.SuspendLayout();
+            page.Controls.Clear();
+
+            if (consoles.Count > 1)
             {
-                var files = (Dictionary<string, object>)await api.Get("/api/consoles/" + Api.Enc(name) + "/files");
-                profiles = (Dictionary<string, object>)files["profiles"];
-                savesList.Items.Clear();
-                foreach (Dictionary<string, object> s in (object[])files["saves"])
-                {
-                    if (s["name"].ToString().EndsWith(".png")) continue;      // a save's picture
-                    var d = Describe(s["name"].ToString());
-                    var it = new ListViewItem(new[] { ProfileName(s["profile"].ToString()), d[0], d[1], Date(s["mtime"]), FileSize(s["size"]), s["previous"] != null ? "Oui" : "" });
-                    it.Tag = s["path"].ToString();
-                    savesList.Items.Add(it);
-                }
-                deletedList.Items.Clear();
-                foreach (Dictionary<string, object> s in (object[])files["deleted"])
-                {
-                    if (s["name"].ToString().EndsWith(".png")) continue;
-                    var d = Describe(s["name"].ToString());
-                    var it = new ListViewItem(new[] { ProfileName(s["profile"].ToString()), d[0], d[1], Stamp(s["deleted"].ToString()), FileSize(s["size"]) });
-                    it.Tag = s["path"].ToString();
-                    deletedList.Items.Add(it);
-                }
+                var pick = new Segmented { Margin = new Padding(0, 0, 0, Look.S(18)) };
+                pick.Items.AddRange(consoles.Select(c => (string)c["name"]));
+                pick.Selected = consoles.FindIndex(c => (string)c["name"] == chosen);
+                pick.Fit();
+                pick.Picked += async i => { chosen = (string)consoles[i]["name"]; await ShowConsoleSaves(); };
+                page.Controls.Add(pick);
             }
-            catch (Exception ex) { savesState.Text = ex.Message; savesState.ForeColor = Danger; }
+            else page.Controls.Add(Heading(chosen.ToUpperInvariant()));
+
+            var saves = ((object[])files["saves"]).Cast<Dictionary<string, object>>().Where(s => !((string)s["name"]).EndsWith(".png")).ToList();
+            if (saves.Count == 0) AddCard(new Row(W, "Aucune sauvegarde", null));
+            else AddCard(saves.Select(s =>
+            {
+                var d = Describe((string)s["name"]);
+                var row = new Row(W, d[0], ProfileName(profiles, (string)s["profile"]) + " · " + When(s["mtime"]) + (d[1].Length > 0 ? " · " + d[1] : ""));
+                var get = new Pill("Télécharger", PillKind.Quiet, true);
+                get.Click += async (o, e) => await Download("saves", (string)s["path"]);
+                row.Right.Controls.Add(get);
+                if (s["previous"] != null)
+                {
+                    var before = new Pill("Version d'avant", PillKind.Quiet, true);
+                    before.Click += async (o, e) => await Download("previous", (string)s["path"]);
+                    row.Right.Controls.Add(before);
+                }
+                return row;
+            }).ToArray());
+
+            var deleted = ((object[])files["deleted"]).Cast<Dictionary<string, object>>().Where(s => !((string)s["name"]).EndsWith(".png")).ToList();
+            if (deleted.Count > 0)
+            {
+                page.Controls.Add(Heading("SUPPRIMÉES SUR LA CONSOLE"));
+                AddCard(deleted.Select(s =>
+                {
+                    var d = Describe((string)s["name"]);
+                    var row = new Row(W, d[0], ProfileName(profiles, (string)s["profile"]) + " · supprimée le " + Stamp((string)s["deleted"]));
+                    var back = new Pill("Remettre", PillKind.Quiet, true);
+                    back.Click += async (o, e) =>
+                    {
+                        try { await api.Post("/api/consoles/" + Api.Enc(chosen) + "/undelete", new Dictionary<string, object> { { "path", s["path"] } }); }
+                        catch (Exception ex) { MessageBox.Show(this, ex.Message, "maOS Serveur"); }
+                        await ShowConsoleSaves();
+                    };
+                    row.Right.Controls.Add(back);
+                    return row;
+                }).ToArray());
+            }
+
+            if ((bool)me["linked"])
+            {
+                var remove = new Pill("Retirer cette console", PillKind.Danger, true) { Margin = new Padding(0, Look.S(4), 0, 0) };
+                remove.Click += async (o, e) =>
+                {
+                    if (MessageBox.Show(this, "Retirer « " + chosen + " » ? Elle ne pourra plus sauvegarder.\nSes sauvegardes restent sur le serveur.",
+                            "maOS Serveur", MessageBoxButtons.OKCancel) != DialogResult.OK) return;
+                    try { await api.Delete("/api/consoles/" + Api.Enc(chosen)); } catch (Exception ex) { MessageBox.Show(this, ex.Message, "maOS Serveur"); }
+                    ShowTab(1);
+                };
+                page.Controls.Add(remove);
+            }
+            else page.Controls.Add(new Label { Text = "Cette console a été retirée.", ForeColor = Look.Text2, AutoSize = true, Margin = new Padding(Look.S(4), 0, 0, 0) });
+            page.ResumeLayout();
         }
 
-        string ProfileName(string id)
+        async Task Download(string area, string path)
+        {
+            var dlg = new SaveFileDialog { FileName = path.Split('/').Last() };
+            if (dlg.ShowDialog(this) != DialogResult.OK) return;
+            try { File.WriteAllBytes(dlg.FileName, await api.Download("/api/consoles/" + Api.Enc(chosen) + "/download/" + area + "/" + Api.EncPath(path))); }
+            catch (Exception ex) { MessageBox.Show(this, ex.Message, "maOS Serveur"); }
+        }
+
+        static string ProfileName(Dictionary<string, object> profiles, string id)
         {
             object p;
-            if (profiles.TryGetValue(id, out p))
-            {
-                var d = p as Dictionary<string, object>;
-                if (d != null && d.ContainsKey("name")) return d["name"].ToString();
-            }
-            return id == "admin" ? "Admin" : id;
+            var d = profiles.TryGetValue(id, out p) ? p as Dictionary<string, object> : null;
+            return d != null && d.ContainsKey("name") ? d["name"].ToString() : id == "admin" ? "Admin" : id;
         }
 
-        // "Tetris.srm": the game and the kind of save (same names as on the console).
+        // "tobu.state": the game ("Tobu") and the kind of save; the game's own save says nothing more.
         static string[] Describe(string name)
         {
             var m = Regex.Match(name, @"^(.+)\.srm$");
-            if (m.Success) return new[] { m.Groups[1].Value, "Sauvegarde du jeu" };
+            if (m.Success) return new[] { Pretty(m.Groups[1].Value), "" };
             m = Regex.Match(name, @"^(.+)\.state(\d*|\.auto)$");
-            if (m.Success) return new[] { m.Groups[1].Value, "Sauvegarde rapide" + (m.Groups[2].Value == ".auto" ? " auto" : m.Groups[2].Value.Length > 0 ? " n° " + m.Groups[2].Value : "") };
+            if (m.Success) return new[] { Pretty(m.Groups[1].Value), "sauvegarde rapide" };
             return new[] { name, "" };
         }
-        static string Date(object ms)
+        static string Pretty(string s)
         {
-            return DateTimeOffset.FromUnixTimeMilliseconds(Convert.ToInt64(ms)).LocalDateTime.ToString("d MMM yyyy HH:mm", new System.Globalization.CultureInfo("fr-FR"));
+            s = s.Replace('-', ' ').Replace('_', ' ');
+            return s.Length > 0 ? char.ToUpper(s[0]) + s.Substring(1) : s;
+        }
+        static string When(object ms)
+        {
+            var d = DateTimeOffset.FromUnixTimeMilliseconds(Convert.ToInt64(ms)).LocalDateTime;
+            if (d.Date == DateTime.Today) return "aujourd'hui " + d.ToString("HH:mm");
+            if (d.Date == DateTime.Today.AddDays(-1)) return "hier " + d.ToString("HH:mm");
+            return d.ToString(d.Year == DateTime.Today.Year ? "d MMM HH:mm" : "d MMM yyyy", Fr);
         }
         static string Stamp(string s)
         {
             DateTime d;
-            return DateTime.TryParseExact(s, "yyyyMMdd-HHmmss", null, System.Globalization.DateTimeStyles.None, out d)
-                ? d.ToString("d MMM yyyy HH:mm", new System.Globalization.CultureInfo("fr-FR")) : s;
-        }
-        static string FileSize(object o)
-        {
-            long b = Convert.ToInt64(o);
-            return b < 1024 ? b + " o" : b < 1048576 ? (b / 1024) + " Ko" : (b / 1048576.0).ToString("0.0") + " Mo";
+            return DateTime.TryParseExact(s, "yyyyMMdd-HHmmss", null, System.Globalization.DateTimeStyles.None, out d) ? d.ToString("d MMM", Fr) : s;
         }
 
-        async Task DownloadSelected(ListView list, string area)
+        // -------------------------------------------------------- Serveur ----
+
+        void BuildServer()
         {
-            if (list.SelectedItems.Count == 0 || Selected == null) return;
-            var path = list.SelectedItems[0].Tag.ToString();
-            if (area == "previous" && list.SelectedItems[0].SubItems[5].Text == "") { MessageBox.Show(this, "Pas de version précédente pour celle-ci."); return; }
-            var dlg = new SaveFileDialog { FileName = path.Split('/').Last() };
-            if (dlg.ShowDialog(this) != DialogResult.OK) return;
-            try
+            var url = new Field(Look.S(320), "https://maos.exemple.fr") { Text = settings.Url };
+            var ssh = new Field(Look.S(320), "maos-vps ou moi@1.2.3.4") { Text = settings.Ssh };
+            var urlRow = new Row(W, "Adresse", null);
+            urlRow.Right.Controls.Add(url);
+            var sshRow = new Row(W, "Connexion SSH", null);
+            sshRow.Right.Controls.Add(ssh);
+            AddCard(urlRow, sshRow);
+            var save = new Pill("Enregistrer", PillKind.Primary, false) { Margin = new Padding(0, 0, 0, Look.S(14)) };
+            page.Controls.Add(save);
+            var msg = Message();
+            page.Controls.Add(msg);
+
+            var status = new Row(W, "Serveur maOS", "…");
+            var statusCard = AddCard(status);
+            statusCard.Visible = Configured;
+
+            save.Click += (s, e) =>
             {
-                File.WriteAllBytes(dlg.FileName, await api.Download("/api/consoles/" + Api.Enc(Selected) + "/download/" + area + "/" + Api.EncPath(path)));
-            }
-            catch (Exception ex) { MessageBox.Show(this, ex.Message, "maOS Serveur"); }
+                var u = url.Text.Trim().TrimEnd('/');
+                var h = ssh.Text.Trim();
+                if (!Regex.IsMatch(u, @"^https://[A-Za-z0-9.-]+(:\d+)?$")) { Say(msg, "L'adresse commence par https://", true); return; }
+                if (!SshTarget.IsMatch(h)) { Say(msg, "Connexion SSH : comme maos-vps ou moi@1.2.3.4", true); return; }
+                settings.Url = u;
+                settings.Ssh = h;
+                settings.Save();
+                tunnel.Dispose();
+                Say(msg, "Enregistré.", false);
+                statusCard.Visible = true;
+                var t = CheckServer(status, msg);
+            };
+            if (Configured) { var t = CheckServer(status, msg); }
         }
 
-        async Task Undelete()
+        async Task CheckServer(Row status, Label msg)
         {
-            if (deletedList.SelectedItems.Count == 0 || Selected == null) return;
-            try
+            status.Sub.Text = "Vérification…";
+            status.Sub.ForeColor = Look.Text2;
+            status.Right.Controls.Clear();
+            var r = await Shell.Ssh(settings.Ssh, "systemctl is-active maos-server; test -f /opt/maos-server/maos-server.py && echo installed; grep -m1 '^VERSION' /opt/maos-server/maos-server.py");
+            if (current != 2) return;
+            if (r.Code == 255) { status.Sub.Text = "Injoignable"; status.Sub.ForeColor = Look.DangerText; return; }
+            bool installed = r.Out.Contains("installed"), active = r.Out.StartsWith("active");
+            var m = Regex.Match(r.Out, @"VERSION = (\d+)");
+            int have = m.Success ? int.Parse(m.Groups[1].Value) : 1, mine = AppServerVersion();   // the first server had no number
+            Pill act = null;
+            Field domain = null;
+            if (!installed)
             {
-                await api.Post("/api/consoles/" + Api.Enc(Selected) + "/undelete", new Dictionary<string, object> { { "path", deletedList.SelectedItems[0].Tag.ToString() } });
-                await LoadFiles();
+                status.Sub.Text = "Pas installé";
+                act = new Pill("Installer", PillKind.Primary, true);
+                domain = new Field(Look.S(220), "domaine (si besoin)");
             }
-            catch (Exception ex) { MessageBox.Show(this, ex.Message, "maOS Serveur"); }
-        }
-
-        async Task RemoveKey()
-        {
-            var name = Selected;
-            if (name == null) return;
-            if (MessageBox.Show(this, "Retirer la clé de " + name + " ? Elle ne pourra plus sauvegarder ni récupérer. Ses sauvegardes restent sur le serveur.",
-                    "maOS Serveur", MessageBoxButtons.OKCancel, MessageBoxIcon.Warning) != DialogResult.OK) return;
-            try { await api.Delete("/api/consoles/" + Api.Enc(name)); RefreshConsoles(); }
-            catch (Exception ex) { MessageBox.Show(this, ex.Message, "maOS Serveur"); }
-        }
-
-        // ------------------------------------------------------- Serveur ----
-
-        TextBox sshBox, urlBox, domainBox, log;
-        Label serverState;
-
-        Panel BuildServerPage()
-        {
-            var page = new Panel { Dock = DockStyle.Fill };
-            var col = Column();
-            col.Controls.Add(Title("Serveur"));
-            col.Controls.Add(new Label { Text = "Accès SSH (un Host de ~/.ssh/config, ou utilisateur@adresse)", AutoSize = true, ForeColor = Text2 });
-            sshBox = new TextBox { Width = 360, Text = settings.Ssh, Margin = new Padding(0, 4, 0, 10) };
-            col.Controls.Add(sshBox);
-            col.Controls.Add(new Label { Text = "Adresse pour les consoles (https://…)", AutoSize = true, ForeColor = Text2 });
-            urlBox = new TextBox { Width = 360, Text = settings.Url, Margin = new Padding(0, 4, 0, 10) };
-            col.Controls.Add(urlBox);
-            var save = Btn("Enregistrer", true);
-            save.Click += (s, e) => SaveSettings();
-            col.Controls.Add(save);
-            serverState = new Label { AutoSize = true, MaximumSize = new Size(700, 0), Margin = new Padding(0, 16, 0, 8), Font = new Font("Segoe UI Semibold", 10.5f) };
-            col.Controls.Add(serverState);
-            col.Controls.Add(Note("Installer ou mettre à jour copie le serveur maOS (inclus dans cette appli) sur la machine et le redémarre. " +
-                "Le domaine n'est utile qu'à la première installation, si Caddy n'y est pas encore : il obtient alors le certificat HTTPS.", 700));
-            var line = Line();
-            line.Controls.Add(new Label { Text = "Domaine (facultatif)", AutoSize = true, ForeColor = Text2, Margin = new Padding(0, 12, 8, 0) });
-            domainBox = new TextBox { Width = 260, Margin = new Padding(0, 8, 10, 0) };
-            line.Controls.Add(domainBox);
-            var install = Btn("Installer / mettre à jour", true);
-            install.Click += async (s, e) => await InstallServer();
-            line.Controls.Add(install);
-            col.Controls.Add(line);
-            log = new TextBox { Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, Width = 700, Height = 160, Font = new Font("Consolas", 9f), BackColor = Surface, Margin = new Padding(0, 8, 0, 0) };
-            col.Controls.Add(log);
-            page.Controls.Add(col);
-            return page;
-        }
-
-        void SaveSettings()
-        {
-            var ssh = sshBox.Text.Trim();
-            var url = urlBox.Text.Trim().TrimEnd('/');
-            if (!SshTarget.IsMatch(ssh)) { Say(serverState, "Accès SSH : un nom comme maos-vps ou utilisateur@1.2.3.4.", true); return; }
-            if (!Regex.IsMatch(url, @"^https://[A-Za-z0-9.-]+(:\d+)?$")) { Say(serverState, "Adresse : https://… (ex. https://maos.exemple.fr).", true); return; }
-            settings.Ssh = ssh;
-            settings.Url = url;
-            settings.Save();
-            tunnel.Dispose();
-            RefreshServer();
+            else if (have < mine) { status.Sub.Text = "Une mise à jour est prête"; act = new Pill("Mettre à jour", PillKind.Primary, true); }
+            else if (!active) { status.Sub.Text = "Arrêté"; act = new Pill("Redémarrer", PillKind.Primary, true); }
+            else { status.Sub.Text = "À jour"; status.Sub.ForeColor = Look.Ok; }
+            if (act != null)
+            {
+                status.Right.Controls.Add(act);
+                if (domain != null) status.Right.Controls.Add(domain);
+                act.Click += async (s, e) =>
+                {
+                    act.Enabled = false;
+                    status.Sub.Text = "Installation…";
+                    var err = await Install(domain != null ? domain.Text.Trim() : "");
+                    if (err != null) Say(msg, err, true); else msg.Text = "";
+                    await CheckServer(status, msg);
+                };
+            }
+            status.PerformLayout();
         }
 
         static int AppServerVersion()
@@ -727,27 +970,10 @@ namespace Maos
             using (var r = new StreamReader(s)) return r.ReadToEnd();
         }
 
-        async void RefreshServer()
+        /// <summary>Copies the server (inside this app) and runs its installer; null when it worked.</summary>
+        async Task<string> Install(string domain)
         {
-            if (string.IsNullOrEmpty(settings.Ssh)) { Say(serverState, "Indique comment joindre le serveur, puis Enregistrer.", false); return; }
-            Say(serverState, "Connexion à " + settings.Ssh + "…", false);
-            var r = await Shell.Ssh(settings.Ssh, "systemctl is-active maos-server; test -f /opt/maos-server/maos-server.py && echo installed; grep -m1 '^VERSION' /opt/maos-server/maos-server.py");
-            if (r.Code == 255) { Say(serverState, "Injoignable : " + r.Message, true); return; }
-            var active = r.Out.StartsWith("active");
-            var m = Regex.Match(r.Out, @"VERSION = (\d+)");
-            bool installed = r.Out.Contains("installed");
-            int have = m.Success ? int.Parse(m.Groups[1].Value) : 1, mine = AppServerVersion();   // the first server had no number
-            Say(serverState, !installed ?"Le serveur maOS n'est pas installé sur " + settings.Ssh + "."
-                : (active ? "Le serveur maOS tourne" : "Le serveur maOS est arrêté") + " (version " + have + ")" +
-                  (have < mine ? " : la version " + mine + " est disponible, mets-le à jour." : ", à jour."), !active || have < mine);
-        }
-
-        async Task InstallServer()
-        {
-            if (string.IsNullOrEmpty(settings.Ssh)) { Say(serverState, "Enregistre d'abord l'accès SSH.", true); return; }
-            var domain = domainBox.Text.Trim();
-            if (domain.Length > 0 && !Regex.IsMatch(domain, @"^[A-Za-z0-9.-]+$")) { Say(serverState, "Domaine : comme maos.exemple.fr.", true); return; }
-            log.Text = "";
+            if (domain.Length > 0 && !Regex.IsMatch(domain, @"^[A-Za-z0-9.-]+$")) return "Domaine : comme maos.exemple.fr";
             var dir = Path.Combine(Path.GetTempPath(), "maos-server-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(dir);
             try
@@ -758,25 +984,17 @@ namespace Maos
                     File.WriteAllText(f, Resource(n).Replace("\r\n", "\n"), new UTF8Encoding(false));
                     return f;
                 }).ToList();
-                Log("Copie du serveur vers " + settings.Ssh + "…");
                 var mk = await Shell.Ssh(settings.Ssh, "mkdir -p maos-server");
-                if (!mk.Ok) { Log(mk.Message); return; }
+                if (!mk.Ok) return "Le serveur ne répond pas.";
                 var cp = await Shell.Scp(settings.Ssh, files, "maos-server");
-                if (!cp.Ok) { Log(cp.Message); return; }
-                Log("Installation…");
+                if (!cp.Ok) return "Copie impossible : " + cp.Message;
                 var inst = await Shell.Ssh(settings.Ssh, "cd maos-server && sudo -n sh install.sh " + domain);
-                Log(inst.Out.Trim());
-                if (!inst.Ok) Log(inst.Err.Contains("password") ? "sudo demande un mot de passe : lance install.sh toi-même sur le serveur." : inst.Message);
-                else Log("Fait.");
                 tunnel.Dispose();
-                RefreshServer();
+                if (inst.Ok) return null;
+                return inst.Err.Contains("password") ? "Le compte du serveur doit pouvoir utiliser sudo sans mot de passe."
+                    : "L'installation a échoué : " + inst.Message;
             }
             finally { try { Directory.Delete(dir, true); } catch (Exception) { } }
-        }
-
-        void Log(string line)
-        {
-            log.AppendText(line.Replace("\n", "\r\n") + "\r\n");
         }
     }
 }

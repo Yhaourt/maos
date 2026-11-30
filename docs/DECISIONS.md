@@ -4,6 +4,22 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-11-30 — maOS Serveur looks like maOS, and says little
+
+**Decided:** the PC app is drawn like the console: brand.css colours, the
+logo in its corner and as its icon (made by build.ps1 from
+ic_launcher.xml's shapes), white rounded cards with hairlines, pill
+buttons, a segmented control for its three parts (Console, Sauvegardes,
+Serveur). Segoe UI stands in for Inter (Windows Forms cannot load the
+woff2 files). Words cut to the minimum: no explanations under fields, a
+state in two or three words ("Branche la console", "À jour"). The
+console is found by itself (no "Actualiser"); its name is typed freely
+and made valid ("Salon de Léa" → salon-de-lea); the server page shows one
+action only when one is needed (Installer, Mettre à jour, Redémarrer).
+Sharp on scaled screens (DPI aware), centred above the taskbar.
+**Why:** the owner wants it to look like maOS and to be very simple for
+people who know little about computers.
+
 ## 2026-11-30 — maOS Serveur, a PC app for the server
 
 **Decided** (server version 2): one Windows app, `maOS-Serveur.exe`
