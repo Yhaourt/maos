@@ -4,6 +4,16 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-11-30 — Elon off the console; custom apps to be made like games
+
+**Decided:** the Elon web app is removed from the family console's
+`console/config.json`. Custom apps like Elon will get one harmonised way to
+be made and added (next piece of work), as games now have their package.
+**Also:** `tools/games.ps1` sends `console/config.json` to the console (it
+was lost when the phone moved to crDroid, so names and box art crops were
+missing), and reloads maOS's page instead of a force-stop that never reached
+it.
+
 ## 2026-11-30 — Box art, game packages, and a Bibliothèque in two columns
 
 **Decided:**

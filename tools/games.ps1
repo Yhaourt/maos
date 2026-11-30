@@ -14,7 +14,8 @@
 #
 #   powershell -ExecutionPolicy Bypass -File tools/games.ps1
 #       checks the names, then copies games/*.mgame, roms/ and art/ into
-#       maOS's own folder on the console (Android/data/com.maos.launcher/files)
+#       maOS's own folder on the console (Android/data/com.maos.launcher/files),
+#       with console/config.json
 #   powershell -ExecutionPolicy Bypass -File tools/games.ps1 -Rename "Legend of Zelda, The (Europe).nes" -Id zelda
 #       renames a file dropped in roms/ (or art/) to the rule (zelda.nes); a
 #       .zip holding one game is extracted under that name, then deleted
@@ -77,7 +78,7 @@ if ($bad) {
 }
 
 # Then the console: packages (opened by maOS into roms/, art/, info/) and
-# loose files go to maOS's folder.
+# loose files go to maOS's folder, with this console's config.json.
 & adb get-state 2>$null | Out-Null
 if ($LASTEXITCODE -ne 0) { throw 'No console over USB (adb devices)' }
 $copies = @(
@@ -94,7 +95,13 @@ foreach ($c in $copies) {
     Write-Host "  $($c.local)/$($file.Name)" -ForegroundColor Green
   }
 }
+# This console's configuration (names, crops of the box art), see README.
+$config = Join-Path $root 'console/config.json'
+if (Test-Path -LiteralPath $config) {
+  & adb push $config "$maos/config.json" | Out-Null
+  Write-Host '  console/config.json' -ForegroundColor Green
+}
 # maOS lists (and opens) its games when its page loads: reload it (a
 # force-stop does not reach maOS, kept running as the console's owner).
-& adb shell am start -n com.maos.launcher/.MainActivity --ez maos_reload true 2>&1 | Out-Null
+& cmd /c "adb shell am start -n com.maos.launcher/.MainActivity --ez maos_reload true >nul 2>nul"   # adb warns that maOS is already running: expected
 Write-Host "  Games copied to the console; maOS reloaded." -ForegroundColor Green
