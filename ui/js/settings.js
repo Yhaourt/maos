@@ -117,12 +117,17 @@
             }).join('')
           : '<div class="row"><span class="row-value">Aucune manette associée</span></div>') +
         (c.searching
-          ? '<div class="row"><span class="save-info">Recherche…<small>Maintiens Share et PS (DualShock 4) ou Create et PS (DualSense) jusqu\'à ce que la lumière clignote</small></span></div>' +
-            found.map(function (f) {
-              return '<div class="row row-button" data-action="pad-pair" data-address="' + M.esc(f.address) + '"><span>' + M.esc(f.name) + '</span>' +
+          ? '<div class="row"><span class="save-info">Recherche…<small>Maintiens Share et PS (DualShock 4) ou Create et PS (DualSense) jusqu\'à ce que la lumière clignote</small></span></div>'
+          : '') +
+        // Found controllers stay listed after the search, so a pairing can finish.
+        found.map(function (f) {
+          return f.pairing
+            ? '<div class="row"><span class="save-info">' + M.esc(f.name) + '<small>Accepte l\'association dans la fenêtre qui s\'ouvre</small></span>' +
+                '<span class="row-value">Association…</span></div>'
+            : '<div class="row row-button" data-action="pad-pair" data-address="' + M.esc(f.address) + '"><span>' + M.esc(f.name) + '</span>' +
                 '<span class="row-value">Associer</span></div>';
-            }).join('')
-          : '<button class="pill-btn" data-action="pad-search">Associer une manette</button>');
+        }).join('') +
+        (c.searching ? '' : '<button class="pill-btn" data-action="pad-search">Associer une manette</button>');
     } },
     { id: 'updates', label: 'Système', render: function () {
       var limit = rooted() && bridge.getChargeLimit ? bridge.getChargeLimit() : -1;
@@ -450,11 +455,11 @@
     },
     'pad-pair': function (row) {
       M.sfx.select();
-      row.querySelector('.row-value').textContent = 'Association…';
       if (!bridge.pairController(window.maosKey, row.getAttribute('data-address'))) {
         M.haptic(30);
         M.showToast('<span>L\'association n\'a pas marché, réessaie</span>');
       }
+      showSection('controllers');                // "Association…", and what to do
     },
     'pad-forget': function (btn) {
       if (!btn.classList.contains('confirm')) {   // a second tap forgets it

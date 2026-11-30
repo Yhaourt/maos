@@ -50,8 +50,8 @@ final class Controllers {
             } else if (BluetoothDevice.ACTION_BOND_STATE_CHANGED.equals(a) && d != null) {
                 int s = i.getIntExtra(BluetoothDevice.EXTRA_BOND_STATE, BluetoothDevice.BOND_NONE);
                 int before = i.getIntExtra(BluetoothDevice.EXTRA_PREVIOUS_BOND_STATE, BluetoothDevice.BOND_NONE);
-                if (s == BluetoothDevice.BOND_BONDED) { found.remove(d.getAddress()); event("paired"); }
-                else if (s == BluetoothDevice.BOND_NONE && before == BluetoothDevice.BOND_BONDING) event("failed");
+                if (s == BluetoothDevice.BOND_BONDED) { found.remove(d.getAddress()); endPairing(); event("paired"); }
+                else if (s == BluetoothDevice.BOND_NONE && before == BluetoothDevice.BOND_BONDING) { endPairing(); event("failed"); }
                 else event("changed");
             } else if (BluetoothAdapter.ACTION_DISCOVERY_FINISHED.equals(a) && searching) {
                 searching = false;
@@ -63,8 +63,22 @@ final class Controllers {
         }
     };
 
-    Controllers(Context ctx, Listener listener) {
+    /** Lets Android's pairing confirmation window through the kiosk (Kiosk). */
+    interface Gate { void allow(boolean on); }
+    private final Gate gate;
+    private String pairing;                            // address being paired, or null
+    private final Runnable pairingTimeout = this::endPairing;
+
+    private void endPairing() {
+        handler.removeCallbacks(pairingTimeout);
+        if (pairing == null) return;
+        pairing = null;
+        gate.allow(false);
+    }
+
+    Controllers(Context ctx, Gate gate, Listener listener) {
         this.ctx = ctx;
+        this.gate = gate;
         this.listener = listener;
         IntentFilter f = new IntentFilter(BluetoothDevice.ACTION_FOUND);
         f.addAction(BluetoothDevice.ACTION_BOND_STATE_CHANGED);
@@ -104,7 +118,9 @@ final class Controllers {
             }
             o.put("paired", paired);
             JSONArray f = new JSONArray();
-            for (BluetoothDevice d : found.values()) f.put(new JSONObject().put("name", name(d)).put("address", d.getAddress()));
+            for (BluetoothDevice d : found.values()) {
+                f.put(new JSONObject().put("name", name(d)).put("address", d.getAddress()).put("pairing", d.getAddress().equals(pairing)));
+            }
             o.put("found", f);
         } catch (Exception e) {
             Log.w("maOS", "controllers: " + e);
@@ -156,7 +172,15 @@ final class Controllers {
         if (d == null) return false;
         BluetoothAdapter a = adapter();
         if (a != null) a.cancelDiscovery();
-        return d.createBond();
+        // Android will ask to confirm in its own window: let it through the
+        // kiosk for this pairing (60 s at most).
+        pairing = address;
+        gate.allow(true);
+        handler.removeCallbacks(pairingTimeout);
+        handler.postDelayed(pairingTimeout, 60000);
+        if (d.createBond()) return true;
+        endPairing();
+        return false;
     }
 
     /** Forget a paired controller (Android's hidden removeBond). */

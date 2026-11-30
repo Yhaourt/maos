@@ -208,7 +208,7 @@ public class MainActivity extends Activity {
                 "window.maosDownloadEvent && window.maosDownloadEvent(" + JSONObject.quote(json) + ")", null)));
         // Controllers: pairing events and controllers coming and going go to
         // the UI as window.maosControllerEvent(json).
-        controllers = new Controllers(this, this::controllerEvent);
+        controllers = new Controllers(this, on -> runOnUiThread(() -> kiosk.allowPairingDialog(on)), this::controllerEvent);
         ((android.hardware.input.InputManager) getSystemService(Context.INPUT_SERVICE)).registerInputDeviceListener(padListener, handler);
 
         web.loadUrl(uiUrl());

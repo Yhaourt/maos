@@ -43,6 +43,19 @@ class Kiosk {
         return am != null && am.getLockTaskModeState() != ActivityManager.LOCK_TASK_MODE_NONE;
     }
 
+    /**
+     * Pairing a Bluetooth controller (Controllers): Android asks the player to
+     * confirm in a window of its Settings app (BluetoothPairingDialog), which
+     * the kiosk would block, so the pairing would fail. While a pairing runs,
+     * that app may show; then the kiosk holds maOS only again (apply() also
+     * does it whenever maOS comes back to the front).
+     */
+    void allowPairingDialog(boolean on) {
+        if (!isOwner() || paused) return;
+        String pkg = activity.getPackageName();
+        dpm.setLockTaskPackages(admin, on ? new String[] { pkg, "com.android.settings" } : new String[] { pkg });
+    }
+
     /** Called whenever maOS comes to the front. */
     void apply() {
         if (!isOwner() || paused) return;
