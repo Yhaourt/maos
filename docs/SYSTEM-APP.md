@@ -62,10 +62,12 @@ first), restart. Check after the restart: `adb shell dumpsys package
 com.maos.launcher` shows `flags=[ SYSTEM ... UPDATED_SYSTEM_APP ]`,
 `PRIVILEGED` and `android.permission.BLUETOOTH_PRIVILEGED: granted=true`;
 maOS starts, still device owner (`adb shell dpm list-owners`); Paramètres ›
-Système says "Accès root: Actif"; pairing a controller shows no window.
+Système says "Accès root: Actif"; pairing a controller shows no window
+(log: "controllers: pairing confirmed by maOS").
 
 Installed on the family console on 2026-11-30 (shell 0.4.44): checked after
-the restart as above (root after the SELinux fix).
+the restart as above (root after the SELinux fix); a DualSense paired with
+no window.
 
 ## Going back
 
