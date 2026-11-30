@@ -23,7 +23,7 @@
     if (M.isUnlockPadOpen()) return $('profiles');   // the admin's code, over the lock screen
     if (!$('sleep').hidden) return $('sleep');
     if (M.isAppOpen()) return null;     // an app's own page: only back and home
-    var pages = ['profiles', 'library', 'cast', 'settings'];   // the one opened last is on top
+    var pages = ['profiles', 'saves', 'library', 'cast', 'settings'];   // the one opened last is on top
     for (var i = 0; i < pages.length; i++) { if (open($(pages[i]))) return $(pages[i]); }
     return $('home');
   }

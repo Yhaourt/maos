@@ -154,12 +154,24 @@
     if (bytes < 1024 * 1024) return Math.round(bytes / 1024) + ' Ko';
     return (bytes / 1024 / 1024).toFixed(1).replace('.', ',') + ' Mo';
   }
-  function savesBlock(app) {
-    if (app.open !== 'game' || !M.isInstalled(app.id)) return '';
-    var saves = savesOf(app);
-    if (saves === null) return '';
-    return '<div class="lib-saves">' +
-      '<h2 class="section-title">Sauvegardes de ' + M.esc(M.currentProfile().name) + '</h2>' +
+  // The Sauvegardes page of one game: its saves for the profile playing now,
+  // each can be deleted (a second tap confirms). Opened from the round button
+  // of the game's panel; Retour goes back to the Bibliothèque.
+  var savesPage = $('saves');
+  var savesContent = $('saves-content');
+  var savesGame = null;
+
+  function renderSaves() {
+    var app = savesGame;
+    var saves = savesOf(app) || [];
+    $('saves-title').textContent = 'Sauvegardes';
+    savesContent.innerHTML =
+      '<div class="saves-head">' + cover(app, 'saves-cover') +
+        '<div><small class="detail-cat">' + M.esc(app.category || '') + '</small>' +
+        '<h2 class="saves-name">' + M.esc(app.name) + '</h2>' +
+        '<span class="saves-who">' + M.avatar(M.currentProfile(), 'small') + M.esc(M.currentProfile().name) + '</span></div>' +
+      '</div>' +
+      '<div class="saves-list">' +
       (saves.length
         ? saves.map(function (s) {
             return '<div class="row"><span class="save-info">' + saveLabel(s) +
@@ -169,6 +181,30 @@
         : '<div class="row"><span class="row-value">Aucune sauvegarde pour l\'instant</span></div>') +
       '</div>';
   }
+
+  function openSaves(app, from) {
+    savesGame = app;
+    renderSaves();
+    M.origin = from;                   // grows from the round button
+    M.openPage(savesPage);
+  }
+  M.isSavesOpen = function () { return !savesPage.hidden; };
+  M.closeSaves = function () { M.closePage(savesPage); };
+  M.setupBackButton('saves-back', M.closeSaves);
+
+  savesContent.addEventListener('click', function (e) {
+    var del = e.target.closest('[data-delete-save]');
+    if (!del) return;
+    if (confirmFirst(del)) return;
+    if (!bridge.deleteSave(window.maosKey, M.currentProfile().id, del.getAttribute('data-delete-save'))) {
+      M.haptic(30);
+      M.showToast('<span>Impossible de supprimer cette sauvegarde</span>');
+      return;
+    }
+    M.sfx.back();
+    M.haptic(15);
+    renderSaves();
+  });
 
   // ----------------------------------------------------------- Rendering ----
 
@@ -199,15 +235,18 @@
     return value ? '<span>' + label + '<b>' + M.esc(String(value)) + '</b></span>' : '';
   }
 
-  // The panel: the game in focus. Its cover, console and name, the button to
-  // play or install it, its year and players, its pictures, the profile's
-  // saves, uninstall. Nothing more.
+  // A floppy disk: the saves.
+  var SAVES_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round">' +
+    '<path d="M5 4h11l3 3v12a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/></svg>';
+
+  // The panel: the game in focus, whole on the screen (it never scrolls).
+  // Its cover, console, name, year and players; one button that installs it,
+  // or once installed uninstalls it; and, for an installed game, a round
+  // button for its saves (their own page). Playing: a second tap on its cover,
+  // as on the home.
   function panel(app) {
     var on = M.isInstalled(app.id);
-    var shots = (app.shots || []).map(function (f) {
-      var url = M.shotUrl(f);
-      return url ? '<img class="lib-shot" alt="" src="' + M.esc(url) + '" onerror="this.remove()">' : '';
-    }).join('');
+    var busy = installing[app.id] != null;
     var details = meta('Année', app.year) + meta('Joueurs', app.players);
     return '<div class="panel-head">' + cover(app, 'panel-cover') +
         '<div class="panel-title">' +
@@ -215,11 +254,15 @@
           '<h2 class="panel-name">' + M.esc(app.name) + '</h2>' +
         '</div>' +
       '</div>' +
-      '<div class="panel-actions">' + getButton(app, 'wide') + '</div>' +
       (details ? '<div class="panel-meta">' + details + '</div>' : '') +
-      (shots ? '<div class="lib-shots">' + shots + '</div>' : '') +
-      savesBlock(app) +
-      (on ? '<button class="pill-btn panel-uninstall" data-uninstall="' + app.id + '">Désinstaller</button>' : '');
+      '<div class="panel-actions">' +
+        (on && !busy
+          ? '<button class="get-btn wide uninstall" data-uninstall="' + app.id + '">Désinstaller</button>'
+          : getButton(app, 'wide')) +
+        (on && app.open === 'game' && bridge && bridge.listSaves
+          ? '<button class="round-btn" data-saves="' + app.id + '" aria-label="Sauvegardes">' + SAVES_ICON + '</button>'
+          : '') +
+      '</div>';
   }
 
   // Groups of the list: what is on the console (last played first, like the
@@ -300,17 +343,11 @@
       if (!confirmFirst(un)) uninstall(M.appById(un.getAttribute('data-uninstall')));
       return;
     }
-    var del = e.target.closest('[data-delete-save]');
-    if (del) {
-      if (confirmFirst(del)) return;
-      if (!bridge.deleteSave(window.maosKey, M.currentProfile().id, del.getAttribute('data-delete-save'))) {
-        M.haptic(30);
-        M.showToast('<span>Impossible de supprimer cette sauvegarde</span>');
-        return;
-      }
-      M.sfx.back();
-      M.haptic(15);
-      render(true);
+    var sv = e.target.closest('[data-saves]');
+    if (sv) {
+      M.sfx.select();
+      M.haptic(10);
+      openSaves(M.appById(sv.getAttribute('data-saves')), sv);
       return;
     }
     var c = e.target.closest('[data-select]');

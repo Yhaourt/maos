@@ -826,46 +826,69 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .lib-list::-webkit-scrollbar, .lib-panel::-webkit-scrollbar { display: none; }
 /* The game in focus: its cover ringed like a selected home tile. */
 .lib-card.selected .lib-cover { box-shadow: 0 0 0 4px var(--bg), 0 0 0 7px var(--accent), var(--tile-shadow); }
+/* The game in focus, whole on the screen: it never scrolls. Cover, console,
+   name, year and players at the top, its buttons at the bottom. */
 .lib-panel {
   flex: none;
+  display: flex;
+  flex-direction: column;
   width: calc(100vw / 3 - var(--m));
   margin: var(--s2) var(--m) var(--s4) 0;
-  padding: var(--s4);
+  padding: var(--s3) var(--s4) var(--s4);
   border-radius: var(--r-l);
   background: var(--surface);
-  overflow-x: hidden;
-  overflow-y: auto;
-  scrollbar-width: none;
+  overflow: hidden;
 }
 .lib-panel[hidden] { display: none; }
-.panel-head { display: flex; flex-direction: column; align-items: flex-start; }
-.lib-cover.panel-cover { flex: none; width: 24vh; margin-bottom: var(--s3); border-radius: var(--r-m); box-shadow: none; }
+.panel-head { display: flex; flex-direction: column; align-items: flex-start; min-height: 0; }
+.lib-cover.panel-cover { flex: none; width: 18vh; margin-bottom: var(--s2); border-radius: var(--r-m); box-shadow: none; }
 .panel-title { max-width: 100%; }
 .detail-cat { color: var(--accent); font-size: var(--fs-xs); font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
 .panel-name {
+  display: -webkit-box;
   margin: var(--s1) 0 0;
-  font-size: var(--fs-xl);
+  overflow: hidden;
+  font-size: var(--fs-l);
   font-weight: 600;
   letter-spacing: -0.02em;
-  line-height: 1.1;
+  line-height: 1.15;
   overflow-wrap: break-word;
+  -webkit-line-clamp: 2;                 /* a long name: two lines at most */
+  -webkit-box-orient: vertical;
 }
-.panel-actions { margin-top: var(--s4); }
-.panel-actions .get-btn { width: 100%; }
 /* Details two by two: the label small, the value under it. */
-.panel-meta { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s3) var(--s3); margin-top: var(--s4); }
+.panel-meta { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s2) var(--s3); margin-top: var(--s3); }
 .panel-meta span { display: flex; flex-direction: column; min-width: 0; color: var(--text-3); font-size: var(--fs-xs); }
 .panel-meta b { margin-top: 0.4vh; color: var(--text); font-size: var(--fs-s); font-weight: 500; overflow-wrap: anywhere; }
-/* Its title screen and a screenshot, side by side. */
-.lib-shots { display: flex; gap: var(--s2); margin-top: var(--s4); }
-.lib-shot { flex: 1; min-width: 0; border-radius: var(--r-s); image-rendering: pixelated; }
+/* Installer / Désinstaller, and the round saves button beside it. */
+.panel-actions { display: flex; align-items: center; gap: var(--s2); margin-top: auto; padding-top: var(--s3); }
+.panel-actions .get-btn { flex: 1; min-width: 0; }
+.get-btn.uninstall { background: var(--surface-2); color: var(--danger-text); }
+.get-btn.confirm { background: #ef5a5a; color: #fff; }   /* second tap uninstalls */
+.round-btn {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--h-btn);
+  height: var(--h-btn);
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--text);
+  transition: transform 0.2s var(--ease);
+}
+.round-btn svg { width: 45%; height: 45%; }
+.round-btn:active { transform: scale(0.94); }
 /* A row of buttons (profiles, settings). */
 .detail-actions { display: flex; align-items: center; gap: var(--s2); }
 .detail-actions .pill-btn { margin-top: 0; padding: 0 var(--s4); }
-.panel-uninstall { display: block; height: var(--h-btn-s); margin-top: var(--s4); font-size: var(--fs-s); }
-/* An installed game's saves (profile playing now), under its buttons. */
-.lib-saves { margin-top: var(--s4); }
-.lib-saves .section-title { margin-bottom: var(--s1); }
+
+/* A game's Sauvegardes page: the game and who is playing, then its saves. */
+.saves-head { display: flex; align-items: center; gap: var(--s4); margin-bottom: var(--s4); }
+.lib-cover.saves-cover { flex: none; width: 16vh; border-radius: var(--r-m); box-shadow: none; }
+.saves-name { margin: var(--s1) 0 0; font-size: var(--fs-xl); font-weight: 600; letter-spacing: -0.02em; line-height: 1.1; }
+.saves-who { display: flex; align-items: center; gap: var(--s1); margin-top: var(--s2); color: var(--text-2); font-size: var(--fs-s); }
+.saves-list { max-width: 130vh; }
 /* Nothing installed nor available (no retro games, no free games). */
 .lib-empty { margin: var(--s5) 0; text-align: center; color: var(--text-3); font-size: var(--fs-m); }
 
