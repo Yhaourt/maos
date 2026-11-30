@@ -14,7 +14,9 @@ ok / back / home / menu), and Paramètres > Manettes to pair Bluetooth
 controllers, since Android's settings are out of reach behind maOS.
 **Why:** prepares the GameSir G8 Galileo (USB-C); a DualShock 4 is the same
 kind of device for Android, so it is the test controller now. DualShock 4
-rather than 5: the phone's kernel (4.19) has no DualSense driver.
+first: the phone's kernel (4.19) has no DualSense driver; the DualSense is
+prepared too (named, pairing hint) and should work through Android's
+fallback key map, to be tested.
 
 ## 2026-11-30 — One packages/ folder; Elon is back as a package
 

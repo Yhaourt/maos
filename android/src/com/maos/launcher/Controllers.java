@@ -116,6 +116,7 @@ final class Controllers {
         String n = d.getName();
         if (n == null || n.isEmpty()) return "Manette";
         if (n.equals("Wireless Controller")) return "DualShock 4";   // what Sony's pads call themselves
+        if (n.startsWith("DualSense")) return "DualSense";          // the DualShock 5
         return n;
     }
 

@@ -117,7 +117,7 @@
             }).join('')
           : '<div class="row"><span class="row-value">Aucune manette associée</span></div>') +
         (c.searching
-          ? '<div class="row"><span class="save-info">Recherche…<small>DualShock : maintiens Share et PS jusqu\'à ce que la lumière clignote</small></span></div>' +
+          ? '<div class="row"><span class="save-info">Recherche…<small>Maintiens Share et PS (DualShock 4) ou Create et PS (DualSense) jusqu\'à ce que la lumière clignote</small></span></div>' +
             found.map(function (f) {
               return '<div class="row row-button" data-action="pad-pair" data-address="' + M.esc(f.address) + '"><span>' + M.esc(f.name) + '</span>' +
                 '<span class="row-value">Associer</span></div>';
@@ -165,8 +165,9 @@
 
   // ---------------------------------------------------------- Controllers ----
 
-  // Sony's pads call themselves "Wireless Controller".
-  function padName(n) { return n === 'Wireless Controller' ? 'DualShock 4' : n; }
+  // Sony's pads call themselves "Wireless Controller" (DualShock 4) and
+  // "DualSense Wireless Controller" (DualShock 5).
+  function padName(n) { return n === 'Wireless Controller' ? 'DualShock 4' : /^DualSense/.test(n) ? 'DualSense' : n; }
 
   // From the shell (Controllers.java): pairing steps, controllers coming and going.
   window.maosControllerEvent = function (json) {

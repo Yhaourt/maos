@@ -7,8 +7,8 @@ them all the same key codes and axes). Shell 0.4.43+, UI 0.9.50+.
 ## Pairing (Bluetooth)
 
 Paramètres > Manettes > Associer une manette: maOS switches Bluetooth on and
-looks for 30 s. DualShock 4: hold **Share + PS** until the light flashes
-white, then choose it in the list. Once paired, pressing PS later
+looks for 30 s. DualShock 4: hold **Share + PS**; DualSense (DualShock 5):
+hold **Create + PS**; until the light flashes, then choose it in the list. Once paired, pressing PS later
 reconnects it by itself. "Oublier" (two taps) unpairs it. A USB controller
 (the G8) needs nothing: plugged in, it is there.
 
@@ -16,8 +16,15 @@ The list shows the controllers connected now and the Bluetooth ones paired
 with the console. A toast says when one connects. Only external devices
 count: the Redmi's fingerprint sensor also says "joystick" to Android.
 
-The DualShock 5 is not recommended on this phone: its Linux driver
-(hid-playstation) came with kernel 5.12, the phone's is 4.19.
+The DualSense (DualShock 5) has no Linux driver on this phone
+(hid-playstation came with kernel 5.12, the phone's is 4.19), but crDroid
+ships Android's fallback key map for it
+(`/system/usr/keylayout/Vendor_054c_Product_0ce6_fallback.kl`, for the
+kernel's generic HID codes), so its buttons, sticks and triggers should
+arrive as on any pad. Not tested yet; its light, rumble and touchpad are
+not used. maOS shows the two Sony pads as "DualShock 4" and "DualSense"
+(they call themselves "Wireless Controller" and "DualSense Wireless
+Controller").
 
 ## In maOS's menus
 
