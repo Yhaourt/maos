@@ -654,12 +654,15 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 /* A choice of a few values on one row (auto sleep). */
 .segmented {
   display: flex;
+  height: var(--h-btn-s);               /* as tall as the buttons in a row */
   padding: 0.6vh;
   border-radius: var(--radius-pill);
   background: var(--surface-2);
 }
 .seg {
-  padding: var(--s1) var(--s3);
+  display: flex;
+  align-items: center;
+  padding: 0 var(--s3);
   border-radius: var(--radius-pill);
   color: var(--text-2);
   font-size: var(--fs-s);
