@@ -4,6 +4,18 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-11-30 — Bibliothèque panel without scrolling; saves on their own page
+
+**Decided** (UI 0.9.55): the panel of the game in focus never scrolls. It
+shows the cover, console, name, year and players, then one button that
+installs the game or, once installed, uninstalls it (a second tap
+confirms), and for an installed game a round button (a floppy disk) that
+opens its **Sauvegardes** page (the profile's saves, each can be deleted;
+Retour or B back to the Bibliothèque). Playing from the Bibliothèque: a
+second tap on the cover, as on the home. The title screen and screenshot
+are no longer shown in the panel.
+**Why:** the owner found a scrolling panel unclear; one place per task.
+
 ## 2026-11-30 — Safety nets for a console that updates itself
 
 **Decided** (shell 0.4.44, UI 0.9.54), after an outside review of maOS's
