@@ -4,6 +4,28 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-11-30 — crDroid replaces MIUI on the family console
+
+**Decided:** the Redmi Note 7 runs crDroid 13.1 (Android 17, based on
+LineageOS, official for lavender, maintained monthly by ganx0000, OTA updates)
+instead of MIUI; maOS on top as device owner, set up by cable (no MIUI
+restrictions any more).
+**Why:** MIUI stays underneath even when hidden: its weight, its security
+center refusing installs, its pop-ups, a frozen Android 10 and web engine 83.
+Compared: LineageOS 18.1 (Android 11, proven, kernel 4.4, no repartitioning,
+but unmaintained since February 2024, only an unofficial continuation);
+LineageOS 21/22.2 (abandoned; 22.2 reports of Novatek touchscreens not
+responding, and this phone's is Novatek); crDroid 13.1 (the only living,
+official system for this phone). crDroid won.
+**Cost:** it moves the phone to dynamic partitions; going back (MIUI or
+LineageOS 18.1) needs Xiaomi's full fastboot ROM. Accepted.
+**Files** (verified against the official checksums, kept in git-ignored
+`root/crdroid/`): `crDroidAndroid-17.0-20261110-lavender-v13.1.zip`
+(SHA-256 faf36101…1d50e6), `OrangeFox-R11.3_1_kernel_419-lavender.zip`
+(the recovery crDroid points to), firmware
+`fw_lavender_miui_LAVENDERGlobal_V12.5.3.0.QFGMIXM_0baf420181_10.0.zip`
+(crDroid asks for V12.5.3.0; the phone had V12.0.3).
+
 ## 2026-11-30 — The family first, all the way
 
 **Decided:** maOS is now built first as an exceptional console for the
