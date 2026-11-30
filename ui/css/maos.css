@@ -31,8 +31,8 @@
   --r-s: 2.8vh;                       /* fields, menu items */
   --r-m: 4.4vh;                       /* cards */
   --r-l: 6vh;                         /* sheets, banners */
-  --h-btn: 8.4vh;                     /* every button with a label */
-  --h-btn-s: 7vh;                     /* a button inside a row or a card */
+  --h-btn: 10vh;                      /* every standalone button, round ones included */
+  --h-btn-s: 8.4vh;                   /* a button inside a row or a card */
 }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -626,7 +626,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   align-items: center;
   justify-content: space-between;
   gap: var(--s3);
-  min-height: 11.5vh;
+  min-height: 12.8vh;                  /* room around a --h-btn-s button */
   padding: 0 var(--s4);
   background: var(--surface);
   font-size: var(--fs-m);
