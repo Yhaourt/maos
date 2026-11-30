@@ -4,6 +4,12 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-11-30 — Every control in a row is as tall as its buttons
+
+**Decided** (UI 0.9.62–0.9.63): the sleep choice (segmented control) and
+the on/off switches take `--h-btn-s` too (91 px on the console), like the
+buttons in a row; they were about 85 and 69 px.
+
 ## 2026-11-30 — Taller buttons
 
 **Decided** (UI 0.9.61): the owner found the buttons too thin. `--h-btn`
