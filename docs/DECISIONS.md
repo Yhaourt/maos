@@ -4,6 +4,15 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-11-30 — Separators back
+
+**Decided** (UI 0.9.59): the owner preferred the hairlines. All four are
+back: under the home's top bar and under every page bar, between the
+Paramètres menu and its section, between the clock, Wi-Fi and battery,
+and between the rows inside a card. The rest of the design pass stays
+(cards, radii, button sizes, actions as buttons, quiet empty places).
+**Supersedes:** the "No lines" rule of the entry below.
+
 ## 2026-11-30 — Design pass: the rules of maOS's look
 
 **Decided** (UI 0.9.56–0.9.58; replaces the brief `docs/DESIGN-PASS.md`):

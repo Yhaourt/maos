@@ -115,13 +115,14 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 }
 .home.ready { opacity: 1; }
 
-/* Top bar: avatar on the left margin, status on the right margin. No line:
-   space separates it from the tiles (design rules: docs/DECISIONS.md, "Design pass"). */
+/* Top bar: avatar on the left margin, status on the right margin, and a
+   hairline below that runs from edge to edge. */
 .topbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   padding: 0 var(--m) var(--s2);
+  border-bottom: 1px solid var(--line);   /* a hairline from edge to edge */
 }
 /* Profile avatar: the first letter on the profile's colour, at any size. */
 .avatar {
@@ -167,7 +168,9 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   align-items: center;
   height: 100%;
 }
-.status { gap: var(--s4); }               /* clock, Wi-Fi, battery: space, no separators */
+.status > * { padding: 0 var(--s3); }
+.status > :last-child { padding-right: 0; }
+.status > * + * { border-left: 1px solid var(--line-strong); }   /* clock, Wi-Fi, battery: separators */
 /* Same size and colour as the battery percentage next to it. */
 .clock { font-size: var(--fs-m); font-weight: 500; font-variant-numeric: tabular-nums; }
 .status-icon svg { width: 4.2vh; height: 4.2vh; }
@@ -534,7 +537,8 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   display: flex;
   align-items: center;
   flex: none;
-  padding: max(3.4vh, env(safe-area-inset-top)) var(--m) 0;   /* no line: the content starts var(--s4) below */
+  padding: max(3.4vh, env(safe-area-inset-top)) var(--m) var(--s2);
+  border-bottom: 1px solid var(--line);   /* a hairline under every page bar */
 }
 .page-bar h1 {
   margin: 0 0 0 var(--s3);
@@ -567,7 +571,8 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .page-menu {
   flex: none;
   width: 33vw;
-  padding: var(--s4) var(--s3) var(--s4) var(--m);   /* no line: the white section cards set the columns apart */
+  padding: var(--s4) var(--s3) var(--s4) var(--m);
+  border-right: 1px solid var(--line);   /* the menu and its section, apart */
   overflow-x: hidden;                  /* pages only scroll down: the home shelf is the one sideways scroller */
   overflow-y: auto;
 }
@@ -615,7 +620,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 }
 .section-title.section-gap { margin-top: var(--s4); }   /* a second list in the same section */
 /* List rows: the rows that follow each other make one white card (rounded
-   at its ends); no lines between them, their height spaces them. */
+   at its ends), a hairline between them. */
 .row {
   display: flex;
   align-items: center;
@@ -629,6 +634,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .row:not(.row + .row) { border-top-left-radius: var(--r-m); border-top-right-radius: var(--r-m); }
 .row:not(:has(+ .row)) { border-bottom-left-radius: var(--r-m); border-bottom-right-radius: var(--r-m); }
 .row + :not(.row) { margin-top: var(--s3); }   /* what follows a card keeps its distance */
+.row + .row { border-top: 1px solid var(--line); }   /* a hairline between rows of a card */
 .row-value { color: var(--text-2); text-align: right; }
 .row-value.row-alert { color: var(--danger-text); }   /* something to repair (root lost) */
 .row .pill-btn.row-btn { flex: none; margin-top: 0; height: var(--h-btn-s); padding: 0 var(--s4); border-color: transparent; background: var(--surface-2); }   /* a button inside a white card: a grey fill, no outline */
