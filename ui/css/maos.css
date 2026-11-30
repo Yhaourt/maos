@@ -631,7 +631,9 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .row + :not(.row) { margin-top: var(--s3); }   /* what follows a card keeps its distance */
 .row-value { color: var(--text-2); text-align: right; }
 .row-value.row-alert { color: var(--danger-text); }   /* something to repair (root lost) */
-.row .pill-btn.row-btn { flex: none; margin-top: 0; height: var(--h-btn-s); padding: 0 var(--s4); }   /* a button inside a row */
+.row .pill-btn.row-btn { flex: none; margin-top: 0; height: var(--h-btn-s); padding: 0 var(--s4); border-color: transparent; background: var(--surface-2); }   /* a button inside a white card: a grey fill, no outline */
+.row .pill-btn.row-btn:active { background: var(--line-strong); }
+.row .pill-btn.row-btn.confirm { background: #ef5a5a; color: #fff; }   /* second tap deletes */
 .row-actions { display: flex; flex: none; gap: var(--s2); }   /* several buttons in one row (Redémarrer, Éteindre) */
 .row-actions .pill-btn + .pill-btn { margin-left: 0; }
 /* Wi-Fi: network rows (name, lock, signal) and the password form. */
