@@ -32,6 +32,23 @@ system app) is held to the same list. So:
 - any change to the list or the manifest's permissions: restart the console
   with it before shipping (as for the frozen apps).
 
+## Root and SELinux
+
+As a system app, maOS runs in SELinux's `priv_app` domain (`priv_app_36` on
+Android 17) instead of `untrusted_app`, and Magisk 31.1 does not let that
+domain reach its daemon: `su` was refused (`avc: denied { connectto } ...
+tcontext=u:r:magisk:s0`), so the battery limit, the frozen apps and the
+system setup stopped (RootCheck said "denied"). The module carries the
+rules that allow it (`android/system-app/sepolicy.rule`).
+
+Magisk merges every module's rules into **one** file read at boot,
+`/data/unencrypted/magisk/sepolicy.rule` (the "preinit dir"), and writes it
+when a module is installed from the Magisk app. A rule file added to a
+module by hand afterwards is not picked up: put it in that file too (from
+OrangeFox, as root: `adb push android/system-app/sepolicy.rule
+/data/unencrypted/magisk/sepolicy.rule`), then restart. Installed from the
+Magisk app, the module brings its rules itself.
+
 ## Make and install
 
 ```powershell
@@ -42,9 +59,13 @@ powershell -ExecutionPolicy Bypass -File tools/system-app/make-module.ps1
 `build/maos-system.zip`, then on the console: maOS in maintenance mode,
 Magisk › Modules › Install from storage › the zip (copied to the phone
 first), restart. Check after the restart: `adb shell dumpsys package
-com.maos.launcher` shows `codePath=/system/priv-app/...` (or an update of
-it) and `android.permission.BLUETOOTH_PRIVILEGED: granted=true`; maOS starts,
-still device owner; pairing a controller shows no window.
+com.maos.launcher` shows `flags=[ SYSTEM ... UPDATED_SYSTEM_APP ]`,
+`PRIVILEGED` and `android.permission.BLUETOOTH_PRIVILEGED: granted=true`;
+maOS starts, still device owner (`adb shell dpm list-owners`); Paramètres ›
+Système says "Accès root: Actif"; pairing a controller shows no window.
+
+Installed on the family console on 2026-11-30 (shell 0.4.44): checked after
+the restart as above (root after the SELinux fix).
 
 ## Going back
 

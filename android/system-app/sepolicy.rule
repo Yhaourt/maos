@@ -1,0 +1,4 @@
+allow priv_app_36 magisk unix_stream_socket { connectto getattr getopt read write shutdown }
+allow priv_app_36 magisk fd use
+allow priv_app magisk unix_stream_socket { connectto getattr getopt read write shutdown }
+allow priv_app magisk fd use

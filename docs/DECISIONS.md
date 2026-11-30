@@ -25,7 +25,10 @@ layers:
   privileged system app (docs/SYSTEM-APP.md), first for
   `BLUETOOTH_PRIVILEGED` (pairing without Android's window). crDroid refuses
   to boot if a system app asks for an unlisted privileged permission, so
-  `build.ps1` checks the list. Not installed yet: it needs a restart test.
+  `build.ps1` checks the list. Installed the same evening and restart
+  tested; as a system app maOS's SELinux domain (`priv_app_36`) could not
+  reach Magisk, so the module also carries `sepolicy.rule`
+  (docs/SYSTEM-APP.md, "Root and SELinux").
 **Why:** the console updates itself at the family's, where nobody can repair
 a white page or notice silent losses.
 

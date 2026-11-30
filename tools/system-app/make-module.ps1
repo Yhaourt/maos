@@ -51,6 +51,11 @@ exit 0
   Add-Text 'META-INF/com/google/android/updater-script' '#MAGISK'
   [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $apk, 'system/priv-app/MaosLauncher/MaosLauncher.apk') | Out-Null
   [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $perms, 'system/etc/permissions/privapp-permissions-com.maos.launcher.xml') | Out-Null
+  # As a system app maOS runs in SELinux's priv_app domain (priv_app_36 on
+  # Android 17), which Magisk 31.1 does not let reach its daemon: su was
+  # refused ("avc: denied { connectto } ... magisk"). Magisk loads these rules
+  # at boot.
+  Add-Text 'sepolicy.rule' (Get-Content (Join-Path $root 'android\system-app\sepolicy.rule') -Raw)
 } finally {
   $zip.Dispose()
 }
