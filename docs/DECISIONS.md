@@ -4,6 +4,16 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-11-30 — The family's games come from the server; five free games go
+
+**Decided** (UI 0.9.73): the owner's games are on the family server
+(Super Mario Bros., Pac-Man, Sonic, Tetris, Zelda, Pokémon SoulSilver, and
+the Elon app), installed from the Bibliothèque's "Sur le serveur". Tobu
+Tobu Girl, Libbet, 2048, Waternet and µCity leave maOS's catalog (and
+their pictures, `ui/art/`); Concentration Room, robotfindskitten and
+Thwaite stay. Saves already made in them are left where they are.
+**Why:** the owner wants only a few chosen games to start with.
+
 ## 2026-11-30 — Nintendo DS (melonDS), and Accès root in Maintenance
 
 **Decided** (shell 0.4.50, UI 0.9.72, server version 4): `.nds` games run
