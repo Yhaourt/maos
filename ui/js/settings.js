@@ -29,8 +29,14 @@
       case 'no-token':               // older shells
       case 'unavailable': return 'Indisponibles pour le moment';
       case 'error': return 'Impossible de vérifier (internet ?)';
+      // A new version did not start: the shell went back to this one (Updater, "Trial").
+      case 'rolled-back': return 'Revenu à la version précédente' + (u.message ? ' (' + u.message + ' ne démarrait pas)' : '');
       default: return '—';
     }
+  }
+  // Said once, right after coming back.
+  if (lastUpdate.state === 'rolled-back') {
+    setTimeout(function () { M.showToast('<span>Une mise à jour ne démarrait pas : maOS est revenu à la <b>version précédente</b></span>'); }, 2500);
   }
 
   window.maosUpdateEvent = function (json) {

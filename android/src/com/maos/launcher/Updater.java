@@ -111,6 +111,7 @@ final class Updater {
                 String tag = r.optString("tag_name", "");
                 if (r.optBoolean("draft") || r.optBoolean("prerelease") || !tag.startsWith(TAG_PREFIX)) continue;
                 String v = tag.substring(TAG_PREFIX.length());
+                if (v.equals(prefs().getString("brokenVersion", ""))) continue;   // it did not start here (Trial)
                 if (compare(v, bestVersion) > 0) {
                     best = r;
                     bestVersion = v;
@@ -282,7 +283,55 @@ final class Updater {
             old.renameTo(current);
             throw new IOException("impossible d'installer la nouvelle version");
         }
-        deleteRecursively(old);              // the swap worked: no use for the old version
+        // The old version is kept as the one to go back to (see Trial).
+        File prev = new File(files, "ui_prev");
+        deleteRecursively(prev);
+        if (old.exists() && !old.renameTo(prev)) deleteRecursively(old);
+        new File(current, TRIAL).createNewFile();
+    }
+
+    // ------------------------------------------------------------- Trial ----
+    // A new interface is on trial until its page says it started
+    // (MaOS.ready(), at the end of main.js). If it does not within TRIAL_MS
+    // of loading (a broken release: a white or frozen page at the family's,
+    // with nobody to repair it), maOS goes back to the previous version
+    // (files/ui_prev), else to the one in the APK, and never installs that
+    // version again (a newer one, yes).
+
+    static final String TRIAL = ".trial";
+    static final long TRIAL_MS = 15000;
+
+    /** True while the installed interface has not proved it starts. */
+    boolean onTrial() {
+        return new File(ctx.getFilesDir(), "ui/" + TRIAL).exists();
+    }
+
+    /** Test the safety net: the installed interface goes back on trial. */
+    boolean putOnTrial() {
+        try {
+            return new File(ctx.getFilesDir(), "ui").isDirectory() && new File(ctx.getFilesDir(), "ui/" + TRIAL).createNewFile();
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
+    /** The page started: the version is kept. */
+    void confirm() {
+        new File(ctx.getFilesDir(), "ui/" + TRIAL).delete();
+    }
+
+    /** The page did not start: back to the previous interface. */
+    void rollBack() {
+        String broken = installedVersion();
+        File files = ctx.getFilesDir();
+        File current = new File(files, "ui");
+        File prev = new File(files, "ui_prev");
+        deleteRecursively(current);
+        if (prev.exists() && !prev.renameTo(current)) deleteRecursively(prev);   // else: the APK's own
+        prefs().edit().putString("brokenVersion", broken).apply();
+        android.util.Log.w("maOS", "update: " + broken + " did not start, back to " + installedVersion());
+        CrashLog.write(ctx, "interface " + broken + " did not start within " + TRIAL_MS / 1000 + " s: back to " + installedVersion());
+        status("rolled-back", installedVersion(), broken);
     }
 
     private static void unzip(File zip, File dest) throws IOException {

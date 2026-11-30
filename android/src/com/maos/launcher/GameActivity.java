@@ -71,6 +71,8 @@ public class GameActivity extends Activity implements LifecycleOwner {
     @Override
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
+        CrashLog.install(this, "game");
+        Games.home = getExternalFilesDir(null);   // its own process: maOS's folder is set here too
         lifecycle.setCurrentState(Lifecycle.State.CREATED);
         root = new FrameLayout(this);
         root.setBackgroundColor(Color.BLACK);

@@ -162,6 +162,8 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        CrashLog.install(this, "maOS");        // its Java crashes, in maOS's folder (logs/maos.log)
+        CrashLog.collectNative(this);          // a game's native crash since the last start
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
         web = new WebView(this);
@@ -211,7 +213,7 @@ public class MainActivity extends Activity {
         controllers = new Controllers(this, on -> runOnUiThread(() -> kiosk.allowPairingDialog(on)), this::controllerEvent);
         ((android.hardware.input.InputManager) getSystemService(Context.INPUT_SERVICE)).registerInputDeviceListener(padListener, handler);
 
-        web.loadUrl(uiUrl());
+        loadUi();
         hideSystemUi();
         handler.postDelayed(periodicCheck, FIRST_CHECK_DELAY_MS);
 
@@ -280,12 +282,20 @@ public class MainActivity extends Activity {
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         readToken(intent);
+        // Check the update safety net (Updater, "Trial"): put the interface in
+        // use back on trial and reload it. An interface that never says it
+        // started (older than 0.9.54) is then replaced by the previous one.
+        //   adb shell am start -n com.maos.launcher/.MainActivity --ez maos_trial_test true
+        if (intent != null && intent.getBooleanExtra("maos_trial_test", false)) {
+            intent.removeExtra("maos_trial_test");
+            if (updater.putOnTrial()) loadUi();
+        }
         // The maOS installer added games or changed the config over USB: reload
         // the page so its library and catalog are read again.
         //   adb shell am start -n com.maos.launcher/.MainActivity --ez maos_reload true
         if (intent != null && intent.getBooleanExtra("maos_reload", false)) {
             intent.removeExtra("maos_reload");
-            web.loadUrl(uiUrl());
+            loadUi();
         }
         // The maOS installer is uninstalling maOS: undo the kiosk and, on a
         // rooted console, what maOS set as root (battery script, frozen apps),
@@ -304,6 +314,18 @@ public class MainActivity extends Activity {
             Battery.ensure();
         }
     }
+
+    /** Load the interface; a new one on trial must say it started (Updater, "Trial"). */
+    private void loadUi() {
+        web.loadUrl(uiUrl());
+        handler.removeCallbacks(trialCheck);
+        if (updater.onTrial()) handler.postDelayed(trialCheck, Updater.TRIAL_MS);
+    }
+    private final Runnable trialCheck = () -> {
+        if (!updater.onTrial()) return;
+        updater.rollBack();                    // it did not start: the previous one
+        loadUi();
+    };
 
     /** Updated UI in private storage if present, otherwise the one shipped in the APK. */
     private String uiUrl() {
@@ -342,11 +364,17 @@ public class MainActivity extends Activity {
         super.onStop();
     }
 
+    private boolean fromGame;              // a game was started (its own process, see GameActivity)
+
     @Override
     protected void onResume() {
         super.onResume();
         castPicking = false;               // back from the mirroring list, TV or not
         kiosk.apply();
+        if (fromGame) {                    // back from a game: did its emulator crash?
+            fromGame = false;
+            CrashLog.collectNative(this);
+        }
     }
 
     @Override
@@ -500,7 +528,17 @@ public class MainActivity extends Activity {
          *  an older UI can still apply the update that brings the key). */
         @JavascriptInterface
         public void restartUi() {
-            runOnUiThread(() -> web.loadUrl(uiUrl()));
+            runOnUiThread(() -> loadUi());
+        }
+
+        /** The page started (end of main.js): a new interface on trial is kept. */
+        @JavascriptInterface
+        public void ready() {
+            runOnUiThread(() -> {
+                handler.removeCallbacks(trialCheck);
+                if (updater.onTrial()) android.util.Log.i("maOS", "update: " + updater.installedVersion() + " started, kept");
+                updater.confirm();
+            });
         }
 
         // -------------------------------------------------------- Wi-Fi ----
@@ -546,6 +584,7 @@ public class MainActivity extends Activity {
             if (!Games.safeName(core) || !Games.safeName(rom) || !Games.safeName(profile)) return "no-rom";
             String base = rom.contains(".") ? rom.substring(0, rom.lastIndexOf('.')) : rom;
             String title = base.replace('-', ' ').replace('_', ' ');
+            fromGame = true;
             runOnUiThread(() -> startActivity(new Intent(MainActivity.this, GameActivity.class)
                     .putExtra("core", core).putExtra("game", rom)
                     .putExtra("profile", profile).putExtra("title", title)));
