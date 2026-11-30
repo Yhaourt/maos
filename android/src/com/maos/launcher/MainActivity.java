@@ -593,10 +593,17 @@ public class MainActivity extends Activity {
          *  (wrong key). RetroArch is no longer used (docs/EMULATORS.md). */
         @JavascriptInterface
         public String launchGame(String key, String core, String rom, String profile) {
+            return playGame(key, core, rom, profile, null);
+        }
+
+        /** The same, with the game's name for the pause menu (shell 0.4.47+;
+         *  without it, the file name stands in). */
+        @JavascriptInterface
+        public String playGame(String key, String core, String rom, String profile, String name) {
             if (!allowed(key)) return "denied";
             if (!Games.safeName(core) || !Games.safeName(rom) || !Games.safeName(profile)) return "no-rom";
             String base = rom.contains(".") ? rom.substring(0, rom.lastIndexOf('.')) : rom;
-            String title = base.replace('-', ' ').replace('_', ' ');
+            String title = name != null && !name.trim().isEmpty() ? name.trim() : base.replace('-', ' ').replace('_', ' ');
             fromGame = true;
             runOnUiThread(() -> startActivity(new Intent(MainActivity.this, GameActivity.class)
                     .putExtra("core", core).putExtra("game", rom)

@@ -121,7 +121,10 @@
       M.showToast('<span>Les jeux se lancent sur la <b>console</b></span>');
       return;
     }
-    var res = b.launchGame(window.maosKey, app.game.core, app.game.rom, M.currentProfile().id);   // saves per profile
+    // Saves per profile; the game's name for the pause menu (shell 0.4.47+).
+    var res = b.playGame
+      ? b.playGame(window.maosKey, app.game.core, app.game.rom, M.currentProfile().id, app.name)
+      : b.launchGame(window.maosKey, app.game.core, app.game.rom, M.currentProfile().id);
     if (res === 'ok') { M.sfx.open(); M.haptic(18); M.markPlayed(app.id); setTimeout(function () { M.renderShelf(true); }, 600); return; }   // reordered behind the game
     M.haptic(30);
     M.showToast('<span>' + (GAME_ERRORS[res] || 'Impossible de lancer <b>' + M.esc(app.name) + '</b>') + '</span>');
