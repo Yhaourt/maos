@@ -4,6 +4,25 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-11-30 — The family first, all the way
+
+**Decided:** maOS is now built first as an exceptional console for the
+family, on the Redmi Note 7, with no restraint: root, anything the phone
+allows, possibly a custom system base instead of MIUI. Work that only serves
+other people's phones is paused: per-brand guides, Xiaomi workarounds for
+QR-installed consoles (shell updates while "MIUI optimization" is on), the
+showcase's install journey.
+**Why:** a public product means fighting every brand's and Android version's
+obstacles, testing on many phones and supporting strangers: another job than
+building a great console. That was spending the energy on other people's
+constraints instead of on the experience.
+**Kept:** the code stays free (GPL-3.0), clean and documented; what is good
+for the family (UI, built-in emulators, touch controls, saves) works for
+anyone later. The showcase, the QR install and the installer stay online and
+documented, ready to resume.
+**Supersedes, for now:** "For non-technical people" and "Install by QR code"
+as the project's priority (both stay valid, paused).
+
 ## 2026-11-30 — Our own bricks where they make maOS; proven ones underneath
 
 **Decided:** maOS builds itself everything that makes the experience (UI,
