@@ -7,22 +7,42 @@ maOS works the same and saves stay on the console.
 Each household runs its own: it only answers the consoles it knows (one key
 per console) and never serves anything to anyone else.
 
-## Install (Ubuntu or Debian)
+## The PC app: maOS Serveur
+
+`maOS-Serveur.exe` does everything from a Windows PC, with the PC's own ssh
+(your key) and adb:
+
+- **Console branchée:** links the console plugged in over USB. Its key is
+  made on the server and sent to the console straight away: nothing to copy
+  or type. A name already known gets a new key (its saves stay).
+- **Consoles et sauvegardes:** each console's saves by profile (download,
+  previous copy), the saves deleted on the console (put back, download), and
+  "Retirer la clé" for a console that should no longer back up.
+- **Serveur:** how ssh reaches it (a `~/.ssh/config` Host or `user@address`)
+  and its https address, then "Installer / mettre à jour": the server's files
+  are inside the app.
+
+Build it with `powershell -ExecutionPolicy Bypass -File tools/server-app/build.ps1`
+(nothing to install: the C# compiler comes with Windows); it lands in
+`dist/`. Its settings: `%APPDATA%\maOS\serveur.json` (no key in it). The
+server account needs `sudo` without a password.
+
+The app reaches the server's owner API through an SSH tunnel: that API
+answers on the server only (`127.0.0.1:8788`), never through Caddy.
+
+## Install by hand (Ubuntu or Debian)
 
 Copy this folder to the server, then:
 
 ```sh
-sudo sh install.sh saves.example.org   # with HTTPS (the name must point to the server)
-sudo sh install.sh                     # without: put HTTPS in front of 127.0.0.1:8787 yourself
+sudo sh install.sh saves.example.org   # with HTTPS by Caddy (the name must point to the server)
+sudo sh install.sh                     # without: a web server must send https to 127.0.0.1:8787
 ```
 
 It runs as the `maos-server` service (Python 3, nothing else to install),
-with its data in `/var/lib/maos-server`. HTTPS comes from Caddy, which gets
-and renews the certificate by itself. Run the same command again to update.
+with its data in `/var/lib/maos-server`. Run the same command again to update.
 
-## Link a console (by cable)
-
-On the server, one key per console:
+## Consoles by hand
 
 ```sh
 sudo maos-server add salon        # prints the key, once
@@ -30,16 +50,9 @@ sudo maos-server list
 sudo maos-server remove salon     # its key stops working; its saves stay
 ```
 
-On the PC, the console plugged in over USB:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File tools/link-server.ps1 -Url https://saves.example.org
-```
-
-It asks for the key and sends it to the console, which backs up its saves
-right away. The key is not kept on the PC. `-Forget` unlinks the console.
-Paramètres › Serveur (admin) shows the server, the console's name and the
-last backup.
+Then, the console plugged in: `tools/link-server.ps1 -Url https://saves.example.org`
+asks for the key and sends it (`-Forget` unlinks). Paramètres › Serveur
+(admin) on the console shows the server, its name and the last backup.
 
 ## What it does
 
@@ -56,4 +69,4 @@ Data: `/var/lib/maos-server/consoles/<console>/` (`saves/<profile>/`,
 `previous/`, `deleted/`, `profiles.json`). The keys are stored hashed in
 `consoles.json`.
 
-The API is described at the top of `maos-server.py`.
+The APIs are described at the top of `maos-server.py`.

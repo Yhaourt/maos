@@ -36,7 +36,7 @@ After=network.target
 [Service]
 User=maos-server
 Environment=MAOS_DATA=/var/lib/maos-server
-ExecStart=/usr/bin/python3 /opt/maos-server/maos-server.py serve --host 127.0.0.1 --port 8787
+ExecStart=/usr/bin/python3 /opt/maos-server/maos-server.py serve --host 127.0.0.1 --port 8787 --admin-port 8788
 Restart=on-failure
 NoNewPrivileges=true
 ProtectSystem=strict
@@ -52,7 +52,7 @@ systemctl enable maos-server >/dev/null 2>&1
 systemctl restart maos-server
 echo "maOS server running on 127.0.0.1:8787 (systemctl status maos-server)."
 
-[ -n "$DOMAIN" ] || { echo "No domain given: put HTTPS in front of it yourself (server/README.md)."; exit 0; }
+[ -n "$DOMAIN" ] || { echo "No domain given: HTTPS stays as it is (a web server must send https to 127.0.0.1:8787, see server/README.md)."; exit 0; }
 
 # HTTPS: Caddy gets and renews the certificate by itself.
 if ! command -v caddy >/dev/null; then

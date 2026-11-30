@@ -26,3 +26,6 @@ root/
 console/
 
 android/libs/
+
+# The PC app maOS Serveur (tools/server-app/build.ps1)
+/dist/

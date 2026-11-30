@@ -9,7 +9,10 @@ and a web server in front (Caddy, see server/README.md) gives it HTTPS.
     maos-server.py add <console>     new console: prints its key (shown once)
     maos-server.py remove <console>  the console's key stops working (its saves stay)
     maos-server.py list              known consoles
-    maos-server.py serve [--host 127.0.0.1] [--port 8787]
+    maos-server.py serve [--host 127.0.0.1] [--port 8787] [--admin-port 8788]
+
+The owner's API (--admin-port, this machine only) is used by the PC app
+"maOS Serveur" (tools/server-app), through SSH.
 
 Data (MAOS_DATA, default /var/lib/maos-server):
     consoles.json                    {"<console>": {"key": sha256 of the key, "added": ...}}
@@ -43,6 +46,7 @@ import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import unquote
 
+VERSION = 2                        # the PC app offers an update when its copy is newer
 DATA = os.environ.get("MAOS_DATA", "/var/lib/maos-server")
 MAX_SAVE = 32 * 1024 * 1024        # a save state is a few MB at most
 MAX_PROFILES = 256 * 1024
@@ -259,29 +263,214 @@ class Handler(BaseHTTPRequestHandler):
         return self.reply(200, {"ok": True})
 
 
+# ------------------------------------------------------------- Consoles ----
+
+def add_console(name):
+    """A new console: returns its key (only its hash is kept)."""
+    if not CONSOLE.match(name or ""):
+        raise ValueError("A console name: lowercase letters, digits and -, like salon or console-lea.")
+    with lock:
+        consoles = read_consoles()
+        if name in consoles:
+            raise ValueError("%s is already known (remove it first for a new key)." % name)
+        key = secrets.token_urlsafe(32)
+        consoles[name] = {"key": key_hash(key), "added": datetime.datetime.now().isoformat(timespec="seconds")}
+        write_consoles(consoles)
+    return key
+
+
+def remove_console(name):
+    """Its key stops working; its saves stay."""
+    with lock:
+        consoles = read_consoles()
+        if consoles.pop(name, None) is None:
+            raise ValueError("No console named %s." % name)
+        write_consoles(consoles)
+
+
+# ---------------------------------------------------------------- Admin ----
+# The owner's API (consoles and their saves), on its own port and only on
+# this machine (never through Caddy): the PC app "maOS Serveur"
+# (tools/server-app) reaches it by an SSH tunnel, so SSH is its only lock. A
+# web page open on that PC cannot use the tunnel: only a 127.0.0.1 or
+# localhost address is accepted (no DNS rebinding) and every change needs a
+# header that a cross-site form cannot send.
+
+
+def file_info(path, rel):
+    st = os.stat(path)
+    return {"path": rel, "size": st.st_size, "mtime": st.st_mtime_ns // 1_000_000}
+
+
+def console_files(name):
+    """Its saves, the copies they replaced and the deleted ones."""
+    base = console_dir(name)
+    saves, previous, deleted = [], {}, []
+    root = os.path.join(base, "saves")
+    for profile in sorted(os.listdir(root)) if os.path.isdir(root) else []:
+        pdir = os.path.join(root, profile)
+        for f in sorted(os.listdir(pdir)) if os.path.isdir(pdir) else []:
+            if safe(f) and os.path.isfile(os.path.join(pdir, f)):
+                saves.append(dict(file_info(os.path.join(pdir, f), profile + "/" + f), profile=profile, name=f))
+    proot = os.path.join(base, "previous")
+    for profile in os.listdir(proot) if os.path.isdir(proot) else []:
+        pdir = os.path.join(proot, profile)
+        for f in os.listdir(pdir) if os.path.isdir(pdir) else []:
+            if os.path.isfile(os.path.join(pdir, f)):
+                previous[profile + "/" + f] = file_info(os.path.join(pdir, f), profile + "/" + f)
+    for s in saves:
+        s["previous"] = previous.get(s["path"])
+    droot = os.path.join(base, "deleted")
+    for when in sorted(os.listdir(droot), reverse=True) if os.path.isdir(droot) else []:
+        for profile in sorted(os.listdir(os.path.join(droot, when))):
+            pdir = os.path.join(droot, when, profile)
+            for f in sorted(os.listdir(pdir)) if os.path.isdir(pdir) else []:
+                if os.path.isfile(os.path.join(pdir, f)):
+                    deleted.append(dict(file_info(os.path.join(pdir, f), when + "/" + profile + "/" + f),
+                                        profile=profile, name=f, deleted=when))
+    try:
+        with open(os.path.join(base, "profiles.json"), encoding="utf-8") as fh:
+            profiles = {p.get("id"): p for p in json.load(fh) if isinstance(p, dict)}
+    except (OSError, ValueError):
+        profiles = {}
+    return {"saves": saves, "deleted": deleted, "profiles": profiles}
+
+
+class AdminHandler(Handler):
+    """The owner's page (see above). Same replies as Handler, other routes."""
+
+    def allowed(self, change):
+        host = self.headers.get("Host", "")
+        if not re.match(r"^(127\.0\.0\.1|localhost)(:\d+)?$", host):
+            self.close_connection = True
+            self.fail(403, "only through the SSH tunnel")
+            return False
+        if change and self.headers.get("X-Maos-Admin") != "1":
+            self.close_connection = True
+            self.fail(403, "missing X-Maos-Admin")
+            return False
+        return True
+
+    def parts(self):
+        return [unquote(p) for p in self.path.split("?", 1)[0].split("/") if p]
+
+    def console(self, name):
+        if name not in read_consoles() and not os.path.isdir(console_dir(name)):
+            self.fail(404, "no such console")
+            return None
+        return name
+
+    def area_file(self, name, area, rel):
+        """A file of a console's saves/, previous/ or deleted/, or None."""
+        bits = rel.split("/")
+        if area not in ("saves", "previous", "deleted") or len(bits) != (3 if area == "deleted" else 2):
+            return None
+        if area == "deleted" and not re.match(r"^\d{8}-\d{6}$", bits[0]):
+            return None
+        if not all(safe(b) for b in bits):
+            return None
+        f = os.path.join(console_dir(name), area, *bits)
+        return f if os.path.isfile(f) else None
+
+    def do_GET(self):
+        if not self.allowed(False):
+            return
+        p = self.parts()
+        if p == ["api", "version"]:
+            return self.reply(200, {"version": VERSION})
+        if p == ["api", "consoles"]:
+            known = read_consoles()
+            names = set(known)
+            croot = os.path.join(DATA, "consoles")
+            if os.path.isdir(croot):
+                names |= {n for n in os.listdir(croot) if CONSOLE.match(n)}
+            out = []
+            for n in sorted(names):
+                files = console_files(n)["saves"]
+                out.append({"name": n, "linked": n in known, "added": known.get(n, {}).get("added"),
+                            "saves": len(files), "size": sum(f["size"] for f in files),
+                            "last": max([f["mtime"] for f in files] or [0])})
+            return self.reply(200, out)
+        if len(p) == 4 and p[:2] == ["api", "consoles"] and p[3] == "files":
+            if self.console(p[2]):
+                self.reply(200, console_files(p[2]))
+            return
+        # /api/consoles/<name>/download/<area>/<path...>
+        if len(p) >= 6 and p[:2] == ["api", "consoles"] and p[3] == "download":
+            f = self.console(p[2]) and self.area_file(p[2], p[4], "/".join(p[5:]))
+            if not f:
+                return self.fail(404, "no such file")
+            with open(f, "rb") as fh:
+                data = fh.read()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/octet-stream")
+            self.send_header("Content-Disposition", 'attachment; filename="%s"' % os.path.basename(f))
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+            return
+        self.fail(404, "not found")
+
+    def do_POST(self):
+        if not self.allowed(True):
+            return
+        p = self.parts()
+        data = self.body(64 * 1024)
+        try:
+            args = json.loads(data or b"{}")
+        except ValueError:
+            return self.fail(400, "JSON body")
+        if p == ["api", "consoles"]:
+            try:
+                return self.reply(200, {"name": args.get("name"), "key": add_console(args.get("name"))})
+            except ValueError as e:
+                return self.fail(400, str(e))
+        # Put a deleted save back: a console that lacks it gets it with "Récupérer".
+        if len(p) == 4 and p[:2] == ["api", "consoles"] and p[3] == "undelete":
+            f = self.console(p[2]) and self.area_file(p[2], "deleted", args.get("path", ""))
+            if not f:
+                return self.fail(404, "no such file")
+            _, profile, name = args["path"].split("/")
+            dest = os.path.join(console_dir(p[2]), "saves", profile, name)
+            with lock:
+                if os.path.exists(dest):
+                    return self.fail(409, "a save with this name is already there")
+                os.makedirs(os.path.dirname(dest), exist_ok=True)
+                os.replace(f, dest)
+            return self.reply(200, {"ok": True})
+        self.fail(404, "not found")
+
+    def do_DELETE(self):
+        if not self.allowed(True):
+            return
+        p = self.parts()
+        if len(p) == 3 and p[:2] == ["api", "consoles"]:
+            try:
+                remove_console(p[2])
+            except ValueError as e:
+                return self.fail(404, str(e))
+            return self.reply(200, {"ok": True})
+        self.fail(404, "not found")
+
+    do_PUT = do_DELETE
+
+
 # -------------------------------------------------------------------- CLI ----
 
 def cmd_add(args):
-    if not CONSOLE.match(args.console):
-        sys.exit("A console name: lowercase letters, digits and -, like salon or console-lea.")
-    with lock:
-        consoles = read_consoles()
-        if args.console in consoles:
-            sys.exit("%s is already known (remove it first for a new key)." % args.console)
-        key = secrets.token_urlsafe(32)
-        consoles[args.console] = {"key": key_hash(key),
-                                  "added": datetime.datetime.now().isoformat(timespec="seconds")}
-        write_consoles(consoles)
+    try:
+        key = add_console(args.console)
+    except ValueError as e:
+        sys.exit(str(e))
     print("Console %s added. Its key (shown once, give it to tools/link-server.ps1):" % args.console)
     print(key)
 
 
 def cmd_remove(args):
-    with lock:
-        consoles = read_consoles()
-        if consoles.pop(args.console, None) is None:
-            sys.exit("No console named %s." % args.console)
-        write_consoles(consoles)
+    try:
+        remove_console(args.console)
+    except ValueError as e:
+        sys.exit(str(e))
     print("Console %s removed: its key no longer works. Its saves stay in %s."
           % (args.console, console_dir(args.console)))
 
@@ -296,6 +485,10 @@ def cmd_list(args):
 
 def cmd_serve(args):
     os.makedirs(DATA, exist_ok=True)
+    if args.admin_port:
+        admin = ThreadingHTTPServer(("127.0.0.1", args.admin_port), AdminHandler)
+        threading.Thread(target=admin.serve_forever, daemon=True).start()
+        print("Admin page on http://127.0.0.1:%d (this machine only)" % args.admin_port, flush=True)
     httpd = ThreadingHTTPServer((args.host, args.port), Handler)
     print("maOS server on http://%s:%d, data in %s" % (args.host, args.port, DATA), flush=True)
     httpd.serve_forever()
@@ -314,6 +507,7 @@ def main():
     s = sub.add_parser("serve", help="answer the consoles")
     s.add_argument("--host", default="127.0.0.1")
     s.add_argument("--port", type=int, default=8787)
+    s.add_argument("--admin-port", type=int, default=0, help="the owner's page, on 127.0.0.1 only (0: none)")
     s.set_defaults(fn=cmd_serve)
     args = p.parse_args()
     args.fn(args)

@@ -4,6 +4,27 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-11-30 — maOS Serveur, a PC app for the server
+
+**Decided** (server version 2): one Windows app, `maOS-Serveur.exe`
+(`tools/server-app`, C# 5 and Windows Forms, built with the compiler that
+comes with Windows), does the three jobs: link the console plugged in (the
+key is made on the server over SSH and sent over adb, never shown), look
+after the consoles and their saves (download, previous copy, put a
+deleted one back, remove a key), install and update the server (its files
+are inside the app; it says when the server is older). The server gained
+an owner API on 127.0.0.1:8788 only, reached by an SSH tunnel: SSH is its
+lock, and it refuses other host names and changes without its header (a
+web page on the PC cannot use the tunnel). Settings in
+`%APPDATA%\maOS\serveur.json`, no key in them.
+**Why:** the owner asked for one utility, as an .exe, that sets up a
+console for a server, automates the server side and administers it.
+**Replaces:** the browser admin page and `tools/server-admin.ps1`, written
+and dropped the same evening before release. `tools/link-server.ps1`
+stays, for a console whose owner has a key but no SSH access.
+Tested on the PC against the family VPS: update, relink of `maos-1` with
+a new key, saves listed and downloaded.
+
 ## 2026-11-30 — The maOS server: saves backup, linked by cable
 
 **Decided** (shell 0.4.48, UI 0.9.70): our own small server
