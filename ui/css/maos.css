@@ -1104,6 +1104,10 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
    onPageFinished); every screen leaves that room on the left, its
    background running under the camera. 0 when there is no notch. */
 :root { --cutout-left: 0px; }
-.home { padding-left: var(--cutout-left); }
+/* Home: its content moves, its line under the top bar runs edge to edge. */
+.topbar { padding-left: calc(var(--m) + var(--cutout-left)); }
+.tiles { padding-left: calc(var(--m) + var(--cutout-left)); }
+.now { margin-left: calc(var(--m) + var(--cutout-left)); }
 .page, .app-view, .lock { left: var(--cutout-left); }
 .page, .app-view { box-shadow: calc(-1 * var(--cutout-left)) 0 0 var(--bg); }   /* the page's colour under the camera too */
+.page-bar { margin-left: calc(-1 * var(--cutout-left)); padding-left: calc(var(--m) + var(--cutout-left)); }   /* its line under the camera too */

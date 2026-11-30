@@ -4,6 +4,16 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-11-30 — Room for the camera notch
+
+**Decided** (shell 0.4.46, UI 0.9.65–0.9.66): the front camera sits in the
+left edge in landscape (80 px wide on the console, rows 460–620). The
+shell measures the notch (`DisplayCutout`) and gives the page
+`--cutout-left`; every screen's content moves right by it (home, pages,
+open app, lock screen), while backgrounds and separator lines run under
+the camera to the edge. 0 on a screen without notch.
+**Why:** the owner found the interface too close to the camera.
+
 ## 2026-11-30 — No location dot; landscape that never flips
 
 **Decided** (shell 0.4.45):
