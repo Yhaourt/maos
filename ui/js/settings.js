@@ -168,7 +168,7 @@
           ? '<div class="row"><span>Base Android</span><span class="row-value">' + M.esc(bridge.getShellVersion()) + '</span></div>'
           : '') +
         (bridge && bridge.checkForUpdate
-          // An action is a button, not a grey value (docs/DESIGN-PASS.md).
+          // An action is a button, not a grey value (design rules: docs/DECISIONS.md, "Design pass").
           ? '<div class="row"><span class="save-info">Mise à jour<small id="update-state">' + M.esc(updateLabel(lastUpdate)) + '</small></span>' +
               '<button class="pill-btn row-btn" data-action="check-update">Vérifier</button></div>'
           : '') +

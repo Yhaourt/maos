@@ -4,6 +4,30 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-11-30 — Design pass: the rules of maOS's look
+
+**Decided** (UI 0.9.56–0.9.58; replaces the brief `docs/DESIGN-PASS.md`):
+the look stays "Doux" (a more colourful direction was shown and set
+aside); its finish follows these rules, in `ui/css/maos.css`:
+- **No lines.** Space and surfaces separate things: no hairline under the
+  bars, between the Paramètres columns, in the status bar, or between rows.
+  Rows that follow each other make one white rounded card.
+- **Three radii and the pill**: `--r-s` (menu items, fields), `--r-m`
+  (cards, covers), `--r-l` (tiles, panels); `--radius-pill` for pills and
+  round buttons. A selection ring follows the shape it surrounds.
+- **Two button heights**: `--h-btn` for every standalone button, round ones
+  included (Retour, dock, Lancer, profile chip, saves); `--h-btn-s` for a
+  button inside a row (grey fill on the white card, red to confirm).
+- **One page header**, the same everywhere, and the content starting
+  `--s4` below it (Paramètres menu and section, Bibliothèque, pages).
+- **Actions are buttons**, never grey values: Vérifier, Redémarrer and
+  Éteindre (one "Console" row), Rechercher / Recommencer (Diffusion).
+- **Empty places are quiet**: an empty home slot and "Ajouter un profil"
+  are a light fill without outline; the admin's lock sits beside its name,
+  off the avatar.
+**Why:** the owner asked for consistent radii, sizes and spacing and an
+overall cleaner feel, not new features.
+
 ## 2026-11-30 — Bibliothèque panel without scrolling; saves on their own page
 
 **Decided** (UI 0.9.55): the panel of the game in focus never scrolls. It

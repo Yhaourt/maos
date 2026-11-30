@@ -116,7 +116,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .home.ready { opacity: 1; }
 
 /* Top bar: avatar on the left margin, status on the right margin. No line:
-   space separates it from the tiles (docs/DESIGN-PASS.md). */
+   space separates it from the tiles (design rules: docs/DECISIONS.md, "Design pass"). */
 .topbar {
   display: flex;
   align-items: center;
@@ -273,7 +273,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   flex: none;
   width: var(--shelf-tile);
   height: var(--shelf-tile);
-  border-radius: var(--r-l);            /* the large radius (DESIGN-PASS: three radii) */
+  border-radius: var(--r-l);            /* the large radius (design rules: three radii) */
   display: flex;
   align-items: center;
   justify-content: center;
@@ -918,23 +918,11 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .profile-item:active .avatar { transform: scale(0.95); }
 .profile-item.current .avatar { box-shadow: 0 0 0 4px var(--bg), 0 0 0 7px var(--accent), var(--tile-shadow); }
 .profile-item-name { margin-top: var(--s2); }
-/* The admin profile wears a small lock. */
+/* The admin profile: a small lock before its name, off the avatar. */
 .avatar-wrap { position: relative; display: block; }
-.admin-badge {
-  position: absolute;
-  right: -0.6vh;
-  bottom: -0.6vh;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 8.4vh;
-  height: 8.4vh;
-  border-radius: 50%;
-  border: 0.6vh solid var(--bg);
-  background: var(--text);
-  color: #fff;
-}
-.admin-badge svg { width: 48%; height: 48%; }
+.profile-item-name { display: flex; align-items: center; gap: var(--s1); }
+.admin-lock { display: flex; color: var(--text-2); }
+.admin-lock svg { width: 3.6vh; height: 3.6vh; }
 
 /* Code pad: title and dots on the left, keys on the right. */
 .code-pad { display: flex; align-items: center; justify-content: center; min-height: 100%; }
@@ -977,11 +965,11 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .code-key.del { display: flex; align-items: center; justify-content: center; border-color: transparent; background: transparent; color: var(--text-2); }
 .code-key.del svg { width: 38%; height: 38%; }
 .profile-item.add { color: var(--text-2); }
+/* Add a profile: like an empty home slot, a light fill, no outline. */
 .add-avatar {
   position: relative;
-  background: transparent !important;
+  background: rgba(29, 32, 40, 0.05) !important;
   box-shadow: none !important;
-  border: 1.5px dashed var(--line-strong);
 }
 .add-avatar::before,
 .add-avatar::after {

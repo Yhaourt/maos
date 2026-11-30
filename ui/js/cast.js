@@ -43,7 +43,7 @@
       }).join('') +
         '<div class="row"><span>Autres télévisions</span><button class="pill-btn row-btn" data-action="scan">Rechercher</button></div>';
     } else {
-      // An action is a button, not a grey value (docs/DESIGN-PASS.md).
+      // An action is a button, not a grey value (design rules: docs/DECISIONS.md, "Design pass").
       html += '<div class="row"><span>Aucune télévision trouvée</span><button class="pill-btn row-btn" data-action="scan">Recommencer</button></div>';
     }
     content.innerHTML = html;

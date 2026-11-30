@@ -44,8 +44,9 @@
     var current = M.currentProfile().id;
     content.innerHTML = '<div class="profile-row">' + M.profiles().map(function (p) {
       return '<button class="profile-item' + (p.id === current ? ' current' : '') + '" data-pick="' + p.id + '">' +
-        '<span class="avatar-wrap">' + M.avatar(p, 'big') + (p.admin ? '<span class="admin-badge">' + M.ICONS.lock + '</span>' : '') + '</span>' +
-        '<span class="profile-item-name">' + M.esc(p.name) + '</span></button>';
+        // The admin's lock sits beside its name, off the avatar (design rules: docs/DECISIONS.md, "Design pass").
+        '<span class="avatar-wrap">' + M.avatar(p, 'big') + '</span>' +
+        '<span class="profile-item-name">' + (p.admin ? '<span class="admin-lock">' + M.ICONS.lock + '</span>' : '') + M.esc(p.name) + '</span></button>';
     }).join('') +
       (adminUnlocked() ? '<button class="profile-item add" data-action="add">' +
         '<span class="avatar big add-avatar"></span><span class="profile-item-name">Ajouter</span></button>' : '') +   // only the admin adds profiles
