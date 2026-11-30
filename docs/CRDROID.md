@@ -46,8 +46,8 @@ The Novatek touchscreen works.
 ## Going back
 
 MIUI or LineageOS 18.1 need Xiaomi's full fastboot ROM first (the partitions
-are dynamic now). crDroid updates itself (Settings › System › Updater), or
-again with step 3 without `format data`.
+are dynamic now). crDroid is updated by hand (see "Updating crDroid" below):
+its own updater is frozen.
 
 ## Root (Magisk v31.1, same evening)
 
@@ -74,7 +74,23 @@ again with step 3 without `format data`.
    Shell policy deleted. maOS: battery limit 80 % running, system setup as root.
    maOS 0.4.38 also looks for `su` in `/product/bin` (`isRooted`).
 
-Updating crDroid (OTA) replaces boot.img: patch the new one the same way.
+## Updating crDroid (by hand)
+
+crDroid's updater (`org.lineageos.updater`) is frozen by maOS (shell 0.4.44,
+tested with a restart): an update replaces boot.img, so Magisk and root go
+with it, and with root the battery limit, the frozen apps and the system
+setup. To update, from the PC, when there is time to repair:
+
+1. Download the new crDroid zip for lavender, check its checksum, keep it in
+   `root/crdroid/`.
+2. Step 3 of "Steps" without `format data` (sideload from OrangeFox).
+3. Patch the new zip's `boot.img` with Magisk as in "Root" step 2, flash it
+   (step 3); keep the stock and patched images in `root/magisk/`.
+4. Restart: Paramètres › Système › Accès root must say "Actif".
+
+If root is ever lost anyway, maOS says so: "Accès root: Perdu" in Paramètres ›
+Système and a notice at start (`RootCheck`), and the log
+`Android/data/com.maos.launcher/files/logs/maos.log` notes it.
 
 ## Lighter console: apps frozen (same evening)
 
@@ -93,8 +109,9 @@ picker.
 
 Kept on purpose: keyboard (Wi-Fi passwords), settings, documents (file
 picker), Bluetooth, sound and AudioFX, telephony and network services (more
-delicate), crDroid's updater (monthly updates), Magisk, WebView, the Lineage
-settings and device services.
+delicate), Magisk, WebView, the Lineage settings and device services.
+crDroid's updater was kept at first, then frozen (shell 0.4.44, restart
+tested): see "Updating crDroid".
 
 Checked with a full restart: the phone came straight back to maOS, root and
 battery limit working, no crash. Memory available after: about 1.1 GB

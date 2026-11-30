@@ -51,9 +51,12 @@ final class SystemSetup {
     // root), all enabled again by undo() when maOS is removed (the phone's own
     // home screen among them). A package not on this phone is skipped.
     // Kept on purpose: keyboard, settings, documents (file picker), Bluetooth,
-    // sound, telephony and network services, the system updater, Magisk.
+    // sound, telephony and network services, Magisk.
     // Any change: restart the phone with it before shipping (docs/CRDROID.md).
     static final String[] FROZEN = {
+        // crDroid's updater: an update replaces boot.img and Magisk with it
+        // (root lost). crDroid is updated by hand instead (docs/CRDROID.md).
+        "org.lineageos.updater",
         // MIUI (consoles still on it)
         "com.android.vending",               // Play Store (no account)
         "com.android.camera",

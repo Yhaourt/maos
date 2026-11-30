@@ -34,6 +34,30 @@
       default: return '—';
     }
   }
+  // ---------------------------------------------------------------- Root ----
+  // Root lost (a crDroid update replaced boot.img and Magisk): the battery
+  // limit, the frozen apps and the system setup stop. Said in Système and
+  // in a notice at start, so it gets repaired (docs/CRDROID.md, "Root").
+
+  var ROOT_LABELS = {
+    ok: 'Actif',
+    denied: 'Refusé (Magisk › Superutilisateur)',
+    lost: 'Perdu : à réparer (docs/CRDROID.md)',
+  };
+  function rootState() { return bridge && bridge.getRootState ? bridge.getRootState() : 'none'; }
+  var rootNoticed = false;             // once per start
+  function rootNotice(state) {
+    if (rootNoticed || (state !== 'lost' && state !== 'denied')) return;
+    rootNoticed = true;
+    M.showToast('<span>maOS a perdu l\'<b>accès root</b> : limite de charge et réglages système coupés</span>');
+  }
+  window.maosRootState = function (state) {
+    rootNotice(state);
+    if (!page.hidden && currentSection === 'updates') showSection('updates');
+  };
+  // Already known when the page loads (the check runs at maOS's start).
+  setTimeout(function () { rootNotice(rootState()); }, 4000);
+
   // Said once, right after coming back.
   if (lastUpdate.state === 'rolled-back') {
     setTimeout(function () { M.showToast('<span>Une mise à jour ne démarrait pas : maOS est revenu à la <b>version précédente</b></span>'); }, 2500);
@@ -146,6 +170,10 @@
         (bridge && bridge.checkForUpdate
           ? '<div class="row"><span>État</span><span class="row-value" id="update-state">' + M.esc(updateLabel(lastUpdate)) + '</span></div>' +
             '<div class="row row-button" data-action="check-update"><span>Mise à jour</span><span class="row-value">Vérifier</span></div>'
+          : '') +
+        // Root (shell 0.4.44+): said plainly when it was lost (a crDroid update).
+        (ROOT_LABELS[rootState()]
+          ? '<div class="row"><span>Accès root</span><span class="row-value' + (rootState() === 'ok' ? '' : ' row-alert') + '">' + ROOT_LABELS[rootState()] + '</span></div>'
           : '') +
         // Battery care: always plugged in, the battery stops charging at 80 %.
         (limit >= 0

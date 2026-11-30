@@ -164,6 +164,9 @@ public class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
         CrashLog.install(this, "maOS");        // its Java crashes, in maOS's folder (logs/maos.log)
         CrashLog.collectNative(this);          // a game's native crash since the last start
+        // Root still there? (lost after a crDroid update): told to the page as maosRootState(state).
+        RootCheck.run(this, () -> runOnUiThread(() -> { if (web != null) web.evaluateJavascript(
+                "window.maosRootState && window.maosRootState(" + JSONObject.quote(RootCheck.state()) + ")", null); }));
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
         web = new WebView(this);
@@ -712,6 +715,12 @@ public class MainActivity extends Activity {
                 if (new File(p).exists()) return true;
             }
             return false;
+        }
+
+        /** Root still working? "ok", "denied", "lost", "none" or "checking" (RootCheck). */
+        @JavascriptInterface
+        public String getRootState() {
+            return RootCheck.state();
         }
 
         private void rootEvent(String type, String text) {

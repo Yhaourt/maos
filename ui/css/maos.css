@@ -630,6 +630,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .row + .row { border-top: 1px solid var(--line); }   /* lines only between rows */
 .row { gap: var(--s3); }
 .row-value { color: var(--text-2); text-align: right; }
+.row-value.row-alert { color: var(--danger-text); }   /* something to repair (root lost) */
 .row .pill-btn.row-btn { flex: none; margin-top: 0; height: var(--h-btn-s); padding: 0 var(--s4); }   /* a button inside a row */
 /* Wi-Fi: network rows (name, lock, signal) and the password form. */
 .wifi-name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
