@@ -4,6 +4,29 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-11-30 — The family library on the maOS server
+
+**Decided** (server version 3, shell 0.4.49, UI 0.9.71): the server keeps
+the family's games and apps (`library/`, one `.mgame` or `.mapp` each,
+checked when added: valid zip, its json's id matching the file name, the
+game file present). Every linked console sees them in its Bibliothèque
+under "Sur le serveur" (only those it does not have) and installs them
+over Wi-Fi; the shell (`ServerLibrary`) drops the package where maOS opens
+packages, so it ends up exactly as if it came by cable. Covers are fetched
+once into `files/server-art/`. The PC app gains a Bibliothèque tab: "Ajouter
+un jeu" takes a package, or a bare game file that it wraps into a `.mgame`
+after asking the game's name; "Retirer" keeps the package aside on the
+server. One catalog for the whole family, no per-console choice.
+**Why:** the owner asked to manage the Bibliothèque from the PC tool, with
+ROMs or packages, for every console.
+**Never:** the library is only for the household's own consoles (their key);
+it is not a store and nothing points to where games come from.
+**Also:** `build.ps1` hands the compiled classes to d8 as one jar (listed one
+by one, the command line passed Windows's limit); the PC app's buttons
+trigger on their own release (a standard click was lost inside card rows).
+Tested: server updated from the app, a .mapp and a bare ROM added, Elon
+uninstalled on the console and installed back from the server over Wi-Fi.
+
 ## 2026-11-30 — A showcase page, not published
 
 **Decided:** `site/index.html`, one page: the console in 3D (Three.js from

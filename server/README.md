@@ -15,7 +15,12 @@ per console) and never serves anything to anyone else.
 - **Console branchée:** links the console plugged in over USB. Its key is
   made on the server and sent to the console straight away: nothing to copy
   or type. A name already known gets a new key (its saves stay).
-- **Consoles et sauvegardes:** each console's saves by profile (download,
+- **Bibliothèque:** the family's games and apps on the server. "Ajouter un jeu"
+  takes a `.mgame`, a `.mapp`, or a game file (`.nes`, `.gb`, `.gbc`, `.md`,
+  `.sms`, `.gg`): the app asks its name and makes the `.mgame` (no box art yet;
+  `tools/pack-game.ps1` makes complete ones). "Retirer" takes it off the
+  server (kept aside in `library-removed/`); consoles that installed it keep it.
+- **Sauvegardes:** each console's saves by profile (download,
   previous copy), the saves deleted on the console (put back, download), and
   "Retirer la clé" for a console that should no longer back up.
 - **Serveur:** how ssh reaches it (a `~/.ssh/config` Host or `user@address`)
@@ -61,6 +66,9 @@ asks for the key and sends it (`-Forget` unlinks). Paramètres › Serveur
   (names, colours) too. A save deleted on the console is deleted on the
   server, which keeps it aside in `deleted/`. Each upload keeps the copy it
   replaces in `previous/`.
+- **Library:** every linked console sees the server's games and apps in its
+  Bibliothèque, under "Sur le serveur" (the ones it does not have), and
+  installs them over Wi-Fi (shell 0.4.49+). Packages: `library/`.
 - **Restore** ("Récupérer", admin): the saves the console does not have come
   back, with the profiles they belong to. Nothing on the console is
   overwritten.

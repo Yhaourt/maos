@@ -106,3 +106,12 @@ of the same app replaces it. The app is on the home at once (like a game on
 the console) and listed in the Bibliothèque under "Sur la console", where
 Désinstaller removes its folder. Without Wi-Fi, maOS says so instead of
 opening it.
+
+## From the family's server
+
+With a maOS server (`server/README.md`), packages can also be put on the
+server from the PC app maOS Serveur (Bibliothèque › Ajouter un jeu; a bare
+game file is wrapped into a `.mgame` there). Every linked console lists them
+in its Bibliothèque under "Sur le serveur" and installs them over Wi-Fi: the
+shell (`ServerLibrary.java`, 0.4.49+) downloads the package into `files/roms`
+or `files/apps`, where it is opened as if it came by cable.

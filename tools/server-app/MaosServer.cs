@@ -341,6 +341,7 @@ namespace Maos
             Controls.Add(Title);
             Controls.Add(Sub);
             Controls.Add(Right);
+            Right.BringToFront();                         // its buttons above the texts
             Layout += (s, e) => Place();
             Right.SizeChanged += (s, e) => Place();          // its size is known only once its controls are in
             Title.SizeChanged += (s, e) => Place();
@@ -394,7 +395,16 @@ namespace Maos
         protected override void OnMouseEnter(EventArgs e) { hover = true; Invalidate(); base.OnMouseEnter(e); }
         protected override void OnMouseLeave(EventArgs e) { hover = down = false; Invalidate(); base.OnMouseLeave(e); }
         protected override void OnMouseDown(MouseEventArgs e) { down = true; Invalidate(); base.OnMouseDown(e); }
-        protected override void OnMouseUp(MouseEventArgs e) { down = false; Invalidate(); base.OnMouseUp(e); }
+        // Its own click: on release over it (a standard click got lost inside rows).
+        public event EventHandler Pressed;
+        protected override void OnMouseUp(MouseEventArgs e)
+        {
+            bool was = down;
+            down = false;
+            Invalidate();
+            base.OnMouseUp(e);
+            if (was && Enabled && e.Button == MouseButtons.Left && ClientRectangle.Contains(e.Location) && Pressed != null) Pressed(this, EventArgs.Empty);
+        }
         protected override void OnEnabledChanged(EventArgs e) { Invalidate(); base.OnEnabledChanged(e); }
 
         protected override void OnPaint(PaintEventArgs e)
@@ -623,7 +633,7 @@ namespace Maos
             {
                 var row = new Row(W, "Aucun serveur", "Indique-le d'abord.");
                 var go = new Pill("Choisir le serveur", PillKind.Primary, true);
-                go.Click += (s, e) => ShowTab(TabServer);
+                go.Pressed += (s, e) => ShowTab(TabServer);
                 row.Right.Controls.Add(go);
                 AddCard(row);
                 return;
@@ -685,7 +695,7 @@ namespace Maos
             var msg = Message();
             page.Controls.Add(msg);
 
-            link.Click += async (s, e) =>
+            link.Pressed += async (s, e) =>
             {
                 var name = Slug(field.Text);
                 if (name.Length == 0) { Say(msg, "Donne un nom à la console.", true); return; }
@@ -697,7 +707,7 @@ namespace Maos
                 linking = false;
                 link.Enabled = true;
             };
-            unlink.Click += async (s, e) =>
+            unlink.Pressed += async (s, e) =>
             {
                 if (consoleSerial == null) return;
                 var r = await Shell.Adb("-s " + consoleSerial + " shell am start -n com.maos.launcher/.MainActivity --ez maos_server_forget true");
@@ -774,7 +784,7 @@ namespace Maos
             page.SuspendLayout();
             page.Controls.Clear();
             var add = new Pill("Ajouter un jeu", PillKind.Primary, false) { Margin = new Padding(0, 0, 0, Look.S(18)) };
-            add.Click += async (s, e) => await AddToLibrary();
+            add.Pressed += async (s, e) => await AddToLibrary();
             page.Controls.Add(add);
             if (items.Length == 0) AddCard(new Row(W, "Aucun jeu pour l'instant", "Les consoles les installeront depuis leur Bibliothèque."));
             else AddCard(items.Cast<Dictionary<string, object>>().Select(it =>
@@ -789,7 +799,7 @@ namespace Maos
                 }
                 var row = new Row(W, (string)it["name"], sub);
                 var remove = new Pill("Retirer", PillKind.Danger, true);
-                remove.Click += async (o, e) =>
+                remove.Pressed += async (o, e) =>
                 {
                     if (MessageBox.Show(this, "Retirer « " + it["name"] + " » du serveur ?\nLes consoles qui l'ont installé le gardent.",
                             "maOS Serveur", MessageBoxButtons.OKCancel) != DialogResult.OK) return;
@@ -884,8 +894,8 @@ namespace Maos
                 ok.Left = Look.S(416) - ok.Width;
                 cancel.Left = ok.Left - Look.S(10) - cancel.Width;
                 string result = null;
-                ok.Click += (s, e) => { if (field.Text.Trim().Length > 0) { result = field.Text.Trim(); f.Close(); } };
-                cancel.Click += (s, e) => f.Close();
+                ok.Pressed += (s, e) => { if (field.Text.Trim().Length > 0) { result = field.Text.Trim(); f.Close(); } };
+                cancel.Pressed += (s, e) => f.Close();
                 field.Box.KeyDown += (s, e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; if (field.Text.Trim().Length > 0) { result = field.Text.Trim(); f.Close(); } } };
                 f.Controls.AddRange(new Control[] { label, field, ok, cancel });
                 f.Shown += (s, e) => { field.Box.Focus(); field.Box.SelectAll(); };
@@ -954,12 +964,12 @@ namespace Maos
                 var d = Describe((string)s["name"]);
                 var row = new Row(W, d[0], ProfileName(profiles, (string)s["profile"]) + " · " + When(s["mtime"]) + (d[1].Length > 0 ? " · " + d[1] : ""));
                 var get = new Pill("Télécharger", PillKind.Quiet, true);
-                get.Click += async (o, e) => await Download("saves", (string)s["path"]);
+                get.Pressed += async (o, e) => await Download("saves", (string)s["path"]);
                 row.Right.Controls.Add(get);
                 if (s["previous"] != null)
                 {
                     var before = new Pill("Version d'avant", PillKind.Quiet, true);
-                    before.Click += async (o, e) => await Download("previous", (string)s["path"]);
+                    before.Pressed += async (o, e) => await Download("previous", (string)s["path"]);
                     row.Right.Controls.Add(before);
                 }
                 return row;
@@ -974,7 +984,7 @@ namespace Maos
                     var d = Describe((string)s["name"]);
                     var row = new Row(W, d[0], ProfileName(profiles, (string)s["profile"]) + " · supprimée le " + Stamp((string)s["deleted"]));
                     var back = new Pill("Remettre", PillKind.Quiet, true);
-                    back.Click += async (o, e) =>
+                    back.Pressed += async (o, e) =>
                     {
                         try { await api.Post("/api/consoles/" + Api.Enc(chosen) + "/undelete", new Dictionary<string, object> { { "path", s["path"] } }); }
                         catch (Exception ex) { MessageBox.Show(this, ex.Message, "maOS Serveur"); }
@@ -988,7 +998,7 @@ namespace Maos
             if ((bool)me["linked"])
             {
                 var remove = new Pill("Retirer cette console", PillKind.Danger, true) { Margin = new Padding(0, Look.S(4), 0, 0) };
-                remove.Click += async (o, e) =>
+                remove.Pressed += async (o, e) =>
                 {
                     if (MessageBox.Show(this, "Retirer « " + chosen + " » ? Elle ne pourra plus sauvegarder.\nSes sauvegardes restent sur le serveur.",
                             "maOS Serveur", MessageBoxButtons.OKCancel) != DialogResult.OK) return;
@@ -1063,7 +1073,7 @@ namespace Maos
             var statusCard = AddCard(status);
             statusCard.Visible = Configured;
 
-            save.Click += (s, e) =>
+            save.Pressed += (s, e) =>
             {
                 var u = url.Text.Trim().TrimEnd('/');
                 var h = ssh.Text.Trim();
@@ -1106,7 +1116,7 @@ namespace Maos
             {
                 status.Right.Controls.Add(act);
                 if (domain != null) status.Right.Controls.Add(domain);
-                act.Click += async (s, e) =>
+                act.Pressed += async (s, e) =>
                 {
                     act.Enabled = false;
                     status.Sub.Text = "Installation…";
