@@ -105,3 +105,33 @@ is skipped) and enables all of it again when maOS is removed (`undo`, so the
 phone gets its home screen back). By hand: `adb shell pm enable <package>`.
 Rule (see the lightening incident in docs/INSTALLER.md): any change to the
 list is tested with a restart first.
+
+## Start-up 100 % maOS (same evening)
+
+From the power button on, only maOS shows, on maOS's light background
+(`#f4f5f8`, the "Doux" look): no Redmi logo, no "unlocked" padlock, no crDroid
+animation, no black screen.
+
+**Splash** (the first screen, drawn by the bootloader). The `splash` partition
+(`/dev/block/by-name/splash`, 64 MB) is a `DDPH` header then four 1080 x 2340
+BMP images (24 bpp, bottom-up), one after the other from offset 16384:
+0 = boot logo, 1 = Fastboot rabbit, 2 = "The system has been destroyed",
+3 = boot logo on an unlocked phone (with a padlock, the one this phone shows).
+`tools/boot/make-boot-art.ps1` rewrites only the pixels of images 0 and 3
+with maOS's logo (the four dots, the top one blue), in place: offsets,
+headers and sizes stay the bootloader's. Checked: exactly two images' worth
+of bytes changed. Written from recovery (`dd` to `by-name/splash`), read back
+identical. Backup: `root/splash/splash-stock.img` (SHA-256 `6a129b1c…6ba13d8`);
+to go back: `dd` it to the partition, or `fastboot flash splash splash-stock.img`.
+
+**Boot animation.** The same script draws `bootanimation.zip` (1080 x 2340,
+30 frames a second, stored): part0 once, the four dots popping in one after
+the other (the blue one first); part1 in a loop until Android has started,
+the blue dot breathing. Installed as a Magisk module, nothing changed in the
+system: `/data/adb/modules/maos-boot/system/product/media/bootanimation.zip`
+(+ `module.prop`), which Magisk puts over crDroid's
+`/product/media/bootanimation.zip`. Remove the module (Magisk app, or delete
+the folder) to get crDroid's back.
+
+Images are made on the PC with System.Drawing (no other tool); the generated
+files are kept in git-ignored `root/splash/`.
