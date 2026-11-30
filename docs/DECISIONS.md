@@ -4,6 +4,20 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-11-30 — Game names, title screens for every free game, Mega Drive checked
+
+**Decided** (shell 0.4.47, UI 0.9.67–0.9.68): the pause menu shows the
+game's name from its package (`playGame`, with the name; older shells
+keep the file name). The four free games without a picture (Libbet,
+2048, Waternet, µCity) get their title screen, captured on the console
+and scaled back to the Game Boy's 160×144. The Bibliothèque panel's
+head no longer shrinks: a two-line name ran into the details below.
+Sonic (Mega Drive) was played on the console: picture, sound and
+controls work. The touch A button overlaps the right edge of the
+Mega Drive picture (wider than the Game Boy's); left as is for now.
+**Why:** the owner asked for the three; every game in the Bibliothèque
+now has a picture.
+
 ## 2026-11-30 — Room for the camera notch
 
 **Decided** (shell 0.4.46, UI 0.9.65–0.9.66): the front camera sits in the
