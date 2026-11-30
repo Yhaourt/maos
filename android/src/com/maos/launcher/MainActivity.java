@@ -583,7 +583,9 @@ public class MainActivity extends Activity {
         /** True when the console is rooted. */
         @JavascriptInterface
         public boolean isRooted() {
-            for (String p : new String[] { "/sbin/su", "/system/bin/su", "/system/xbin/su" }) {
+            // Where Magisk puts su: /sbin (old phones), /system/bin, or the first
+            // folder of the command path (/product/bin on crDroid, Android 17).
+            for (String p : new String[] { "/sbin/su", "/system/bin/su", "/system/xbin/su", "/product/bin/su", "/system_ext/bin/su" }) {
                 if (new File(p).exists()) return true;
             }
             return false;

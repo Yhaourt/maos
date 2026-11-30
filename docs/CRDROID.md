@@ -48,3 +48,30 @@ The Novatek touchscreen works.
 MIUI or LineageOS 18.1 need Xiaomi's full fastboot ROM first (the partitions
 are dynamic now). crDroid updates itself (Settings › System › Updater), or
 again with step 3 without `format data`.
+
+## Root (Magisk v31.1, same evening)
+
+1. `Magisk-v31.1.apk` from github.com/topjohnwu/Magisk (SHA-256
+   `89cefac0a318afa39fb3880c45c87b036c05bc1ebf02a7a715b7f8d7c26ac6e7`), kept in
+   git-ignored `root/magisk/` with crDroid's own `boot.img` (from the ROM zip:
+   `boot-crdroid-13.1-20261110-stock.img`, to go back).
+2. Patched from the PC, no root needed: Magisk's `magiskboot`, `magiskinit`,
+   `magisk`, `init-ld` (the APK's `lib/arm64-v8a/lib*.so`), `boot_patch.sh` and
+   `util_functions.sh` pushed to `/data/local/tmp/mg`, then
+   `BOOTMODE=false PREINITDEVICE=mmcblk0p66 sh boot_patch.sh boot.img`.
+   **PREINITDEVICE is needed**: without it Magisk logs "preinit dir not found"
+   and never puts `su` in the command path. `mmcblk0p66` comes from
+   `/debug_ramdisk/magisk --preinit-device` on a first patched boot. In Git
+   Bash, `MSYS_NO_PATHCONV=1` (or adb paths become Windows paths).
+3. `fastboot flash boot boot-crdroid-13.1-20261110-magisk-v31.1.img`, `adb install
+   Magisk-v31.1.apk`; maOS in maintenance mode, Magisk opened from the PC (`am
+   start -n com.topjohnwu.magisk/.ui.MainActivity`; maOS is the home screen, so
+   there is no icon): "Additional setup" › OK, it restarts. `su` is then in
+   `/product/bin` (first folder of PATH on this Android).
+4. In Magisk › Superuser: maOS and Shell allowed (a first prompt that timed
+   out is remembered as "deny"). From the PC, as root: the root keeper
+   (`tools/magisk-grant/maos-root.sh`) into `/data/adb/service.d`, then the
+   Shell policy deleted. maOS: battery limit 80 % running, system setup as root.
+   maOS 0.4.38 also looks for `su` in `/product/bin` (`isRooted`).
+
+Updating crDroid (OTA) replaces boot.img: patch the new one the same way.
