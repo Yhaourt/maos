@@ -4,6 +4,25 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-11-30 — The Boutique becomes the Bibliothèque; no manage mode on the home
+
+**Decided:** the Boutique app is now the **Bibliothèque** (`ui/js/library.js`,
+app id `library`), the one place to manage games and apps: "Sur la console"
+first (installed, last played first), then what can be installed, by
+console. A game's page has Jouer / Installer, Désinstaller (a second tap
+confirms) and, once installed, the saves of the profile playing now (each can
+be deleted, a second tap confirms). The page opens without Wi-Fi; only a
+download asks for it.
+**Removed:** the dock's "Gérer" button and the home's manage mode (remove
+badges, the game sheet `gamesheet.js`): the home is only for playing.
+**Why:** the owner found one place for install, uninstall and saves simpler
+and more relevant than a mode hidden in the dock.
+**Also:** the library cards keep their name and button at the bottom left
+and the icon in the top right corner, so a long name never runs over the
+drawing (item 7 of docs/DESIGN-PASS.md).
+**Next, asked by the owner:** a fresher, more colourful and original look,
+games with box art.
+
 ## 2026-11-30 — The interface is written for a modern web engine
 
 **Decided:** maOS's interface targets the family console's engine (crDroid,
