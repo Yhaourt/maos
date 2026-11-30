@@ -17,7 +17,7 @@
 # art/<id>.png.
 #
 # The database files are downloaded once into tools/cache/ (git-ignored);
-# packages are written to games/ (git-ignored). Copy them to the console with
+# packages are written to packages/ (git-ignored). Copy them to the console with
 # tools/push.ps1.
 
 param(
@@ -32,7 +32,7 @@ $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $root = Split-Path $PSScriptRoot -Parent
 $cache = Join-Path $PSScriptRoot 'cache'
-$out = Join-Path $root 'games'
+$out = Join-Path $root 'packages'
 New-Item -ItemType Directory -Force $cache, $out | Out-Null
 Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
 
@@ -214,4 +214,4 @@ try {
 } finally {
   $zip.Dispose(); $fs.Dispose()
 }
-Write-Host "  $($info.name) -> games/$Id.mgame ($([math]::Round((Get-Item $dest).Length / 1KB)) Ko)" -ForegroundColor Green
+Write-Host "  $($info.name) -> packages/$Id.mgame ($([math]::Round((Get-Item $dest).Length / 1KB)) Ko)" -ForegroundColor Green

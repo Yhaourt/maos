@@ -5,15 +5,15 @@ like the home server's) is added the same way:
 
 1. **Make its package on the PC**: one file that holds it and everything
    about it.
-   - a game: `tools/pack-game.ps1` → `games/<id>.mgame`
-   - a custom app: `tools/pack-app.ps1` → `apps/<id>.mapp`
+   - a game: `tools/pack-game.ps1` → `packages/<id>.mgame`
+   - a custom app: `tools/pack-app.ps1` → `packages/<id>.mapp`
 2. **Send it**, console plugged in: `tools/push.ps1`. It copies the packages
    (and `console/config.json`) into maOS's folder and reloads maOS, which
    opens them by itself.
 3. **Remove it** from the console in the Bibliothèque (Désinstaller).
 
 A package is a zip, flat (no folders), named after its id: lowercase letters,
-digits and dashes. `games/` and `apps/` are git-ignored.
+digits and dashes. Both kinds are made in one folder, `packages/` (git-ignored); `tools/push.ps1` sends each where maOS expects it on the console (games to `files/roms`, apps to `files/apps`).
 
 ## Game package (.mgame)
 

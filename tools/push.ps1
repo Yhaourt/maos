@@ -1,20 +1,20 @@
 # push.ps1: send this console's games, apps and configuration to it.
 #
 # The way to add a game or a custom app is the same (docs/PACKAGES.md):
-#   1. make its package on the PC: tools/pack-game.ps1 (games/<id>.mgame) or
-#      tools/pack-app.ps1 (apps/<id>.mapp);
+#   1. make its package on the PC: tools/pack-game.ps1 (packages/<id>.mgame) or
+#      tools/pack-app.ps1 (packages/<id>.mapp): both kinds in one folder;
 #   2. run this script: the packages go to maOS's folder on the console, and
 #      maOS opens them when it reloads (this script reloads it).
 #
 # Loose files still work: roms/<id>.nes (or .gb, .gbc, .md...) and
 # art/<id>.png (box art), named after the game's id in lowercase. (A patch
 # roms/<id>.ips, e.g. a translation, is copied too but not applied: patch the
-# ROM itself instead.) games/, apps/, roms/ and art/ are git-ignored.
+# ROM itself instead.) packages/, roms/ and art/ are git-ignored.
 # Nothing is removed from the console: games and apps are uninstalled from
 # the Bibliothèque.
 #
 #   powershell -ExecutionPolicy Bypass -File tools/push.ps1
-#       checks the names, then copies games/*.mgame, apps/*.mapp, roms/ and
+#       checks the names, then copies packages/ (games and apps), roms/ and
 #       art/ into maOS's own folder on the console
 #       (Android/data/com.maos.launcher/files), with console/config.json
 #   powershell -ExecutionPolicy Bypass -File tools/push.ps1 -Rename "Legend of Zelda, The (Europe).nes" -Id zelda
@@ -83,8 +83,8 @@ if ($bad) {
 & adb get-state 2>$null | Out-Null
 if ($LASTEXITCODE -ne 0) { throw 'No console over USB (adb devices)' }
 $copies = @(
-  @{ local = 'games'; remote = $folders.roms; filter = '*.mgame' },
-  @{ local = 'apps'; remote = $folders.apps; filter = '*.mapp' },
+  @{ local = 'packages'; remote = $folders.roms; filter = '*.mgame' },
+  @{ local = 'packages'; remote = $folders.apps; filter = '*.mapp' },
   @{ local = 'roms'; remote = $folders.roms; filter = '*' },
   @{ local = 'art'; remote = $folders.art; filter = '*' }
 )

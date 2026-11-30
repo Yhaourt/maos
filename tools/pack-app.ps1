@@ -11,7 +11,7 @@
 #        drawn white on the tile's colours looks best); default: the first
 #        letter of the name.
 # -Cover: a picture over the whole tile instead (like a game's box art).
-# Packages are written to apps/ (git-ignored).
+# Packages are written to packages/ (git-ignored), next to the games' ones.
 
 param(
   [Parameter(Mandatory = $true)][string]$Name,   # shown on the home
@@ -24,7 +24,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
-$out = Join-Path $root 'apps'
+$out = Join-Path $root 'packages'
 New-Item -ItemType Directory -Force $out | Out-Null
 Add-Type -AssemblyName System.IO.Compression
 
@@ -65,4 +65,4 @@ try {
 } finally {
   $zip.Dispose(); $fs.Dispose()
 }
-Write-Host "  $Name -> apps/$Id.mapp" -ForegroundColor Green
+Write-Host "  $Name -> packages/$Id.mapp" -ForegroundColor Green

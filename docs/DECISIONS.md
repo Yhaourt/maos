@@ -4,6 +4,18 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-11-30 — One packages/ folder; Elon is back as a package
+
+**Decided:** `tools/pack-game.ps1` and `tools/pack-app.ps1` both write to
+one git-ignored folder, `packages/` (was `games/` and `apps/`);
+`tools/push.ps1` sends each kind where maOS expects it on the console.
+Elon (the robot's web app on the home server) returns as `elon.mapp`, its
+tile drawn from its own pixel face (`website/console/icon.svg` in the elon
+repository). Its page now shows only Elon's face, retro (dark screen,
+square pixels), and its six mood buttons, each with its mood's own little
+face; "Parler" and the status pill are gone (a message shows only when Elon
+does not answer).
+
 ## 2026-11-30 — Custom apps are packages too (.mapp); one way to add things
 
 **Decided:** a custom app (a web app: the home server's page, a site) is an

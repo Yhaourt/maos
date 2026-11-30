@@ -16,8 +16,7 @@ desktop.ini
 /roms/
 /emulator/
 /art/
-/games/
-/apps/
+/packages/
 tools/cache/
 
 # Console root: stock and Magisk-patched boot images (never committed)
