@@ -72,6 +72,8 @@ public class GameActivity extends Activity implements LifecycleOwner {
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
         CrashLog.install(this, "game");
+        running = true;
+        generation++;                          // a game ending just before keeps the process for this one
         Games.home = getExternalFilesDir(null);   // its own process: maOS's folder is set here too
         lifecycle.setCurrentState(Lifecycle.State.CREATED);
         root = new FrameLayout(this);
@@ -458,7 +460,20 @@ public class GameActivity extends Activity implements LifecycleOwner {
     protected void onDestroy() {
         lifecycle.setCurrentState(Lifecycle.State.DESTROYED);
         super.onDestroy();
+        // The game's process ends with the game: a libretro core loaded a second
+        // time in the same process keeps state from the first (melonDS: the
+        // cartridge, and Pokémon SoulSilver's "erreur de communication"). Two
+        // seconds first, for the core to close and write its own save (.sav);
+        // a game started meanwhile keeps the process.
+        running = false;
+        final int mine = generation;
+        new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
+            if (generation == mine && !running) android.os.Process.killProcess(android.os.Process.myPid());
+        }, 2000);
     }
+
+    private static int generation;           // games started in this process
+    private static boolean running;          // a game screen is open
 
     private void hideSystemUi() {
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN

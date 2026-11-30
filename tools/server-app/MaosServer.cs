@@ -1218,7 +1218,7 @@ namespace Maos
         // "tobu.state": the game ("Tobu") and the kind of save; the game's own save says nothing more.
         static string[] Describe(string name)
         {
-            var m = Regex.Match(name, @"^(.+)\.srm$");
+            var m = Regex.Match(name, @"^(.+)\.(?:srm|sav)$");   // .sav: the DS's own save
             if (m.Success) return new[] { Pretty(m.Groups[1].Value), "" };
             m = Regex.Match(name, @"^(.+)\.state(\d*|\.auto)$");
             if (m.Success) return new[] { Pretty(m.Groups[1].Value), "sauvegarde rapide" };

@@ -52,8 +52,9 @@ class Games {
     // "<game>.state" for the pause menu's save. (Older consoles' RetroArch
     // saves: "<game>.state1"... "<game>.state.auto", with "<file>.png"
     // thumbnails, deleted with them; their .srm is picked up by GameActivity.)
+    // The DS (melonDS) writes its game's own save itself: "<game>.sav".
 
-    private static final Pattern SAVE = Pattern.compile("(.+)\\.srm");
+    private static final Pattern SAVE = Pattern.compile("(.+)\\.(?:srm|sav)");
     private static final Pattern STATE = Pattern.compile("(.+)\\.state(\\d*|\\.auto)");
 
     static File savesDir(String profile) {
