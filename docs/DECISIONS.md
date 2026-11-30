@@ -4,6 +4,23 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-11-30 — The maOS server: saves backup, linked by cable
+
+**Decided** (shell 0.4.48, UI 0.9.70): our own small server
+(`server/maos-server.py`, Python standard library, behind Caddy for
+HTTPS; `server/install.sh` for Ubuntu). One key per console, made on the
+server (`maos-server add <console>`) and sent to the console by cable
+(`tools/link-server.ps1`); the console never shows or asks for it.
+Backup after each game, at start and on demand: what the server lacks
+or has older is sent, with the profiles. Restore (admin, Paramètres ›
+Serveur) brings back what the console lacks, never overwriting. The
+server keeps the copy each upload replaces and every deleted save.
+Packages (.mgame, .mapp) on the server: later.
+**Why:** the owner chose linking by cable only (no key typed on the
+console, nothing to pair on screen), our own server over a generic file
+server (one key per console, revocable), and the backup with the link.
+Tested end to end on the console against a local server.
+
 ## 2026-11-30 — A server per household, optional (not built yet)
 
 **Decided:** saves backup, and later the Bibliothèque's packages (.mgame,
