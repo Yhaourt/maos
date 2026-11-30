@@ -121,7 +121,7 @@
     }
     clearTimeout(closeTimer);           // reopened while closing: keep it open
     openedApp = app;
-    appView.classList.remove('closing');
+    appView.classList.remove('closing', 'morphing');   // its own entrance plays unless it morphs
     appOpen = true;                     // decided now; the animation catches up (see M.openPage)
     appOrigin = M.origin;
     M.origin = null;
@@ -168,6 +168,7 @@
     // Back into its tile (re-rendered meanwhile: find it again by its app).
     var tile = openedApp && document.querySelector('.tile[data-id="' + CSS.escape(openedApp.id) + '"]');
     if (tile && M.morph(appView, tile, settleApp)) return;
+    appView.classList.remove('morphing');
     appView.classList.add('closing');
     closeTimer = setTimeout(settleApp, 320);
   };

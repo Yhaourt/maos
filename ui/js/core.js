@@ -336,7 +336,10 @@
     t.ready.catch(function () { /* skipped by a newer transition: fine */ });
     t.finished.finally(function () {
       to.style.viewTransitionName = '';
-      to.classList.remove('morphing');
+      // A page or app keeps its entrance animation off while it stays open:
+      // turning it back on would replay it (the page would fade out and in).
+      // M.openPage / M.closePage (and the app view) clear it themselves.
+      if (!to.matches('.page, .app-view')) to.classList.remove('morphing');
     });
     return true;
   };
@@ -351,7 +354,7 @@
 
   M.openPage = function (page) {
     clearTimeout(page.closeTimer);
-    page.classList.remove('closing');
+    page.classList.remove('closing', 'morphing');      // its own entrance plays unless it morphs
     page.isOpen = true;
     page.origin = M.origin;                             // to shrink back into on close
     M.origin = null;
@@ -366,6 +369,7 @@
     // Back into the tile it came from (if that tile is still there).
     if (page.origin && page.origin.isConnected &&
         M.morph(page, page.origin, function () { settle(page); })) return;
+    page.classList.remove('morphing');                  // or its exit animation would be off
     page.classList.add('closing');
     page.closeTimer = setTimeout(function () { settle(page); }, 260);
   };
