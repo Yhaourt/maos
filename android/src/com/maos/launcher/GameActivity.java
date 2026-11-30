@@ -7,6 +7,7 @@ import android.os.Bundle;
 import android.util.Log;
 import android.view.Gravity;
 import android.view.KeyEvent;
+import android.view.MotionEvent;
 import android.view.View;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
@@ -57,6 +58,8 @@ public class GameActivity extends Activity implements LifecycleOwner {
     private GLRetroView retro;
     private GamePad pad;
     private View pauseMenu;
+    private final java.util.List<TextView> menuItems = new java.util.ArrayList<>();
+    private int menuIndex;
     private File srm, state;
     private String title;
 
@@ -231,6 +234,7 @@ public class GameActivity extends Activity implements LifecycleOwner {
         name.setGravity(Gravity.CENTER);
         name.setPadding(0, 0, 0, dp(16));
         card.addView(name);
+        menuItems.clear();
         card.addView(menuButton("Reprendre", true, v -> closePause(null)));
         card.addView(menuButton("Sauvegarder la partie", false, v -> saveState()));
         if (state.isFile()) card.addView(menuButton("Reprendre la sauvegarde", false, v -> closePause(read(state))));
@@ -238,12 +242,15 @@ public class GameActivity extends Activity implements LifecycleOwner {
         dim.addView(card, new FrameLayout.LayoutParams(dp(360), -2, Gravity.CENTER));
         pauseMenu = dim;
         root.addView(dim, new FrameLayout.LayoutParams(-1, -1));
+        menuIndex = 0;
+        if (pad == null || pad.getVisibility() != View.VISIBLE) selectMenu(0);   // played with a controller: show where it is
     }
 
     private void closePause(final byte[] load) {
         if (pauseMenu == null) return;
         root.removeView(pauseMenu);
         pauseMenu = null;
+        menuNav.stop();
         lifecycle.setCurrentState(Lifecycle.State.RESUMED);   // the game runs again
         hideSystemUi();
         if (load != null) new Thread(() -> retro.unserializeState(load, true)).start();
@@ -295,6 +302,7 @@ public class GameActivity extends Activity implements LifecycleOwner {
         b.setTextColor(main ? Color.WHITE : 0xff1d2028);
         b.setBackground(round(main ? 0xff36b9e8 : 0xffffffff, dp(26)));
         b.setOnClickListener(click);
+        menuItems.add(b);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, dp(52));
         lp.topMargin = dp(8);
         b.setLayoutParams(lp);
@@ -312,6 +320,80 @@ public class GameActivity extends Activity implements LifecycleOwner {
     public void onBackPressed() {
         if (pauseMenu != null) closePause(null);
         else openPause();
+    }
+
+    // -------------------------------------------------------- Controllers --
+    // A physical controller (Pads): its buttons and sticks go to the game, the
+    // touch controls step aside until the screen is touched again. PS / Home
+    // opens the pause menu, where the cross moves and the bottom button
+    // chooses.
+
+    private final Pads.Repeater menuNav = new Pads.Repeater(word -> {
+        if (word.equals("up")) selectMenu(menuIndex - 1);
+        else if (word.equals("down")) selectMenu(menuIndex + 1);
+    });
+
+    private void usingController() {
+        if (pad != null && pad.getVisibility() == View.VISIBLE) {
+            pad.releaseAll();
+            pad.setVisibility(View.GONE);
+        }
+    }
+
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent e) {
+        if (pad != null && e.getActionMasked() == MotionEvent.ACTION_DOWN && pad.getVisibility() != View.VISIBLE) {
+            pad.setVisibility(View.VISIBLE);            // touched: the touch controls come back
+        }
+        return super.dispatchTouchEvent(e);
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent e) {
+        if (retro == null || !Pads.isPad(e.getSource()) || e.getKeyCode() == KeyEvent.KEYCODE_BACK) return super.dispatchKeyEvent(e);
+        int key = e.getKeyCode();
+        boolean down = e.getAction() == KeyEvent.ACTION_DOWN;
+        if (pauseMenu != null) {
+            if (!down || e.getRepeatCount() > 0 && key != KeyEvent.KEYCODE_DPAD_UP && key != KeyEvent.KEYCODE_DPAD_DOWN) return true;
+            String w = Pads.menuWord(key);
+            if ("up".equals(w)) selectMenu(menuIndex - 1);
+            else if ("down".equals(w)) selectMenu(menuIndex + 1);
+            else if ("ok".equals(w) && menuIndex < menuItems.size()) menuItems.get(menuIndex).performClick();
+            else if ("back".equals(w) || "home".equals(w)) closePause(null);
+            return true;
+        }
+        if (key == KeyEvent.KEYCODE_BUTTON_MODE) {     // PS / Home: the pause menu
+            if (down && e.getRepeatCount() == 0) openPause();
+            return true;
+        }
+        usingController();
+        if (e.getRepeatCount() == 0) retro.sendKeyEvent(e.getAction(), Pads.retroKey(key), Pads.port(e.getDeviceId()));
+        return true;
+    }
+
+    @Override
+    public boolean dispatchGenericMotionEvent(MotionEvent e) {
+        if (retro == null || !Pads.isPad(e.getSource()) || e.getAction() != MotionEvent.ACTION_MOVE) return super.dispatchGenericMotionEvent(e);
+        if (pauseMenu != null) { menuNav.motion(e); return true; }
+        int port = Pads.port(e.getDeviceId());
+        int[] d = Pads.direction(e);                    // the cross, or the left stick as a cross (8-bit games have no stick)
+        if (d[0] != 0 || d[1] != 0) usingController();
+        retro.sendMotionEvent(GLRetroView.MOTION_SOURCE_DPAD, d[0], d[1], port);
+        retro.sendMotionEvent(GLRetroView.MOTION_SOURCE_ANALOG_LEFT, e.getAxisValue(MotionEvent.AXIS_X), e.getAxisValue(MotionEvent.AXIS_Y), port);
+        retro.sendMotionEvent(GLRetroView.MOTION_SOURCE_ANALOG_RIGHT, e.getAxisValue(MotionEvent.AXIS_Z), e.getAxisValue(MotionEvent.AXIS_RZ), port);
+        return true;
+    }
+
+    /** The pause menu's button the controller is on: a blue ring around it. */
+    private void selectMenu(int i) {
+        if (menuItems.isEmpty()) return;
+        menuIndex = Math.max(0, Math.min(menuItems.size() - 1, i));
+        for (int k = 0; k < menuItems.size(); k++) {
+            TextView b = menuItems.get(k);
+            GradientDrawable bg = round(k == 0 ? 0xff36b9e8 : 0xffffffff, dp(26));
+            if (k == menuIndex) bg.setStroke(dp(3), k == 0 ? 0xff1d7fa6 : 0xff36b9e8);
+            b.setBackground(bg);
+        }
     }
 
     private int dp(int v) {

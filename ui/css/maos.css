@@ -40,6 +40,10 @@
 /* No outline after a tap; a clear one when moving with a keyboard or a pad. */
 :focus:not(:focus-visible) { outline: none; }
 :focus-visible { outline: 0.6vh solid var(--accent); outline-offset: 0.6vh; }
+/* A controller's ring (pad.js): the same blue ring, on whatever it is on. On the
+   shelves, a selected game already wears its own ring. */
+.pad-mode .pad-focus { outline: 0.6vh solid var(--accent); outline-offset: 0.6vh; }
+.pad-mode .tile.pad-focus, .pad-mode .lib-card.pad-focus { outline: none; }
 
 /* Elements with a display rule must still disappear when [hidden]. */
 [hidden] { display: none !important; }
@@ -615,6 +619,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   text-transform: uppercase;
 }
 .page-content .section-title { margin-bottom: var(--s1); }   /* rows below have their own height */
+.section-title.section-gap { margin-top: var(--s4); }   /* a second list in the same section */
 .row {
   display: flex;
   align-items: center;

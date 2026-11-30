@@ -22,6 +22,7 @@ import android.os.Vibrator;
 import android.provider.Settings;
 import android.view.Display;
 import android.view.KeyEvent;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
@@ -60,6 +61,27 @@ public class MainActivity extends Activity {
     private Wifi wifi;
     private Games games;
     private GameDownloads downloads;
+    private Controllers controllers;
+
+    private void controllerEvent(String json) {
+        runOnUiThread(() -> web.evaluateJavascript(
+                "window.maosControllerEvent && window.maosControllerEvent(" + JSONObject.quote(json) + ")", null));
+    }
+    // A controller connected or gone (switched on, plugged in, asleep).
+    private final android.hardware.input.InputManager.InputDeviceListener padListener =
+            new android.hardware.input.InputManager.InputDeviceListener() {
+        @Override public void onInputDeviceAdded(int id) {
+            android.view.InputDevice d = android.view.InputDevice.getDevice(id);
+            if (Pads.isController(d)) {
+                try { controllerEvent(new JSONObject().put("state", "connected").put("name", d.getName()).toString()); }
+                catch (Exception ignored) { /* never */ }
+            }
+        }
+        @Override public void onInputDeviceRemoved(int id) {
+            controllerEvent("{\"state\":\"disconnected\"}");
+        }
+        @Override public void onInputDeviceChanged(int id) { }
+    };
     // Power button: maOS shows its lock screen when the screen goes off, and
     // again when it comes back on (in case the page was paused in between).
     private final BroadcastReceiver screenReceiver = new BroadcastReceiver() {
@@ -94,8 +116,32 @@ public class MainActivity extends Activity {
         if (web != null) web.evaluateJavascript("window.maosVolumeEvent && window.maosVolumeEvent(" + mediaVolume() + ")", null);
     }
 
+    // A controller (DualShock, GameSir...) in maOS's menus: its buttons become
+    // words for the page, window.maosPad(word) (ui/js/pad.js); the page never
+    // sees them as keys, so nothing scrolls or types by itself.
+    private void padWord(String word) {
+        if (web != null) web.evaluateJavascript("window.maosPad && window.maosPad('" + word + "')", null);
+    }
+    private final Pads.Repeater padRepeater = new Pads.Repeater(this::padWord);
+
+    @Override
+    public boolean dispatchGenericMotionEvent(MotionEvent event) {
+        if (Pads.isPad(event.getSource()) && event.getAction() == MotionEvent.ACTION_MOVE) {
+            padRepeater.motion(event);
+            return true;
+        }
+        return super.dispatchGenericMotionEvent(event);
+    }
+
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
+        if (Pads.isPad(event.getSource()) && event.getKeyCode() != KeyEvent.KEYCODE_BACK) {
+            String word = Pads.menuWord(event.getKeyCode());
+            boolean direction = word != null && (word.equals("up") || word.equals("down") || word.equals("left") || word.equals("right"));
+            // Directions repeat while held; the other buttons act once.
+            if (word != null && event.getAction() == KeyEvent.ACTION_DOWN && (event.getRepeatCount() == 0 || direction)) padWord(word);
+            return true;
+        }
         boolean handled = super.dispatchKeyEvent(event);   // Android changes the volume (and shows its panel)
         int key = event.getKeyCode();
         if (key == KeyEvent.KEYCODE_VOLUME_UP || key == KeyEvent.KEYCODE_VOLUME_DOWN) {
@@ -160,6 +206,10 @@ public class MainActivity extends Activity {
         // Bibliothèque downloads: progress goes to the UI as window.maosDownloadEvent(json).
         downloads = new GameDownloads(json -> runOnUiThread(() -> web.evaluateJavascript(
                 "window.maosDownloadEvent && window.maosDownloadEvent(" + JSONObject.quote(json) + ")", null)));
+        // Controllers: pairing events and controllers coming and going go to
+        // the UI as window.maosControllerEvent(json).
+        controllers = new Controllers(this, this::controllerEvent);
+        ((android.hardware.input.InputManager) getSystemService(Context.INPUT_SERVICE)).registerInputDeviceListener(padListener, handler);
 
         web.loadUrl(uiUrl());
         hideSystemUi();
@@ -518,6 +568,28 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public String listGames() {
             return downloads.list();
+        }
+
+        /** Paramètres > Manettes: connected, paired and found controllers (Controllers). */
+        @JavascriptInterface
+        public String listControllers() {
+            return controllers.list();
+        }
+
+        /** Look for Bluetooth controllers in pairing mode (30 s). */
+        @JavascriptInterface
+        public boolean searchControllers(String key) {
+            return allowed(key) && controllers.search();
+        }
+
+        @JavascriptInterface
+        public boolean pairController(String key, String address) {
+            return allowed(key) && controllers.pair(address);
+        }
+
+        @JavascriptInterface
+        public boolean forgetController(String key, String address) {
+            return allowed(key) && controllers.forget(address);
         }
 
         /** This console's custom apps, from their packages (AppPackages), as JSON. */

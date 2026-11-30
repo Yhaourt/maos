@@ -6,7 +6,7 @@
 //
 // A WebView cannot load ES modules from local files, so the scripts
 // share one object, `window.maos`, and are loaded in order by index.html:
-// version, apps, core, home, library, cast, profiles, settings, main.
+// version, apps, core, home, library, cast, profiles, settings, pad, main.
 
 (function () {
   'use strict';
