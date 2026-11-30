@@ -4,6 +4,18 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-11-30 — Physical controllers, in games and in maOS
+
+**Decided:** maOS supports physical controllers everywhere
+(docs/CONTROLLERS.md; shell 0.4.43, UI 0.9.50): in games (buttons by
+position, a player per controller, touch controls step aside, PS/Home opens
+the pause menu), in every maOS screen (a blue ring moved with the cross,
+ok / back / home / menu), and Paramètres > Manettes to pair Bluetooth
+controllers, since Android's settings are out of reach behind maOS.
+**Why:** prepares the GameSir G8 Galileo (USB-C); a DualShock 4 is the same
+kind of device for Android, so it is the test controller now. DualShock 4
+rather than 5: the phone's kernel (4.19) has no DualSense driver.
+
 ## 2026-11-30 — One packages/ folder; Elon is back as a package
 
 **Decided:** `tools/pack-game.ps1` and `tools/pack-app.ps1` both write to

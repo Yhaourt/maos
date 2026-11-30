@@ -29,9 +29,10 @@ final class Pads {
                 || (source & InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK;
     }
 
-    /** True for a device that is a controller (not the phone's own keys). */
+    /** True for a device that is a controller: external (Bluetooth, USB), not
+     *  the phone's own parts (the Redmi's fingerprint sensor says JOYSTICK). */
     static boolean isController(InputDevice d) {
-        return d != null && !d.isVirtual() && isPad(d.getSources());
+        return d != null && !d.isVirtual() && d.isExternal() && isPad(d.getSources());
     }
 
     /** The controllers plugged in or paired and connected now. */
