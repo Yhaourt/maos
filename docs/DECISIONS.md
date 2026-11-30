@@ -4,6 +4,15 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-11-30 — One margin for the four screen edges
+
+**Decided** (UI 0.9.60): the screen's edge margin `--m` is the same on the
+four sides, 6.4vh (69 px on the console), instead of 5.5vw on the sides
+(129 px) and 3.4vh / 5vh at the top and bottom (37 / 54 px). The gaps
+between elements were already the same across and down (the spacing
+scale is in vh).
+**Why:** the owner asked for horizontal and vertical spacing to match.
+
 ## 2026-11-30 — Separators back
 
 **Decided** (UI 0.9.59): the owner preferred the hairlines. All four are
