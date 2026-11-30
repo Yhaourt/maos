@@ -17,7 +17,7 @@ per console) and never serves anything to anyone else.
   or type. A name already known gets a new key (its saves stay).
 - **Bibliothèque:** the family's games and apps on the server. "Ajouter un jeu"
   takes a `.mgame`, a `.mapp`, or a game file (`.nes`, `.gb`, `.gbc`, `.md`,
-  `.sms`, `.gg`): the app finds its box art, title screen, screenshot, year and
+  `.sms`, `.gg`, `.nds`): the app finds its box art, title screen, screenshot, year and
   players by itself (libretro database and thumbnails, like `tools/pack-game.ps1`),
   asks to check its name and makes the `.mgame`. "Retirer" takes it off the
   server (kept aside in `library-removed/`); consoles that installed it keep it.

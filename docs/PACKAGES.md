@@ -20,7 +20,7 @@ digits and dashes. Both kinds are made in one folder, `packages/` (git-ignored);
 | Entry        | What                                                              |
 |--------------|-------------------------------------------------------------------|
 | `game.json`  | the game's info (below), required                                 |
-| `<id>.<ext>` | the game itself: `.nes`, `.gb`, `.gbc`, `.md`, `.sms`, `.gg`; required |
+| `<id>.<ext>` | the game itself: `.nes`, `.gb`, `.gbc`, `.md`, `.sms`, `.gg`, `.nds`; required |
 | `cover.png`  | its box art (jaquette); the title screen when there is no box art |
 | `title.png`  | its title screen (optional)                                       |
 | `snap.png`   | a screenshot (optional)                                           |

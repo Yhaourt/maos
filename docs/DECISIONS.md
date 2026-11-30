@@ -4,6 +4,25 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-11-30 — Nintendo DS (melonDS), and Accès root in Maintenance
+
+**Decided** (shell 0.4.50, UI 0.9.72, server version 4): `.nds` games run
+with libretro's melonDS core (downloaded by the console like the others).
+Its two screens sit one above the other in the middle of the landscape
+screen (`melonds_screen_layout` Top/Bottom), so maOS's controls keep the
+sides: the pad, X A B Y in a diamond, L and R above them, Select and Start.
+A finger off the controls goes to the game: the lower screen is touched
+directly (`melonds_touch_mode` Touch). Started straight into the game, no
+DS BIOS or firmware. A DS game is up to 512 MB: packages up to 512 MB on
+the server and the console, and the console writes a package's game file
+straight to disk (it was read into memory, 64 MB at most). The PC app and
+`pack-game.ps1` know `.nds` (libretro's "Nintendo - Nintendo DS" lists).
+"Accès root" moves from Système to Maintenance (admin only).
+**Why:** the owner asked for the DS core, to try a DS game, and for root
+under Maintenance.
+**Not tested yet:** a DS game on the console (speed on the Redmi's
+Snapdragon 660, touch, saves: melonDS may keep its own save file).
+
 ## 2026-11-30 — maOS Serveur finds a game's box art by itself
 
 **Decided:** before wrapping a bare game file, the PC app looks it up the
