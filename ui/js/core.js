@@ -78,7 +78,30 @@
   if (!profiles.some(function (p) { return p.id === currentId; })) currentId = profiles[0].id;
 
   function profileKey(key) { return 'maos.p.' + currentId + '.' + key; }
-  function saveProfiles() { store('maos.profiles', profiles); }
+  function saveProfiles() { store('maos.profiles', profiles); sendProfiles(); }
+  // The profiles also go to the household's server with the saves (shell
+  // 0.4.48+, if linked), so a reset console finds its players back.
+  // Names and colours only (not the time each was last used).
+  function sendProfiles() {
+    if (!M.bridge || !M.bridge.setServerProfiles) return;
+    if (!window.maosKey) { setTimeout(sendProfiles, 1000); return; }   // given by the shell once the page loaded
+    M.bridge.setServerProfiles(window.maosKey, JSON.stringify(profiles.map(function (p) {
+      return { id: p.id, name: p.name, color: p.color, admin: !!p.admin };
+    })));
+  }
+  setTimeout(sendProfiles, 0);           // at start
+  // After a restore from the server: its players that this console does not
+  // have come back (their saves are under their id). Returns how many.
+  M.addServerProfiles = function (list) {
+    var added = 0;
+    (list || []).forEach(function (p) {
+      if (!p || p.admin || typeof p.id !== 'string' || typeof p.name !== 'string' || M.profileById(p.id)) return;
+      profiles.push({ id: p.id, name: p.name, color: M.PROFILE_COLORS[p.color] ? p.color : 'blue' });
+      added++;
+    });
+    if (added) { saveProfiles(); profileChanged(); }
+    return added;
+  };
 
   // Most recently used first (lastUsed: time of the last switch to it).
   M.profiles = function () {

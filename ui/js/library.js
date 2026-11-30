@@ -149,6 +149,7 @@
     if (d.toDateString() === y.toDateString()) return 'Hier ' + hm;
     return d.getDate() + ' ' + SHORT_MONTHS[d.getMonth()] + (d.getFullYear() !== now.getFullYear() ? ' ' + d.getFullYear() : '') + ' ' + hm;
   }
+  M.when = when;                        // also for Paramètres › Serveur
   function fileSize(bytes) {
     if (bytes < 1024) return bytes + ' o';
     if (bytes < 1024 * 1024) return Math.round(bytes / 1024) + ' Ko';

@@ -57,6 +57,7 @@ public class MainActivity extends Activity {
     private final String bridgeKey = new BigInteger(130, new SecureRandom()).toString(32);
     private WebView web;
     private Updater updater;
+    private Backup backup;                 // saves on the household's server, if linked
     private Kiosk kiosk;
     private Wifi wifi;
     private Games games;
@@ -203,6 +204,10 @@ public class MainActivity extends Activity {
         // Update events are forwarded to the UI as window.maosUpdateEvent(json).
         updater = new Updater(this, json -> runOnUiThread(() -> web.evaluateJavascript(
                 "window.maosUpdateEvent && window.maosUpdateEvent(" + JSONObject.quote(json) + ")", null)));
+        // Saves on the household's server: its events go to the UI as window.maosServerEvent(json).
+        backup = new Backup(this, json -> runOnUiThread(() -> web.evaluateJavascript(
+                "window.maosServerEvent && window.maosServerEvent(" + JSONObject.quote(json) + ")", null)));
+        handler.postDelayed(() -> backup.backupAsync(), 30000);   // at start, once Wi-Fi is up
         readToken(getIntent());
         kiosk = new Kiosk(this);
         // Wi-Fi events are forwarded to the UI as window.maosWifiEvent(json).
@@ -280,6 +285,18 @@ public class MainActivity extends Activity {
             updater.setToken(token);
             intent.removeExtra("maos_github_token");
             updater.checkAsync();
+        }
+        // The household's maOS server, linked by cable (tools/link-server.ps1, see Backup).
+        String server = intent != null ? intent.getStringExtra("maos_server_url") : null;
+        String serverKey = intent != null ? intent.getStringExtra("maos_server_key") : null;
+        if (server != null && serverKey != null) {
+            intent.removeExtra("maos_server_url");
+            intent.removeExtra("maos_server_key");
+            backup.link(server, serverKey);
+        }
+        if (intent != null && intent.getBooleanExtra("maos_server_forget", false)) {
+            intent.removeExtra("maos_server_forget");
+            backup.forget();
         }
     }
 
@@ -387,6 +404,7 @@ public class MainActivity extends Activity {
         if (fromGame) {                    // back from a game: did its emulator crash?
             fromGame = false;
             CrashLog.collectNative(this);
+            backup.backupAsync();          // its saves to the server, if linked
         }
     }
 
@@ -620,7 +638,33 @@ public class MainActivity extends Activity {
         /** Delete one save file of a profile (a path from listSaves). */
         @JavascriptInterface
         public boolean deleteSave(String key, String profile, String path) {
-            return allowed(key) && games.deleteSave(profile, path);
+            if (!allowed(key) || !games.deleteSave(profile, path)) return false;
+            backup.deleteAsync(profile, path);
+            return true;
+        }
+
+        /** The household's server (see Backup.state); never its key. Shell 0.4.48+. */
+        @JavascriptInterface
+        public String getServer() {
+            return backup.state();
+        }
+
+        /** Send the saves now. */
+        @JavascriptInterface
+        public void backupNow(String key) {
+            if (allowed(key)) backup.backupAsync();
+        }
+
+        /** Bring back the saves the console does not have (and the profiles, by event). */
+        @JavascriptInterface
+        public void restoreSaves(String key) {
+            if (allowed(key)) backup.restoreAsync();
+        }
+
+        /** The profiles (JSON list), kept on the server with the saves. */
+        @JavascriptInterface
+        public void setServerProfiles(String key, String json) {
+            if (allowed(key) && json != null) backup.setProfiles(json);
         }
 
         /** The games on the console (the home's automatic library), as JSON. */

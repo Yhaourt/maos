@@ -96,7 +96,7 @@ class Games {
     }
 
     /** {"rom", "kind", "slot"} for a save file's name, or null for anything else. */
-    private static JSONObject describe(String name) {
+    static JSONObject describe(String name) {
         try {
             Matcher m = SAVE.matcher(name);
             if (m.matches()) return new JSONObject().put("rom", m.group(1)).put("kind", "save").put("slot", 0);

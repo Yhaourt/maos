@@ -159,6 +159,9 @@
         }).join('') +
         (c.searching ? '' : '<button class="pill-btn" data-action="pad-search">Associer une manette</button>');
     } },
+    // The household's maOS server, where the saves are kept (shell 0.4.48+,
+    // admin only). Linked by cable from a PC: server/README.md.
+    { id: 'server', label: 'Serveur', admin: true, shell: 'getServer', render: function () { return renderServer(); } },
     { id: 'updates', label: 'Système', render: function () {
       var limit = rooted() && bridge.getChargeLimit ? bridge.getChargeLimit() : -1;
       // Two parts, two versions: the interface (this page) and the Android shell
@@ -220,6 +223,45 @@
     else if (e.state === 'paired') M.showToast('<span>Manette <b>associée</b></span>');
     else if (e.state === 'failed') { M.haptic(30); M.showToast('<span>L\'association n\'a pas marché, réessaie</span>'); }
     if (!page.hidden && currentSection === 'controllers') showSection('controllers');
+  };
+
+  // -------------------------------------------------------------- Server ----
+
+  var restoring = false;               // "Récupérer" was tapped: say how it went
+  function serverState() {
+    try { return JSON.parse(bridge.getServer()); } catch (e) { return { linked: false }; }
+  }
+  function renderServer() {
+    var s = serverState();
+    if (!s.linked) {
+      return '<div class="row"><span class="save-info">Aucun serveur' +
+        '<small>Les sauvegardes restent sur la console. Un serveur se relie par câble depuis un PC (server/README.md).</small></span></div>';
+    }
+    var state = s.busy ? 'En cours…'
+      : s.error === 'key' ? 'Clé refusée : relie la console à nouveau'
+      : s.error ? 'Serveur injoignable'
+      : s.last ? 'Dernière : ' + M.when(s.last) : 'Jamais';
+    return '<div class="row"><span>Adresse</span><span class="row-value">' + M.esc(s.host) + '</span></div>' +
+      (s.console ? '<div class="row"><span>Console</span><span class="row-value">' + M.esc(s.console) + '</span></div>' : '') +
+      '<div class="row"><span class="save-info">Sauvegardes<small' + (s.error ? ' class="row-alert"' : '') + '>' + state + '</small></span>' +
+        '<button class="pill-btn row-btn" data-action="server-backup"' + (s.busy ? ' disabled' : '') + '>Sauvegarder</button></div>' +
+      '<div class="row"><span class="save-info">Récupérer<small>Les sauvegardes et les profils que la console n\'a pas</small></span>' +
+        '<button class="pill-btn row-btn" data-action="server-restore"' + (s.busy ? ' disabled' : '') + '>Récupérer</button></div>';
+  }
+  // From the shell (Backup.java): a backup or restore started or ended.
+  window.maosServerEvent = function (json) {
+    var e;
+    try { e = JSON.parse(json); } catch (err) { return; }
+    if (restoring && !e.busy) {
+      restoring = false;
+      if (e.error) { M.haptic(30); M.showToast('<span>Impossible de joindre le <b>serveur</b></span>'); }
+      else {
+        var added = M.addServerProfiles(e.profiles);
+        M.sfx.installed();
+        M.showToast('<span>Sauvegardes <b>récupérées</b>' + (added ? ' (' + added + ' profil' + (added > 1 ? 's' : '') + ')' : '') + '</span>');
+      }
+    }
+    if (!page.hidden && currentSection === 'server') showSection('server');
   };
 
   // ------------------------------------------------------- Brightness ----
@@ -426,6 +468,17 @@
       M.haptic(15);
       bridge.resumeKiosk(window.maosKey);
       setTimeout(function () { showSection('maintenance'); }, 300);   // the shell switches on its UI thread
+    },
+    'server-backup': function () {
+      M.sfx.select();
+      M.haptic(10);
+      bridge.backupNow(window.maosKey);
+    },
+    'server-restore': function () {
+      M.sfx.select();
+      M.haptic(10);
+      restoring = true;
+      bridge.restoreSaves(window.maosKey);
     },
     'check-update': function () {
       M.sfx.select();
