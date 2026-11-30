@@ -20,8 +20,14 @@ straight to disk (it was read into memory, 64 MB at most). The PC app and
 "Accès root" moves from Système to Maintenance (admin only).
 **Why:** the owner asked for the DS core, to try a DS game, and for root
 under Maintenance.
-**Not tested yet:** a DS game on the console (speed on the Redmi's
-Snapdragon 660, touch, saves: melonDS may keep its own save file).
+**Tested** with the owner's Pokémon SoulSilver (128 MB): added from the PC
+app (recognised, box art), installed over Wi-Fi from "Sur le serveur" in
+about 20 s, the melonDS core fetched at first launch; intro, title screen
+and the first dialogues run, a tap on the lower screen works, the pause
+menu's save works (a 7 MB `.state`). The game process uses about one core.
+**Not checked yet:** the in-game save (whether melonDS gives it to maOS as
+`.srm` or writes its own `.sav`, which the server backup would not know),
+and the speed over a long session.
 
 ## 2026-11-30 — maOS Serveur finds a game's box art by itself
 
