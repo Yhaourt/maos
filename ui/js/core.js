@@ -549,6 +549,36 @@
     var a = M.appById(id);
     return !!a && (a.system || installed.indexOf(id) !== -1);
   };
+  // A package just arrived (installed from the server): the console's games
+  // and apps are read again, the new ones installed (last on the shelf).
+  M.refreshCatalog = function () {
+    M.CATALOG = builtIn.concat(personalApps(builtIn), library(builtIn));
+    M.CATALOG.forEach(function (a) { if (a.library && installed.indexOf(a.id) === -1) installed.push(a.id); });
+    installed = installed.filter(isUserApp);
+    store('maos.installed', installed);
+  };
+
+  // A game or app of the family's server (Bibliothèque, "Sur le serveur"),
+  // drawn like the console's own: its platform's colours and cartridge, or
+  // the app's colours and drawing; its cover once the shell has fetched it.
+  M.SERVER_ART_DIR = 'file:///storage/emulated/0/Android/data/com.maos.launcher/files/server-art/';
+  M.serverApp = function (it) {
+    var app = { id: slug(it.id), name: String(it.name), server: { file: it.file }, year: it.year, players: it.players };
+    if (it.kind === 'game') {
+      var p = PLATFORMS[it.platform] || PLATFORMS.gb;
+      app.category = p.name;
+      app.open = 'game';
+      app.colors = p.colors;
+      app.icon = CARTRIDGE.replace(/currentColor/g, p.colors[1]);
+    } else {
+      app.category = 'Application';
+      app.open = 'url';
+      app.colors = Array.isArray(it.colors) && it.colors.length === 2 ? it.colors : ['#8fa3bf', '#5b6f8f'];
+      app.icon = (APP_ICONS[it.icon] || letterIcon(app.name)).replace(/currentColor/g, app.colors[1]);
+    }
+    if (it.art) app.cover = M.SERVER_ART_DIR + app.id + '.png?' + (it.cover || 0);
+    return app;
+  };
   // Most recently launched by this profile first (like the Switch), never
   // launched ones next in install order; system apps last.
   M.installedApps = function () {

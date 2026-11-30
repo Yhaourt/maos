@@ -55,7 +55,7 @@ $w.Close()
 
 & $csc /nologo /target:winexe /optimize+ "/out:$exe" "/win32icon:$ico" `
   /r:System.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll `
-  /r:System.Net.Http.dll /r:System.Web.Extensions.dll `
+  /r:System.Net.Http.dll /r:System.Web.Extensions.dll /r:System.IO.Compression.dll `
   "/resource:$root\server\maos-server.py,maos-server.py" `
   "/resource:$root\server\install.sh,install.sh" `
   "$here\MaosServer.cs"

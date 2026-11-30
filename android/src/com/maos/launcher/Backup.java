@@ -63,8 +63,8 @@ final class Backup {
         return ctx.getSharedPreferences("maos", Context.MODE_PRIVATE);
     }
 
-    private String url() { return prefs().getString("serverUrl", ""); }
-    private String key() { return prefs().getString("serverKey", ""); }
+    String url() { return prefs().getString("serverUrl", ""); }
+    String key() { return prefs().getString("serverKey", ""); }
     boolean linked() { return !url().isEmpty() && !key().isEmpty(); }
 
     // ------------------------------------------------------------ Linking ----

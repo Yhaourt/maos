@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""maOS server: one household's consoles keep their game saves here.
+"""maOS server: one household's consoles keep their game saves here,
+and find the family's games and apps (the Bibliothèque's "Sur le serveur").
 
 Optional (maOS works without it). Each console is linked by cable from a PC
 with its own key (tools/link-server.ps1); the server only answers the
@@ -20,6 +21,7 @@ Data (MAOS_DATA, default /var/lib/maos-server):
     consoles/<console>/previous/...  the copy each upload replaced
     consoles/<console>/deleted/...   saves deleted on the console
     consoles/<console>/profiles.json the console's profiles (names, colours)
+    library/<id>.mgame, <id>.mapp     the family's games and apps (docs/PACKAGES.md), for every console
 
 API, every call with "Authorization: Bearer <key>":
     GET    /v1/hello                       {"console": name}
@@ -29,6 +31,10 @@ API, every call with "Authorization: Bearer <key>":
     DELETE /v1/saves/<profile>/<file>      moved to deleted/
     GET    /v1/profiles                    the profiles JSON ([] if none)
     PUT    /v1/profiles                    body: the profiles JSON
+    GET    /v1/library                     {"items": [{"id", "kind": "game"|"app", "file", "size", "name",
+                                           "platform", "year", "players", "colors", "icon", "cover"}]}
+    GET    /v1/library/<file>              the package
+    GET    /v1/library/<file>/cover        its cover.png
 """
 
 import argparse
@@ -43,13 +49,16 @@ import shutil
 import sys
 import tempfile
 import threading
+import zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import unquote
 
-VERSION = 2                        # the PC app offers an update when its copy is newer
+VERSION = 3                        # the PC app offers an update when its copy is newer
 DATA = os.environ.get("MAOS_DATA", "/var/lib/maos-server")
 MAX_SAVE = 32 * 1024 * 1024        # a save state is a few MB at most
 MAX_PROFILES = 256 * 1024
+MAX_PACKAGE = 128 * 1024 * 1024    # a Mega Drive game is 4 MB; room for apps with pictures
+PACKAGE = re.compile(r"^([a-z0-9][a-z0-9-]{0,63})\.(mgame|mapp)$")
 CONSOLE = re.compile(r"^[a-z0-9][a-z0-9-]{0,31}$")
 # Same rule as the console's own file names (Games.safeName).
 NAME = re.compile(r"^[A-Za-z0-9_.()\[\] -]+$")
@@ -116,6 +125,72 @@ def stamp():
     return datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
 
 
+# -------------------------------------------------------------- Library ----
+# The family's games and apps, one package each (docs/PACKAGES.md): every
+# console sees them in its Bibliothèque and installs what it wants.
+
+library_cache = {}                   # file -> ((size, mtime), item)
+
+
+def library_dir():
+    return os.path.join(DATA, "library")
+
+
+def read_package(path, file):
+    """The item a package describes, or raises ValueError (not a valid package)."""
+    m = PACKAGE.match(file)
+    if not m:
+        raise ValueError("a package is named <id>.mgame or <id>.mapp (lowercase, digits, -)")
+    pid, ext = m.group(1), m.group(2)
+    kind = "game" if ext == "mgame" else "app"
+    try:
+        with zipfile.ZipFile(path) as z:
+            names = set(z.namelist())
+            info = json.loads(z.read("game.json" if kind == "game" else "app.json"))
+            cover = z.getinfo("cover.png").file_size if "cover.png" in names else 0
+    except (zipfile.BadZipFile, KeyError, ValueError):
+        raise ValueError("not a maOS package (zip with %s)" % ("game.json" if kind == "game" else "app.json"))
+    if not isinstance(info, dict) or info.get("id") != pid or not info.get("name"):
+        raise ValueError("its %s must have the id %s and a name" % ("game.json" if kind == "game" else "app.json", pid))
+    if kind == "game" and info.get("rom") not in names:
+        raise ValueError("the game file %s is missing" % info.get("rom"))
+    if kind == "app" and not re.match(r"^https?://", str(info.get("url", ""))):
+        raise ValueError("an app needs an http(s) url")
+    item = {"id": pid, "kind": kind, "file": file, "size": os.path.getsize(path), "name": str(info["name"]), "cover": cover}
+    for k in ("platform", "year", "players", "colors", "icon"):
+        if k in info:
+            item[k] = info[k]
+    return item
+
+
+def library_items():
+    items = []
+    root = library_dir()
+    for f in sorted(os.listdir(root)) if os.path.isdir(root) else []:
+        path = os.path.join(root, f)
+        if not PACKAGE.match(f) or not os.path.isfile(path):
+            continue
+        st = os.stat(path)
+        sig = (st.st_size, st.st_mtime_ns)
+        cached = library_cache.get(f)
+        if not cached or cached[0] != sig:
+            try:
+                cached = (sig, read_package(path, f))
+            except ValueError:
+                continue                 # a broken file is left out
+            library_cache[f] = cached
+        items.append(cached[1])
+    return items
+
+
+def library_file(file):
+    """A package of the library, or None."""
+    if not PACKAGE.match(file or ""):
+        return None
+    path = os.path.join(library_dir(), file)
+    return path if os.path.isfile(path) else None
+
+
 # ------------------------------------------------------------------- HTTP ----
 
 class Handler(BaseHTTPRequestHandler):
@@ -137,6 +212,34 @@ class Handler(BaseHTTPRequestHandler):
 
     def fail(self, code, message):
         self.reply(code, {"error": message})
+
+    def send_file(self, path, kind="application/octet-stream"):
+        self.send_response(200)
+        self.send_header("Content-Type", kind)
+        self.send_header("Content-Length", str(os.path.getsize(path)))
+        self.end_headers()
+        with open(path, "rb") as fh:
+            shutil.copyfileobj(fh, self.wfile, 1024 * 1024)
+
+    def library_get(self, parts):
+        """GET library, library/<file>, library/<file>/cover; False when not one of them."""
+        if parts == ["library"]:
+            self.reply(200, {"items": library_items()})
+            return True
+        if len(parts) in (2, 3) and parts[0] == "library":
+            path = library_file(parts[1])
+            if not path or (len(parts) == 3 and parts[2] != "cover"):
+                self.fail(404, "no such package")
+            elif len(parts) == 2:
+                self.send_file(path)
+            else:
+                try:
+                    with zipfile.ZipFile(path) as z:
+                        self.reply(200, z.read("cover.png"), "image/png")
+                except (zipfile.BadZipFile, KeyError):
+                    self.fail(404, "no cover")
+            return True
+        return False
 
     def body(self, limit):
         try:
@@ -182,6 +285,8 @@ class Handler(BaseHTTPRequestHandler):
         console, parts = r
         if parts == ["hello"]:
             return self.reply(200, {"console": console})
+        if self.library_get(parts):
+            return
         if parts == ["saves"]:
             root = os.path.join(console_dir(console), "saves")
             files = []
@@ -378,6 +483,8 @@ class AdminHandler(Handler):
         p = self.parts()
         if p == ["api", "version"]:
             return self.reply(200, {"version": VERSION})
+        if p[:1] == ["api"] and self.library_get(p[1:]):
+            return
         if p == ["api", "consoles"]:
             known = read_consoles()
             names = set(known)
@@ -450,9 +557,53 @@ class AdminHandler(Handler):
             except ValueError as e:
                 return self.fail(404, str(e))
             return self.reply(200, {"ok": True})
+        # A package leaves the library (kept aside in library-removed/).
+        if len(p) == 3 and p[:2] == ["api", "library"]:
+            path = library_file(p[2])
+            if not path:
+                return self.fail(404, "no such package")
+            gone = os.path.join(DATA, "library-removed", stamp(), p[2])
+            os.makedirs(os.path.dirname(gone), exist_ok=True)
+            os.replace(path, gone)
+            return self.reply(200, {"ok": True})
         self.fail(404, "not found")
 
-    do_PUT = do_DELETE
+    # A package joins the library (or replaces the one of the same name): PUT
+    # /api/library/<id>.mgame|.mapp, body the package. Checked before it is kept.
+    def do_PUT(self):
+        if not self.allowed(True):
+            return
+        p = self.parts()
+        if len(p) != 3 or p[:2] != ["api", "library"] or not PACKAGE.match(p[2]):
+            self.close_connection = True
+            return self.fail(404, "a package: <id>.mgame or <id>.mapp")
+        try:
+            n = int(self.headers.get("Content-Length", ""))
+        except ValueError:
+            n = -1
+        if n <= 0 or n > MAX_PACKAGE:
+            self.close_connection = True
+            return self.fail(413, "too big (128 MB at most) or empty")
+        os.makedirs(library_dir(), exist_ok=True)
+        fd, tmp = tempfile.mkstemp(dir=library_dir(), prefix=".up-")
+        try:
+            with os.fdopen(fd, "wb") as out:
+                left = n
+                while left > 0:
+                    chunk = self.rfile.read(min(left, 1024 * 1024))
+                    if not chunk:
+                        raise ValueError("upload cut short")
+                    out.write(chunk)
+                    left -= len(chunk)
+            item = read_package(tmp, p[2])
+            os.replace(tmp, os.path.join(library_dir(), p[2]))
+            item["size"] = n
+            return self.reply(200, item)
+        except ValueError as e:
+            return self.fail(400, str(e))
+        finally:
+            if os.path.exists(tmp):
+                os.remove(tmp)
 
 
 # -------------------------------------------------------------------- CLI ----

@@ -210,7 +210,8 @@ namespace Maos
         {
             var req = new HttpRequestMessage(method, Url(path));
             if (method != HttpMethod.Get) req.Headers.Add("X-Maos-Admin", "1");
-            if (body != null) req.Content = new StringContent(json.Serialize(body), Encoding.UTF8, "application/json");
+            if (body is byte[]) req.Content = new ByteArrayContent((byte[])body);
+            else if (body != null) req.Content = new StringContent(json.Serialize(body), Encoding.UTF8, "application/json");
             var res = await http.SendAsync(req);
             var text = await res.Content.ReadAsStringAsync();
             var o = json.DeserializeObject(text);
@@ -225,6 +226,7 @@ namespace Maos
         public Task<object> Get(string path) { return Send(HttpMethod.Get, path, null); }
         public Task<object> Post(string path, object body) { return Send(HttpMethod.Post, path, body ?? new Dictionary<string, object>()); }
         public Task<object> Delete(string path) { return Send(HttpMethod.Delete, path, null); }
+        public Task<object> Put(string path, byte[] data) { return Send(HttpMethod.Put, path, data); }
 
         public Task<byte[]> Download(string path)
         {
@@ -531,6 +533,7 @@ namespace Maos
         readonly Timer poll = new Timer { Interval = 2500 };
         int W;                                         // the column's width
         int current = -1;
+        const int TabConsole = 0, TabLibrary = 1, TabSaves = 2, TabServer = 3;
 
         public MainForm()
         {
@@ -553,7 +556,7 @@ namespace Maos
             var top = new Panel { Dock = DockStyle.Top, Height = Look.S(150), BackColor = Look.Bg };
             var logo = new LogoMark(Look.S(34)) { Location = new Point(Look.S(70), Look.S(30)) };
             var name = new Label { Text = "maOS Serveur", Font = Look.Font(17f, true), AutoSize = true, BackColor = Look.Bg, Location = new Point(Look.S(116), Look.S(28)) };
-            tabs.Items.AddRange(new[] { "Console", "Sauvegardes", "Serveur" });
+            tabs.Items.AddRange(new[] { "Console", "Bibliothèque", "Sauvegardes", "Serveur" });
             tabs.Fit();
             tabs.Location = new Point(Look.S(70), Look.S(88));
             tabs.Picked += i => ShowTab(i);
@@ -565,7 +568,7 @@ namespace Maos
             poll.Tick += async (s, e) => { if (current == 0) await PollConsole(); };
             poll.Start();
             FormClosed += (s, e) => { poll.Stop(); tunnel.Dispose(); };
-            Shown += (s, e) => ShowTab(Configured ? 0 : 2);
+            Shown += (s, e) => ShowTab(Configured ? TabConsole : TabServer);
         }
 
         bool Configured { get { return !string.IsNullOrEmpty(settings.Ssh) && !string.IsNullOrEmpty(settings.Url); } }
@@ -580,8 +583,9 @@ namespace Maos
             page.Controls.Clear();
             page.ResumeLayout();
             if (i == 0) { consoleSeen = null; BuildConsole(); }
-            if (i == 1) BuildSaves();
-            if (i == 2) BuildServer();
+            if (i == TabLibrary) BuildLibrary();
+            if (i == TabSaves) BuildSaves();
+            if (i == TabServer) BuildServer();
         }
 
         Label Heading(string text)
@@ -619,7 +623,7 @@ namespace Maos
             {
                 var row = new Row(W, "Aucun serveur", "Indique-le d'abord.");
                 var go = new Pill("Choisir le serveur", PillKind.Primary, true);
-                go.Click += (s, e) => ShowTab(2);
+                go.Click += (s, e) => ShowTab(TabServer);
                 row.Right.Controls.Add(go);
                 AddCard(row);
                 return;
@@ -734,6 +738,162 @@ namespace Maos
             return send.Ok ? null : "La console n'a pas reçu sa clé : rebranche-la et réessaie.";
         }
 
+        // -------------------------------------------------- Bibliothèque ----
+        // The family's games and apps on the server: every console sees them
+        // in its Bibliothèque ("Sur le serveur") and installs them over Wi-Fi.
+
+        static readonly Dictionary<string, string> RomPlatforms = new Dictionary<string, string> {
+            { ".nes", "nes" }, { ".gb", "gb" }, { ".gbc", "gbc" }, { ".md", "md" }, { ".gen", "md" }, { ".bin", "md" }, { ".sms", "sms" }, { ".gg", "gg" } };
+        static readonly Dictionary<string, string> PlatformNames = new Dictionary<string, string> {
+            { "nes", "NES" }, { "gb", "Game Boy" }, { "gbc", "Game Boy Color" }, { "md", "Mega Drive" }, { "sms", "Master System" }, { "gg", "Game Gear" } };
+
+        async Task<bool> Connect(Row wait)
+        {
+            if (!Configured) { wait.Title.Text = "Aucun serveur"; wait.Sub.Text = "Indique-le dans Serveur."; wait.Sub.Visible = true; return false; }
+            var err = await tunnel.Open(settings.Ssh);
+            if (err != null) { wait.Title.Text = "Le serveur ne répond pas"; return false; }
+            api.Port = tunnel.Port;
+            return true;
+        }
+
+        async void BuildLibrary()
+        {
+            var wait = new Row(W, "Connexion au serveur…", null);
+            AddCard(wait);
+            if (!await Connect(wait) || current != TabLibrary) return;
+            object[] items;
+            try { items = (object[])((Dictionary<string, object>)await api.Get("/api/library"))["items"]; }
+            catch (Exception)
+            {
+                wait.Title.Text = "Le serveur doit être mis à jour";
+                wait.Sub.Text = "Dans Serveur.";
+                wait.Sub.Visible = true;
+                return;
+            }
+            if (current != TabLibrary) return;
+            page.SuspendLayout();
+            page.Controls.Clear();
+            var add = new Pill("Ajouter un jeu", PillKind.Primary, false) { Margin = new Padding(0, 0, 0, Look.S(18)) };
+            add.Click += async (s, e) => await AddToLibrary();
+            page.Controls.Add(add);
+            if (items.Length == 0) AddCard(new Row(W, "Aucun jeu pour l'instant", "Les consoles les installeront depuis leur Bibliothèque."));
+            else AddCard(items.Cast<Dictionary<string, object>>().Select(it =>
+            {
+                string sub;
+                if ((string)it["kind"] == "app") sub = "Application";
+                else
+                {
+                    string pf;
+                    sub = PlatformNames.TryGetValue(it.ContainsKey("platform") ? it["platform"].ToString() : "", out pf) ? pf : "Jeu";
+                    if (it.ContainsKey("year")) sub += " · " + it["year"];
+                }
+                var row = new Row(W, (string)it["name"], sub);
+                var remove = new Pill("Retirer", PillKind.Danger, true);
+                remove.Click += async (o, e) =>
+                {
+                    if (MessageBox.Show(this, "Retirer « " + it["name"] + " » du serveur ?\nLes consoles qui l'ont installé le gardent.",
+                            "maOS Serveur", MessageBoxButtons.OKCancel) != DialogResult.OK) return;
+                    try { await api.Delete("/api/library/" + Api.Enc((string)it["file"])); }
+                    catch (Exception ex) { MessageBox.Show(this, ex.Message, "maOS Serveur"); }
+                    ShowTab(TabLibrary);
+                };
+                row.Right.Controls.Add(remove);
+                return row;
+            }).ToArray());
+            libraryMsg = Message();
+            page.Controls.Add(libraryMsg);
+            page.ResumeLayout();
+        }
+
+        Label libraryMsg;
+
+        /// <summary>Picks games (a ROM or a .mgame) and apps (.mapp) and sends them to the server.</summary>
+        async Task AddToLibrary()
+        {
+            var dlg = new OpenFileDialog
+            {
+                Multiselect = true,
+                Title = "Ajouter des jeux",
+                Filter = "Jeux et applis|*.mgame;*.mapp;" + string.Join(";", RomPlatforms.Keys.Select(k => "*" + k)) + "|Tous les fichiers|*.*",
+            };
+            if (dlg.ShowDialog(this) != DialogResult.OK) return;
+            int sent = 0;
+            foreach (var path in dlg.FileNames)
+            {
+                var ext = Path.GetExtension(path).ToLowerInvariant();
+                string file;
+                byte[] data;
+                if (ext == ".mgame" || ext == ".mapp")
+                {
+                    file = Slug(Path.GetFileNameWithoutExtension(path)) + ext;
+                    data = File.ReadAllBytes(path);
+                }
+                else if (RomPlatforms.ContainsKey(ext))
+                {
+                    var name = AskName(GuessName(Path.GetFileNameWithoutExtension(path)));
+                    if (name == null) continue;
+                    var id = Slug(name);
+                    if (id.Length == 0) continue;
+                    file = id + ".mgame";
+                    data = PackGame(id, name, RomPlatforms[ext], ext == ".gen" || ext == ".bin" ? ".md" : ext, File.ReadAllBytes(path));
+                }
+                else { Say(libraryMsg, Path.GetFileName(path) + " : ce n'est pas un jeu reconnu.", true); continue; }
+                Say(libraryMsg, "Envoi de " + Path.GetFileName(path) + "…", false);
+                try { await api.Put("/api/library/" + Api.Enc(file), data); sent++; }
+                catch (Exception ex) { MessageBox.Show(this, Path.GetFileName(path) + " : " + ex.Message, "maOS Serveur"); }
+            }
+            if (sent > 0) ShowTab(TabLibrary);
+            else if (libraryMsg != null) libraryMsg.Text = "";
+        }
+
+        /// <summary>"Tetris (World) (Rev 1)" -> "Tetris": the name without its No-Intro tags.</summary>
+        static string GuessName(string file)
+        {
+            var s = Regex.Replace(file, @"\s*[\(\[][^\)\]]*[\)\]]", "").Replace('_', ' ').Trim();
+            var m = Regex.Match(s, @"^(.*), (The|A|An|Le|La|Les)$");
+            if (m.Success) s = m.Groups[2].Value + " " + m.Groups[1].Value;
+            return s.Length > 0 ? Pretty(s) : file;
+        }
+
+        /// <summary>A game package (docs/PACKAGES.md) for a ROM: game.json and the game.</summary>
+        static byte[] PackGame(string id, string name, string platform, string ext, byte[] rom)
+        {
+            var info = new JavaScriptSerializer().Serialize(new Dictionary<string, object> {
+                { "format", 1 }, { "id", id }, { "name", name }, { "platform", platform }, { "rom", id + ext } });
+            using (var ms = new MemoryStream())
+            {
+                using (var zip = new System.IO.Compression.ZipArchive(ms, System.IO.Compression.ZipArchiveMode.Create, true))
+                {
+                    using (var w = new StreamWriter(zip.CreateEntry("game.json").Open(), new UTF8Encoding(false))) w.Write(info);
+                    using (var o = zip.CreateEntry(id + ext).Open()) o.Write(rom, 0, rom.Length);
+                }
+                return ms.ToArray();
+            }
+        }
+
+        /// <summary>A small window that asks the game's name; null when cancelled.</summary>
+        string AskName(string guess)
+        {
+            using (var f = new Form { Text = "maOS Serveur", FormBorderStyle = FormBorderStyle.FixedDialog, MaximizeBox = false, MinimizeBox = false,
+                StartPosition = FormStartPosition.CenterParent, BackColor = Look.Bg, ClientSize = new Size(Look.S(440), Look.S(190)), ShowInTaskbar = false })
+            {
+                var label = new Label { Text = "Nom du jeu", Font = Look.Font(12f, true), AutoSize = true, Location = new Point(Look.S(24), Look.S(22)), BackColor = Look.Bg };
+                var field = new Field(Look.S(392), "Nom du jeu") { Location = new Point(Look.S(24), Look.S(62)), BackColor = Look.Bg, Text = guess };
+                var ok = new Pill("Ajouter", PillKind.Primary, false) { Location = new Point(0, Look.S(124)) };
+                var cancel = new Pill("Annuler", PillKind.Quiet, false) { Location = new Point(0, Look.S(124)) };
+                ok.Left = Look.S(416) - ok.Width;
+                cancel.Left = ok.Left - Look.S(10) - cancel.Width;
+                string result = null;
+                ok.Click += (s, e) => { if (field.Text.Trim().Length > 0) { result = field.Text.Trim(); f.Close(); } };
+                cancel.Click += (s, e) => f.Close();
+                field.Box.KeyDown += (s, e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; if (field.Text.Trim().Length > 0) { result = field.Text.Trim(); f.Close(); } } };
+                f.Controls.AddRange(new Control[] { label, field, ok, cancel });
+                f.Shown += (s, e) => { field.Box.Focus(); field.Box.SelectAll(); };
+                f.ShowDialog(this);
+                return result;
+            }
+        }
+
         // --------------------------------------------------- Sauvegardes ----
 
         List<Dictionary<string, object>> consoles = new List<Dictionary<string, object>>();
@@ -745,7 +905,7 @@ namespace Maos
             var wait = new Row(W, "Connexion au serveur…", null);
             AddCard(wait);
             var err = await tunnel.Open(settings.Ssh);
-            if (current != 1) return;
+            if (current != TabSaves) return;
             if (err != null) { wait.Title.Text = "Le serveur ne répond pas"; return; }
             api.Port = tunnel.Port;
             try
@@ -759,7 +919,7 @@ namespace Maos
                 wait.Sub.Visible = true;
                 return;
             }
-            if (current != 1) return;
+            if (current != TabSaves) return;
             if (consoles.Count == 0) { wait.Title.Text = "Aucune console reliée"; return; }
             if (chosen == null || !consoles.Any(c => (string)c["name"] == chosen)) chosen = (string)consoles[0]["name"];
             await ShowConsoleSaves();
@@ -770,7 +930,7 @@ namespace Maos
             Dictionary<string, object> files;
             try { files = (Dictionary<string, object>)await api.Get("/api/consoles/" + Api.Enc(chosen) + "/files"); }
             catch (Exception) { return; }
-            if (current != 1) return;
+            if (current != TabSaves) return;
             var profiles = (Dictionary<string, object>)files["profiles"];
             var me = consoles.First(c => (string)c["name"] == chosen);
             page.SuspendLayout();
@@ -833,7 +993,7 @@ namespace Maos
                     if (MessageBox.Show(this, "Retirer « " + chosen + " » ? Elle ne pourra plus sauvegarder.\nSes sauvegardes restent sur le serveur.",
                             "maOS Serveur", MessageBoxButtons.OKCancel) != DialogResult.OK) return;
                     try { await api.Delete("/api/consoles/" + Api.Enc(chosen)); } catch (Exception ex) { MessageBox.Show(this, ex.Message, "maOS Serveur"); }
-                    ShowTab(1);
+                    ShowTab(TabSaves);
                 };
                 page.Controls.Add(remove);
             }
@@ -926,7 +1086,7 @@ namespace Maos
             status.Sub.ForeColor = Look.Text2;
             status.Right.Controls.Clear();
             var r = await Shell.Ssh(settings.Ssh, "systemctl is-active maos-server; test -f /opt/maos-server/maos-server.py && echo installed; grep -m1 '^VERSION' /opt/maos-server/maos-server.py");
-            if (current != 2) return;
+            if (current != TabServer) return;
             if (r.Code == 255) { status.Sub.Text = "Injoignable"; status.Sub.ForeColor = Look.DangerText; return; }
             bool installed = r.Out.Contains("installed"), active = r.Out.StartsWith("active");
             var m = Regex.Match(r.Out, @"VERSION = (\d+)");

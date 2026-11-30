@@ -58,6 +58,7 @@ public class MainActivity extends Activity {
     private WebView web;
     private Updater updater;
     private Backup backup;                 // saves on the household's server, if linked
+    private ServerLibrary serverLibrary;   // the family's games and apps on that server
     private Kiosk kiosk;
     private Wifi wifi;
     private Games games;
@@ -218,6 +219,11 @@ public class MainActivity extends Activity {
         // Bibliothèque downloads: progress goes to the UI as window.maosDownloadEvent(json).
         downloads = new GameDownloads(json -> runOnUiThread(() -> web.evaluateJavascript(
                 "window.maosDownloadEvent && window.maosDownloadEvent(" + JSONObject.quote(json) + ")", null)));
+        // The server's games and apps: the list as window.maosLibraryEvent(json),
+        // installs as the Bibliothèque's downloads.
+        serverLibrary = new ServerLibrary(backup,
+                json -> runOnUiThread(() -> web.evaluateJavascript("window.maosLibraryEvent && window.maosLibraryEvent(" + JSONObject.quote(json) + ")", null)),
+                json -> runOnUiThread(() -> web.evaluateJavascript("window.maosDownloadEvent && window.maosDownloadEvent(" + JSONObject.quote(json) + ")", null)));
         // Controllers: pairing events and controllers coming and going go to
         // the UI as window.maosControllerEvent(json).
         controllers = new Controllers(this, on -> runOnUiThread(() -> kiosk.allowPairingDialog(on)), this::controllerEvent);
@@ -659,6 +665,19 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void restoreSaves(String key) {
             if (allowed(key)) backup.restoreAsync();
+        }
+
+        /** The server's games and apps (ServerLibrary): false without a server;
+         *  the list comes as maosLibraryEvent. Shell 0.4.49+. */
+        @JavascriptInterface
+        public boolean serverLibrary(String key) {
+            return allowed(key) && serverLibrary.listAsync();
+        }
+
+        /** Install a game or app from the server; progress as maosDownloadEvent. */
+        @JavascriptInterface
+        public boolean installFromServer(String key, String id, String file) {
+            return allowed(key) && serverLibrary.install(id, file);
         }
 
         /** The profiles (JSON list), kept on the server with the saves. */

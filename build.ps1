@@ -105,8 +105,10 @@ $classpath = (@($androidJar) + $libJars) -join ';'
 Run 'javac' (@('--release', '11', '-encoding', 'UTF-8', '-nowarn', '-classpath', $classpath, '-d', "$out\classes") + $sources)
 
 Step 'Converting to Android bytecode (d8)'
-$classes = @(Get-ChildItem -Recurse "$out\classes" -Filter *.class | ForEach-Object FullName)
-Run $d8 (@('--release', '--lib', $androidJar, '--min-api', '29', '--output', "$out\dex") + $classes + $libJars)
+# The classes in one jar: listed one by one, they made d8.bat's command line
+# too long for Windows (8191 characters).
+Run 'jar' @('cf', "$out\classes.jar", '-C', "$out\classes", '.')
+Run $d8 (@('--release', '--lib', $androidJar, '--min-api', '29', '--output', "$out\dex", "$out\classes.jar") + $libJars)
 
 Step 'Packaging'
 Copy-Item "$out\base.apk" "$out\unsigned.apk"

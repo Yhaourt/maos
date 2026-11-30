@@ -22,6 +22,21 @@
   var selectedId = null;               // id of the game in focus (the panel on the right)
   var installing = {};                 // app id -> progress 0..100
 
+  // The family's server (shell 0.4.49+): its games and apps that this console
+  // does not have, under "Sur le serveur". Asked for at each opening.
+  var serverApps = [];
+  window.maosLibraryEvent = function (json) {
+    var e;
+    try { e = JSON.parse(json); } catch (err) { return; }
+    if (!e.items) return;              // unreachable: the last list stays
+    serverApps = e.items.map(M.serverApp);
+    if (!page.hidden) render(true);
+  };
+  // An app of the catalog, or one of the server's.
+  function find(id) {
+    return M.appById(id) || serverApps.filter(function (a) { return a.id === id; })[0];
+  }
+
   // ------------------------------------------------- Install/play button ----
   // Several buttons can show the same app (card and its page): each carries
   // data-get="<id>" and is refreshed from the app's state.
@@ -59,6 +74,18 @@
 
   function install(app) {
     if (M.isInstalled(app.id) || installing[app.id] != null) return;
+    if (app.server) {                  // from the family's server, over Wi-Fi
+      if (M.needsWifi()) return;
+      if (!bridge.installFromServer(window.maosKey, app.id, app.server.file)) {
+        M.showToast('<span>Impossible d\x27installer <b>' + M.esc(app.name) + '</b></span>');
+        return;
+      }
+      M.sfx.select();
+      M.haptic(10);
+      installing[app.id] = 0;
+      render(true);
+      return;
+    }
     if (app.download) {
       if (M.needsWifi()) return;       // downloads need the network
       if (!bridge || !bridge.downloadGame) { M.showToast('<span>Les jeux se téléchargent sur la <b>console</b></span>'); return; }
@@ -101,11 +128,16 @@
   window.maosDownloadEvent = function (json) {
     var e;
     try { e = JSON.parse(json); } catch (err) { return; }
-    var app = M.appById(e.id);
+    var app = find(e.id);
     if (!app || installing[app.id] == null) return;
     if (e.state === 'progress') {
       if (e.percent >= 0) { installing[app.id] = e.percent; progress(app); }
     } else if (e.state === 'done') {
+      if (app.server) {                // its package is on the console: read the games and apps again
+        M.refreshCatalog();
+        serverApps = serverApps.filter(function (a) { return a.id !== app.id; });
+        app = M.appById(app.id) || app;
+      }
       installed(app);
     } else {
       delete installing[app.id];
@@ -278,7 +310,10 @@
       if (!g) others.push(g = { name: name, apps: [] });
       g.apps.push(a);
     });
-    return (mine.length ? [{ name: 'Sur la console', apps: mine }] : []).concat(others);
+    var fromServer = serverApps.filter(function (a) { return !M.isInstalled(a.id) || installing[a.id] != null; });
+    return (mine.length ? [{ name: 'Sur la console', apps: mine }] : [])
+      .concat(fromServer.length ? [{ name: 'Sur le serveur', apps: fromServer }] : [])
+      .concat(others);
   }
 
   // Two columns that each scroll down (never sideways): the covers on the
@@ -296,14 +331,14 @@
     var py = keep ? side.scrollTop : 0;
     var gs = groups();
     var first = gs.length ? gs[0].apps[0] : null;
-    if (!selectedId || !M.appById(selectedId)) selectedId = first ? first.id : null;   // gone (uninstalled): the first game
+    if (!selectedId || !find(selectedId)) selectedId = first ? first.id : null;   // gone (uninstalled): the first game
     list.innerHTML = gs.length
       ? gs.map(function (g) {
           return '<section class="lib-group"><h2 class="section-title">' + M.esc(g.name) + '</h2>' +
             '<div class="lib-grid">' + g.apps.map(card).join('') + '</div></section>';
         }).join('')
       : '<p class="lib-empty">Aucun jeu pour l\'instant</p>';
-    var app = selectedId && M.appById(selectedId);
+    var app = selectedId && find(selectedId);
     side.hidden = !app;
     side.innerHTML = app ? panel(app) : '';
     list.scrollTop = y;
@@ -316,7 +351,7 @@
     for (var i = 0; i < cards.length; i++) cards[i].classList.toggle('selected', cards[i].getAttribute('data-select') === id);
     var side = content.querySelector('.lib-panel');
     side.hidden = false;
-    side.innerHTML = panel(M.appById(id));
+    side.innerHTML = panel(find(id));
     side.scrollTop = 0;
   }
 
@@ -335,7 +370,7 @@
   content.addEventListener('click', function (e) {
     var get = e.target.closest('[data-get]');
     if (get) {
-      var app = M.appById(get.getAttribute('data-get'));
+      var app = find(get.getAttribute('data-get'));
       if (M.isInstalled(app.id)) M.openApp(app, get); else install(app);
       return;
     }
@@ -355,7 +390,7 @@
     if (c) {
       var id = c.getAttribute('data-select');
       if (id === selectedId) {          // second tap: play it, like the home
-        var a = M.appById(id);
+        var a = find(id);
         if (M.isInstalled(id)) M.openApp(a, c);
         return;
       }
@@ -367,6 +402,7 @@
 
   M.openLibrary = function () {
     selectedId = null;                 // the first game in focus
+    if (bridge && bridge.serverLibrary) bridge.serverLibrary(window.maosKey);   // no server or no network: no section
     content.innerHTML = '';
     render();
     M.openPage(page);
