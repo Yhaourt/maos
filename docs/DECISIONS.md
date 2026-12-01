@@ -4,6 +4,27 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-12-01 — On a TV, the game alone goes to the TV (to test)
+
+**Decided** (shell 0.4.53, not tested yet: no TV until the weekend): with
+Diffusion on, Android sees the TV as a second screen (a presentation
+display). `GameActivity` puts the game there alone (a `Presentation`: the
+whole TV, no notch, no touch controls) instead of a copy of the phone's
+screen; the phone keeps the touch controls ("Le jeu est sur la télévision"
+under them) and goes nearly dark while a controller is used. The game moves
+to the TV when it joins and back to the phone when it leaves, while
+playing. The DS starts side by side when a TV is there from the start (it
+fills 16:9; its lower screen cannot be touched then).
+**Why:** Diffusion is maOS's weakest point, and the main goal is no
+mandatory extra cost: Miracast is what most households' TVs already take
+(LG, Samsung: Screen Share). It cannot remove Miracast's delay, but the
+picture becomes a TV picture. **Not done:** maOS on the TV itself (the
+owner chose not to).
+**To test:** the game view moving between screens while playing (LibretroDroid
+should take it like a pause and resume); the delay before and after (film
+the phone and the TV side by side); whether the pause menu should show on the
+TV too (it shows on the phone only).
+
 ## 2026-11-30 — DS speed: melonDS's options really on; no free games left
 
 **Decided** (shell 0.4.51, UI 0.9.74): the DS options were given as
