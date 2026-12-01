@@ -141,9 +141,41 @@ PrivateTmp=true
 [Install]
 WantedBy=multi-user.target
 EOF
+# Every hour, "check --notify": an alert when something goes wrong or comes
+# back (where to: maos-server notify <url>; none set, nothing is sent).
+cat > /etc/systemd/system/maos-server-check.service <<'EOF'
+[Unit]
+Description=maOS server health check (alerts on change)
+After=network-online.target maos-server.service
+
+[Service]
+Type=oneshot
+User=maos-server
+Environment=MAOS_DATA=/var/lib/maos-server
+ExecStart=/usr/bin/python3 /opt/maos-server/maos-server.py check --notify
+SuccessExitStatus=1
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/maos-server
+PrivateTmp=true
+EOF
+cat > /etc/systemd/system/maos-server-check.timer <<'EOF'
+[Unit]
+Description=maOS server health check, every hour
+
+[Timer]
+OnBootSec=10min
+OnUnitActiveSec=1h
+RandomizedDelaySec=5min
+
+[Install]
+WantedBy=timers.target
+EOF
 systemctl daemon-reload
 systemctl enable maos-server >/dev/null 2>&1
 systemctl restart maos-server
+systemctl enable --now maos-server-check.timer >/dev/null 2>&1 || true
 echo "maOS server running on 127.0.0.1:8787 (maos-server status, maos-server check)."
 
 [ -n "$DOMAIN" ] || { echo "No domain given: HTTPS stays as it is (a web server must send https to 127.0.0.1:8787, see server/README.md)."; exit 0; }

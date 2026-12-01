@@ -11,7 +11,8 @@ and a web server in front (Caddy, see server/README.md) gives it HTTPS.
     maos-server.py remove <console>  the console's key stops working (its saves stay)
     maos-server.py list              known consoles: saves, last contact, last backup
     maos-server.py status [--json]   the whole picture: service, consoles, library, disk
-    maos-server.py check             health checks (exit code 1 if one fails)
+    maos-server.py check [--notify]  health checks (exit code 1 if one fails); --notify: alert on change
+    maos-server.py notify [<url>|test|off]   where alerts go (ntfy or any address taking a POST)
     maos-server.py saves <console>   its saves, and those deleted on it
     maos-server.py undelete <console> <when>/<profile>/<file>   put a deleted save back
     maos-server.py library list      the family's games and apps
@@ -32,7 +33,8 @@ Data (MAOS_DATA, default /var/lib/maos-server):
     consoles/<console>/previous/...  the copy each upload replaced
     consoles/<console>/deleted/...   saves deleted on the console
     consoles/<console>/profiles.json the console's profiles (names, colours)
-    consoles/<console>/seen.json     {"seen": last call, "upload": last save received} (ISO times)
+    consoles/<console>/seen.json     {"seen": last call, "upload": last save received} (ISO, with offset)
+    notify.json, check-state.json    where alerts go; the problems the last alert told
     library/<id>.mgame, <id>.mapp     the family's games and apps (docs/PACKAGES.md), for every console
 
 API, every call with "Authorization: Bearer <key>":
@@ -68,7 +70,7 @@ import zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import unquote
 
-VERSION = 6                        # the PC app offers an update when its copy is newer
+VERSION = 7                        # the PC app offers an update when its copy is newer
 DATA = os.environ.get("MAOS_DATA", "/var/lib/maos-server")
 MAX_SAVE = 32 * 1024 * 1024        # a save state is a few MB at most
 MAX_PROFILES = 256 * 1024
@@ -168,7 +170,7 @@ def note_seen(name, upload=False):
     seen_written[name] = now
     with lock:
         seen = read_seen(name)
-        seen["seen"] = datetime.datetime.now().isoformat(timespec="seconds")
+        seen["seen"] = datetime.datetime.now().astimezone().isoformat(timespec="seconds")   # with its offset
         if upload:
             seen["upload"] = seen["seen"]
         try:
@@ -924,6 +926,14 @@ def size_label(n):
         n /= 1024
 
 
+def iso_time(when, default=None):
+    """An ISO time (with or without offset) as a timestamp, or default."""
+    try:
+        return datetime.datetime.fromisoformat(when).timestamp()
+    except (TypeError, ValueError):
+        return default
+
+
 def ago(when):
     """'3 min ago', '2 h ago', '5 days ago' for an ISO time or a ms timestamp; 'never' for none."""
     if not when:
@@ -1075,13 +1085,16 @@ def caddy_site():
     return None
 
 
-def cmd_check(args):
-    """Each check: OK, WARN (works, but look at it) or FAIL (something does not work)."""
+SILENT_DAYS = 7                      # a linked console quiet for longer: a warning
+
+
+def run_checks():
+    """Each check: {"level": OK, WARN (works, but look at it) or FAIL (does not
+    work), "what", "hint", "key"}; key names it across runs (for --notify)."""
     results = []
 
-    def say(level, what, hint=""):
-        results.append(level)
-        print("%-4s  %s%s" % (level, what, ("\n      " + hint) if hint and level != "OK" else ""))
+    def say(level, what, hint="", key=None):
+        results.append({"level": level, "what": what, "hint": hint, "key": key or what})
 
     # Data
     if not os.path.isdir(DATA):
@@ -1099,14 +1112,14 @@ def cmd_check(args):
             say("FAIL", "consoles.json unreadable: %s" % e, "no console can connect until it is fixed")
         usage = shutil.disk_usage(DATA)
         say("OK" if usage.free > 1024 ** 3 else "WARN", "disk: %s free" % size_label(usage.free),
-            "" if usage.free > 1024 ** 3 else "uploads fail once the disk is full")
+            "" if usage.free > 1024 ** 3 else "uploads fail once the disk is full", key="disk")
         stale = []
         for base, _, files in os.walk(DATA):
             stale += [os.path.join(base, f) for f in files
                       if f.startswith(".up-") and time.time() - os.path.getmtime(os.path.join(base, f)) > 3600]
         if stale:
             say("WARN", "%d unfinished upload(s) left (%s)" % (len(stale), size_label(sum(map(os.path.getsize, stale)))),
-                "safe to delete: " + ", ".join(stale[:3]) + (" ..." if len(stale) > 3 else ""))
+                "safe to delete: " + ", ".join(stale[:3]) + (" ..." if len(stale) > 3 else ""), key="uploads")
 
     # Service
     svc = service_state()
@@ -1120,7 +1133,7 @@ def cmd_check(args):
             "the PC app needs it (serve --admin-port)")
     else:
         say("OK" if svc["version"] == VERSION else "WARN", "running version %s, installed %d" % (svc["version"], VERSION),
-            "" if svc["version"] == VERSION else "sudo systemctl restart maos-server")
+            "" if svc["version"] == VERSION else "sudo systemctl restart maos-server", key="version")
 
     # HTTPS, as the consoles see it
     site = caddy_site()
@@ -1133,21 +1146,136 @@ def cmd_check(args):
         code, err = probe(url, timeout=8)
         say("OK" if code == 401 else "FAIL", "%s %s" % (url, "answers" if code == 401 else
             "answers %s" % code if code else "unreachable: %s" % err),
-            "" if code == 401 else "the consoles cannot back up (DNS, certificate, firewall, Caddy: systemctl status caddy)")
+            "" if code == 401 else "the consoles cannot back up (DNS, certificate, firewall, Caddy: systemctl status caddy)",
+            key="https")
+
+    # Alerts
+    url = notify_url()
+    say("OK", "alerts: %s" % (re.sub(r"(https?://[^/]+/).+", r"\1...", url) if url else "off (maos-server notify <url>)"))
+    timer = systemd_state("maos-server-check.timer")
+    if timer is not None and timer != "active":
+        say("WARN", "hourly check timer: %s" % timer, "sudo systemctl enable --now maos-server-check.timer",
+            key="timer")
 
     # Consoles and library
     for c in consoles_summary():
         if c["linked"] and c["upload"] is None and c["saves"] == 0:
             say("WARN", "console %s never backed up" % c["name"], "linked on the console? Paramètres › Serveur")
+        elif c["linked"] and time.time() - iso_time(c["seen"], time.time()) > SILENT_DAYS * 86400:
+            say("WARN", "console %s not seen for %s" % (c["name"], ago(c["seen"]).replace(" ago", "")),
+                "switched off, or no longer reaching the server (its Wi-Fi, Paramètres › Serveur)",
+                key="silent " + c["name"])
     items, broken = library_report()
     say("OK", "library: %d package(s)" % len(items))
     for b in broken:
         say("WARN", "library/%s is left out: %s" % (b["file"], b["error"]))
 
-    failed = results.count("FAIL")
-    print("\n%s" % ("All good." if not failed and "WARN" not in results else
-                    "%d failed, %d warning(s)." % (failed, results.count("WARN"))))
-    sys.exit(1 if failed else 0)
+    return results
+
+
+def check_summary(results):
+    levels = [r["level"] for r in results]
+    if "FAIL" not in levels and "WARN" not in levels:
+        return "All good."
+    return "%d failed, %d warning(s)." % (levels.count("FAIL"), levels.count("WARN"))
+
+
+def cmd_check(args):
+    results = run_checks()
+    for r in results:
+        print("%-4s  %s%s" % (r["level"], r["what"], ("\n      " + r["hint"]) if r["hint"] and r["level"] != "OK" else ""))
+    print("\n" + check_summary(results))
+    if args.notify:
+        notify_changes(results)
+    sys.exit(1 if any(r["level"] == "FAIL" for r in results) else 0)
+
+
+# -------------------------------------------------------------- Alerts ----
+# "check --notify" (the maos-server-check timer, every hour) tells the owner
+# when something goes wrong or comes back, never twice for the same thing:
+# a POST of a short text to the address of "maos-server notify <url>". With
+# ntfy (https://ntfy.sh/<a topic of your own>, the ntfy phone app subscribed
+# to it) it is a notification on the phone; any address that takes a POST
+# works (its own headers are ignored there).
+
+def notify_file():
+    return os.path.join(DATA, "notify.json")
+
+
+def notify_url():
+    try:
+        with open(notify_file(), encoding="utf-8") as f:
+            return json.load(f).get("url")
+    except (OSError, ValueError, AttributeError):
+        return None
+
+
+def send_alert(title, text, urgent=False):
+    """POSTs it to the notify address; the error, or None once sent."""
+    url = notify_url()
+    if not url:
+        return "no address: maos-server notify <url>"
+    import socket
+    req = urllib.request.Request(url, data=text.encode("utf-8"), method="POST", headers={
+        "Title": "maOS server (%s): %s" % (socket.gethostname(), title),     # ASCII: an HTTP header
+        "Tags": "warning" if urgent else "white_check_mark",
+        "Priority": "high" if urgent else "default",
+        "Content-Type": "text/plain; charset=utf-8"})
+    try:
+        with urllib.request.urlopen(req, timeout=15) as r:
+            r.read()
+        return None
+    except (urllib.error.URLError, OSError) as e:
+        return str(getattr(e, "reason", e))
+
+
+def notify_changes(results):
+    """An alert when the problems differ from the last run's (new or gone)."""
+    state_file = os.path.join(DATA, "check-state.json")
+    try:
+        with open(state_file, encoding="utf-8") as f:
+            before = json.load(f)
+    except (OSError, ValueError):
+        before = {}
+    if not all(isinstance(v, list) and len(v) == 2 for v in before.values()):
+        before = {}
+    now = {r["key"]: [r["level"], r["what"]] for r in results if r["level"] != "OK"}
+    if {k: v[0] for k, v in now.items()} == {k: v[0] for k, v in before.items()}:
+        return
+    new = [r for r in results if r["level"] != "OK" and before.get(r["key"], [None])[0] != r["level"]]
+    gone = [v[1] for k, v in before.items() if k not in now]
+    if new:
+        lines = ["%s  %s%s" % (r["level"], r["what"], ("\n      " + r["hint"]) if r["hint"] else "") for r in new]
+        lines += ["fixed: %s" % w for w in gone]
+        err = send_alert(check_summary(results), "\n".join(lines), urgent=any(r["level"] == "FAIL" for r in new))
+    else:
+        err = send_alert("back to normal" if not now else "better",
+                         "\n".join(["fixed: %s" % w for w in gone]) + ("" if now else "\nAll good."))
+    if err:
+        print("Alert not sent: %s" % err, file=sys.stderr)
+        return                       # tried again at the next run
+    write_atomic(state_file, json.dumps(now).encode("utf-8"))
+
+
+def cmd_notify(args):
+    if args.what is None:
+        print(notify_url() or "No alert address: maos-server notify https://ntfy.sh/<a topic of your own>")
+    elif args.what == "off":
+        if os.path.exists(notify_file()):
+            os.remove(notify_file())
+        print("Alerts off.")
+    elif args.what == "test":
+        err = send_alert("test", "Alerts work: you will hear from the server when something goes wrong.")
+        if err:
+            sys.exit("Not sent: %s" % err)
+        print("Sent.")
+    elif re.match(r"^https?://\S+$", args.what):
+        write_atomic(notify_file(), json.dumps({"url": args.what}).encode("utf-8"))
+        os.chmod(notify_file(), 0o600)
+        err = send_alert("alerts on", "You will hear from the server when something goes wrong, and when it comes back.")
+        print("Saved. %s" % ("Test sent." if not err else "But the test was not sent: %s" % err))
+    else:
+        sys.exit("An http(s) address (https://ntfy.sh/<a topic of your own>), test or off.")
 
 
 def known_console(name):
@@ -1260,7 +1388,12 @@ def main():
     st = sub.add_parser("status", help="the whole picture: service, consoles, library, disk")
     st.add_argument("--json", action="store_true", help="for a script")
     st.set_defaults(fn=cmd_status)
-    sub.add_parser("check", help="health checks (exit code 1 if one fails)").set_defaults(fn=cmd_check)
+    ck = sub.add_parser("check", help="health checks (exit code 1 if one fails)")
+    ck.add_argument("--notify", action="store_true", help="alert (maos-server notify) when the problems change")
+    ck.set_defaults(fn=cmd_check)
+    nt = sub.add_parser("notify", help="where alerts go: an address (ntfy), test, off; none: show it")
+    nt.add_argument("what", nargs="?")
+    nt.set_defaults(fn=cmd_notify)
     sv = sub.add_parser("saves", help="a console's saves, and those deleted on it")
     sv.add_argument("console")
     sv.set_defaults(fn=cmd_saves)

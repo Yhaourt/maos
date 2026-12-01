@@ -1148,6 +1148,17 @@ namespace Maos
             }
             else page.Controls.Add(Heading(chosen.ToUpperInvariant()));
 
+            // When it last reached the server and last sent a save (server 5+; by the server's clock).
+            if (me.ContainsKey("seen"))
+            {
+                DateTimeOffset? seen = Iso(me["seen"]), up = Iso(me["upload"]);
+                var contact = new Row(W, "Dernier contact : " + (seen == null ? "jamais" : When(seen.Value)),
+                    "Dernière sauvegarde reçue : " + (up == null ? "jamais" : When(up.Value)));
+                if ((bool)me["linked"] && (seen == null || DateTimeOffset.Now - seen.Value > TimeSpan.FromDays(7)))
+                    contact.Sub.ForeColor = Look.DangerText;
+                AddCard(contact);
+            }
+
             var saves = ((object[])files["saves"]).Cast<Dictionary<string, object>>().Where(s => !((string)s["name"]).EndsWith(".png")).ToList();
             if (saves.Count == 0) AddCard(new Row(W, "Aucune sauvegarde", null));
             else AddCard(saves.Select(s =>
@@ -1233,10 +1244,21 @@ namespace Maos
         }
         static string When(object ms)
         {
-            var d = DateTimeOffset.FromUnixTimeMilliseconds(Convert.ToInt64(ms)).LocalDateTime;
+            return When(DateTimeOffset.FromUnixTimeMilliseconds(Convert.ToInt64(ms)));
+        }
+        static string When(DateTimeOffset t)
+        {
+            var d = t.LocalDateTime;
             if (d.Date == DateTime.Today) return "aujourd'hui " + d.ToString("HH:mm");
             if (d.Date == DateTime.Today.AddDays(-1)) return "hier " + d.ToString("HH:mm");
             return d.ToString(d.Year == DateTime.Today.Year ? "d MMM HH:mm" : "d MMM yyyy", Fr);
+        }
+        // The server's times ("2026-12-01T13:08:07+01:00"; without an offset: taken as this PC's time), or null.
+        static DateTimeOffset? Iso(object v)
+        {
+            DateTime d;
+            return v is string && DateTime.TryParse((string)v, System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.AssumeLocal, out d) ? new DateTimeOffset(d) : (DateTimeOffset?)null;
         }
         static string Stamp(string s)
         {
