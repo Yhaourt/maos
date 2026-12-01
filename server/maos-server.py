@@ -14,6 +14,7 @@ and a web server in front (Caddy, see server/README.md) gives it HTTPS.
     maos-server.py check             health checks (exit code 1 if one fails)
     maos-server.py serve [--host 127.0.0.1] [--port 8787] [--admin-port 8788]
     maos-server logs [-f]            the service's log (installed command only: journalctl)
+    maos-server update [--force]     the latest server from GitHub (installed command only)
 
 The owner's API (--admin-port, this machine only) is used by the PC app
 "maOS Serveur" (tools/server-app), through SSH.

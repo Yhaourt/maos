@@ -4,6 +4,20 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-12-01 — The server installs and updates itself from GitHub
+
+**Decided** (server version 5): `install.sh` alone (no `maos-server.py`
+beside it) fetches the server from GitHub (contents API, `main`), with a
+read-only token as the repository is private (`MAOS_GITHUB_TOKEN`, kept in
+`/etc/maos-server/github-token`, root only; repository and branch in
+`/etc/maos-server/source`). `sudo maos-server update` fetches `install.sh`
+and `maos-server.py`, runs that `install.sh` when the version is newer
+(`--force`: anyway), then `maos-server check`. The PC app keeps its own way
+(copies the files it carries over SSH).
+**Why:** someone with only a server and no Windows was stuck at the
+install and the updates. With PR #2 (library and saves from the command
+line, `link-server.sh`), nothing needs Windows any more.
+
 ## 2026-12-01 — The server says how it is going
 
 **Decided** (server version 5): `maos-server status` (service, each

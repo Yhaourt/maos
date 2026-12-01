@@ -28,27 +28,31 @@ install -d -m 700 "$CONF"
 [ -f "$CONF/source" ] && . "$CONF/source"
 REPO="${MAOS_REPO:-${REPO:-maattisc/maos}}"
 REF="${MAOS_REF:-${REF:-main}}"
-printf 'REPO=%s\nREF=%s\n' "$REPO" "$REF" > "$CONF/source"
-if [ -n "${MAOS_GITHUB_TOKEN:-}" ]; then
-  ( umask 077; printf '%s\n' "$MAOS_GITHUB_TOKEN" > "$CONF/github-token" )
-fi
 
 if [ -f "$0" ] && [ -f "$HERE/maos-server.py" ]; then
   SRC="$HERE/maos-server.py"
 else
   TMP="$(mktemp -d)"
   trap 'rm -rf "$TMP"' EXIT
-  TOKEN="$(cat "$CONF/github-token" 2>/dev/null || true)"
+  TOKEN="${MAOS_GITHUB_TOKEN:-$(cat "$CONF/github-token" 2>/dev/null || true)}"
   echo "Downloading the server from github.com/$REPO ($REF)..."
   if ! curl -fsSL ${TOKEN:+-H "Authorization: Bearer $TOKEN"} -H "Accept: application/vnd.github.raw" \
       -o "$TMP/maos-server.py" "https://api.github.com/repos/$REPO/contents/server/maos-server.py?ref=$REF"; then
-    echo "Download failed. The repository is private: give a read-only token, e.g."
-    echo "  sudo MAOS_GITHUB_TOKEN=github_pat_... sh install.sh $DOMAIN"
+    if [ -z "$TOKEN" ]; then
+      echo "Download failed. The repository is private: give a read-only token, e.g."
+      echo "  sudo MAOS_GITHUB_TOKEN=github_pat_... sh install.sh $DOMAIN"
+    else
+      echo "Download failed: is the token valid (Contents: read-only on $REPO), and the branch $REF right?"
+    fi
     exit 1
   fi
   SRC="$TMP/maos-server.py"
 fi
 grep -q '^VERSION = ' "$SRC" || { echo "$SRC is not the maOS server."; exit 1; }
+printf 'REPO=%s\nREF=%s\n' "$REPO" "$REF" > "$CONF/source"
+if [ -n "${MAOS_GITHUB_TOKEN:-}" ]; then
+  ( umask 077; printf '%s\n' "$MAOS_GITHUB_TOKEN" > "$CONF/github-token" )
+fi
 
 # Its own user; data that only it reads.
 id maos-server >/dev/null 2>&1 || useradd --system --home /var/lib/maos-server --shell /usr/sbin/nologin maos-server
