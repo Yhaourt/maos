@@ -146,6 +146,35 @@ uploads left behind and `library/` files that are not valid packages (with
 why). `OK` works, `WARN` works but deserves a look, `FAIL` does not work.
 It also warns about a linked console not seen for more than 7 days.
 
+## From a phone: the web page
+
+The server has its own page, `https://<your server>/admin/`, made for a
+phone: the server's state, the consoles (last contact, saves, put a deleted
+one back, remove a console), the games (add one from the phone's files,
+remove one) and the settings (alerts, signed-in devices).
+
+To sign a phone in, on the server:
+
+```sh
+sudo maos-server admin-link        # a QR code: scan it with the phone, within 10 minutes
+```
+
+The link works once and gives that phone a session of its own (kept a
+year): no password to type or remember. Then "Add to home screen" (Android:
+⋮ menu; iPhone: Share) and it opens like an app. The first install prints
+this QR code by itself.
+
+```sh
+sudo maos-server admin-web         # on or off, and the signed-in devices
+sudo maos-server admin-web <id>    # sign one device out (also from the page)
+sudo maos-server admin-web off     # the page off, every device signed out
+```
+
+The page is off until the first `admin-link`. A console cannot be linked
+from it: that stays by cable (its key never shows on a screen). Sessions are
+stored hashed in `admin.json`; after 10 refused tries, an address waits 10
+minutes.
+
 ## Alerts
 
 Every hour, a timer (`maos-server-check.timer`, set up by `install.sh`)
@@ -162,6 +191,10 @@ sudo maos-server notify test
 sudo maos-server notify            # shows the address
 sudo maos-server notify off
 ```
+
+From the web page, Réglages › "Recevoir les alertes" does all of this: the
+server picks a topic nobody can guess and the page opens ntfy on it. Tapping
+an alert opens the page. Alerts are in French.
 
 Any address that takes a POST of text works too (a webhook, your own ntfy).
 A failure (`FAIL`) arrives as an urgent notification, a warning as a normal

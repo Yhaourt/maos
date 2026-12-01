@@ -4,6 +4,30 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-12-01 — The owner's web page, for a phone
+
+**Decided** (server version 8): the server serves its own page at
+`https://<server>/admin/` (through Caddy, like the consoles' API): state
+(the checks, in French), consoles (last contact, saves, previous copy, put a
+deleted one back, remove), games (add from the phone's files: a bare game is
+made into a `.mgame` by the server; remove), settings (alerts set up in one
+tap: the server picks an ntfy topic; signed-in devices). Installable on the
+home screen (manifest, maOS icons drawn by the server). Sign-in by a
+one-time link valid 10 minutes, printed as a QR code by `maos-server
+admin-link` (and by the first install): it gives the browser its own session
+(HttpOnly, Secure, SameSite=Strict cookie, a year; hashed in `admin.json`,
+revocable one by one, `admin-web off` for all). No password. Changes need
+the `X-Maos-Admin` header; 10 refused tries block an address 10 minutes.
+Linking a console is refused there (its key never shows on a screen).
+Alerts are now in French, and tapping one opens the page.
+**Why:** the owner wanted to manage the server from a phone, with as little
+to do as possible. A page served by the server works on Android and iPhone,
+needs no app to build, sign or update (`maos-server update` updates it), and
+ntfy already brings notifications without Google or keys.
+**Replaces:** in part, the 2026-11-30 choice that the owner API is reached
+only by SSH: the page reaches the same routes from the internet, behind its
+own sessions. The SSH route (PC app) stays as it was.
+
 ## 2026-12-01 — The server warns its owner; the PC app shows each console's last contact
 
 **Decided** (server version 7): a systemd timer runs `maos-server check

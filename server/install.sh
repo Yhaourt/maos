@@ -21,8 +21,10 @@ DOMAIN="${1:-}"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 CONF=/etc/maos-server
 
-# python3 runs it; curl fetches it ("maos-server update").
-command -v python3 >/dev/null && command -v curl >/dev/null || { apt-get update && apt-get install -y python3 curl; }
+# python3 runs it; curl fetches it ("maos-server update"); qrencode draws
+# the web page's sign-in link as a QR code ("maos-server admin-link").
+command -v python3 >/dev/null && command -v curl >/dev/null && command -v qrencode >/dev/null || {
+  apt-get update && apt-get install -y python3 curl qrencode || apt-get install -y python3 curl; }
 
 # Where the server comes from, kept for "maos-server update".
 install -d -m 700 "$CONF"
@@ -177,6 +179,15 @@ systemctl enable maos-server >/dev/null 2>&1
 systemctl restart maos-server
 systemctl enable --now maos-server-check.timer >/dev/null 2>&1 || true
 echo "maOS server running on 127.0.0.1:8787 (maos-server status, maos-server check)."
+
+# The first time (no web page yet), the sign-in link for a phone, as a QR
+# code: valid 10 minutes, once. Later: sudo maos-server admin-link.
+if [ ! -f /var/lib/maos-server/admin.json ] && { [ -n "$DOMAIN" ] || grep -qs "reverse_proxy 127.0.0.1:8787" /etc/caddy/Caddyfile; }; then
+  sleep 1
+  echo
+  echo "To manage the server from a phone, scan this (or later: sudo maos-server admin-link):"
+  /usr/local/bin/maos-server admin-link ${DOMAIN:+--url "https://$DOMAIN"} || true
+fi
 
 [ -n "$DOMAIN" ] || { echo "No domain given: HTTPS stays as it is (a web server must send https to 127.0.0.1:8787, see server/README.md)."; exit 0; }
 
