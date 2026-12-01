@@ -20,6 +20,7 @@ so servers on 8 kept the older code.
 **Why:** the owner added the family console a second time (as
 `maos-redmi-note-7`, next to `maos-1`). They kept `maos-redmi-note-7` and
 removed `maos-1`'s key (its saves stay on the server).
+
 ## 2026-12-01 — The signing key in the repository's secrets; the domain stays in history
 
 **Decided:** the owner put maOS's signing key in the repository's secrets
