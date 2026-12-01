@@ -363,24 +363,60 @@ def dat_field(block, field):
     return None if not m else (m.group(1) if m.group(1) is not None else m.group(2))
 
 
-def wrap_rom(data, filename, pid=None, name=None, title=None, cover=None, log=print):
-    """A bare game (or a zip holding one) as a .mgame: (file name, package bytes, game.json)."""
+def crc32_of(src, skip=0):
+    """CRC32 of a game's bytes, or of a file read in chunks (never whole in memory), from byte skip."""
+    if isinstance(src, (bytes, bytearray)):
+        return "%08X" % (zlib.crc32(src[skip:]) & 0xFFFFFFFF)
+    crc = 0
+    with open(src, "rb") as f:
+        f.seek(skip)
+        for chunk in iter(lambda: f.read(1024 * 1024), b""):
+            crc = zlib.crc32(chunk, crc)
+    return "%08X" % (crc & 0xFFFFFFFF)
+
+
+def wrap_rom(src, filename, pid=None, name=None, title=None, cover=None, log=print, out=None):
+    """A bare game (or a zip holding one) as a .mgame: (file name, package, game.json).
+    src: the game's bytes or a file's path; out: a path to write the package to
+    (then package is None), else the package is returned as bytes. With paths,
+    the game is streamed: a 512 MB DS game never sits in memory."""
     import io
-    import zlib
     from urllib.parse import quote
-    if filename.lower().endswith(".zip"):
-        try:
-            with zipfile.ZipFile(io.BytesIO(data)) as z:
-                games = [n for n in z.namelist() if os.path.splitext(n)[1].lower() in PLATFORMS]
-                if len(games) != 1:
-                    raise ValueError("the zip must hold exactly one game file (found %d)" % len(games))
-                filename, data = os.path.basename(games[0]), z.read(games[0])
-        except zipfile.BadZipFile:
-            raise ValueError("not a zip") from None
+    unpacked = None
+    try:
+        if filename.lower().endswith(".zip"):
+            try:
+                with zipfile.ZipFile(src if isinstance(src, str) else io.BytesIO(src)) as z:
+                    games = [n for n in z.namelist() if os.path.splitext(n)[1].lower() in PLATFORMS]
+                    if len(games) != 1:
+                        raise ValueError("the zip must hold exactly one game file (found %d)" % len(games))
+                    filename = os.path.basename(games[0])
+                    if isinstance(src, str):
+                        fd, unpacked = tempfile.mkstemp(dir=os.path.dirname(os.path.abspath(src)), prefix=".up-")
+                        with os.fdopen(fd, "wb") as fo, z.open(games[0]) as fi:
+                            shutil.copyfileobj(fi, fo, 1024 * 1024)
+                        src = unpacked
+                    else:
+                        src = z.read(games[0])
+            except zipfile.BadZipFile:
+                raise ValueError("not a zip") from None
+        return wrap_game(src, filename, pid, name, title, cover, log, out, quote)
+    finally:
+        if unpacked and os.path.exists(unpacked):
+            os.remove(unpacked)
+
+
+def wrap_game(src, filename, pid, name, title, cover, log, out, quote):
     ext = os.path.splitext(filename)[1].lower()
     if ext not in PLATFORMS:
         raise ValueError("%s: not a game file maOS knows (%s)" % (filename, " ".join(sorted(PLATFORMS))))
-    if not data or len(data) > MAX_ROM:
+    size = len(src) if isinstance(src, (bytes, bytearray)) else os.path.getsize(src)
+    if isinstance(src, (bytes, bytearray)):
+        head = bytes(src[:16])
+    else:
+        with open(src, "rb") as f:
+            head = f.read(16)
+    if not size or size > MAX_ROM:
         raise ValueError("empty, or too big (512 MB at most)")
     platform, system = PLATFORMS[ext]
     if ext in (".gen", ".bin"):
@@ -389,11 +425,11 @@ def wrap_rom(data, filename, pid=None, name=None, title=None, cover=None, log=pr
     if not re.match(r"^[a-z0-9][a-z0-9-]{0,63}$", pid or ""):
         raise ValueError("the id must be lowercase letters, digits and dashes (got '%s')" % pid)
 
-    crcs = ["%08X" % (zlib.crc32(data) & 0xFFFFFFFF)]
-    if ext == ".nes" and len(data) > 16 and data[:3] == b"NES":   # the 16-byte header the database may leave out
-        crcs.append("%08X" % (zlib.crc32(data[16:]) & 0xFFFFFFFF))
-    if ext in (".sfc", ".smc") and len(data) % 1024 == 512:       # a copier's 512-byte header, likewise
-        crcs.append("%08X" % (zlib.crc32(data[512:]) & 0xFFFFFFFF))
+    crcs = [crc32_of(src)]
+    if ext == ".nes" and size > 16 and head[:3] == b"NES":       # the 16-byte header the database may leave out
+        crcs.append(crc32_of(src, 16))
+    if ext in (".sfc", ".smc") and size % 1024 == 512:           # a copier's 512-byte header, likewise
+        crcs.append(crc32_of(src, 512))
     log("Looking for the game (CRC32 %s)" % " / ".join(crcs))
     db_title = dat_field(dat_block(database("no-intro", system, log), crcs), "name")
     if db_title:
@@ -446,13 +482,17 @@ def wrap_rom(data, filename, pid=None, name=None, title=None, cover=None, log=pr
     if "cover.png" not in pictures and "title.png" in pictures:       # the title screen stands in for the box art
         pictures["cover.png"] = pictures["title.png"]
 
-    out = io.BytesIO()
-    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+    import io
+    target = out or io.BytesIO()
+    with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr("game.json", json.dumps(info, ensure_ascii=False, separators=(",", ":")))
-        z.writestr(info["rom"], data)
+        if isinstance(src, (bytes, bytearray)):
+            z.writestr(info["rom"], src)
+        else:
+            z.write(src, info["rom"])                    # streamed from the file
         for k, v in pictures.items():
             z.writestr(k, v)
-    return pid + ".mgame", out.getvalue(), info
+    return pid + ".mgame", (None if out else target.getvalue()), info
 
 
 # ------------------------------------------------------------------- HTTP ----
@@ -463,6 +503,21 @@ class Handler(BaseHTTPRequestHandler):
 
     def log_message(self, fmt, *args):   # one line per call, no key in it
         sys.stderr.write("%s %s\n" % (self.log_date_time_string(), fmt % args))
+
+    def parse_request(self):
+        """A request with a body is the last on its connection: a body a route
+        does not read (a GET with one, a refused upload) would otherwise be
+        read as the next request, and its answer reach the next client behind
+        Caddy. Chunked bodies are refused (every client here sends a length)."""
+        if not super().parse_request():
+            return False
+        if self.headers.get("Transfer-Encoding"):
+            self.close_connection = True
+            self.send_error(411, "Content-Length required")
+            return False
+        if self.headers.get("Content-Length", "0").strip() not in ("", "0"):
+            self.close_connection = True
+        return True
 
     def reply(self, code, body=b"", kind="application/json"):
         if isinstance(body, (dict, list)):
@@ -482,6 +537,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", kind)
         self.send_header("Content-Length", str(os.path.getsize(path)))
         self.end_headers()
+        if self.command == "HEAD":
+            return
         with open(path, "rb") as fh:
             shutil.copyfileobj(fh, self.wfile, 1024 * 1024)
 
@@ -775,7 +832,7 @@ class AdminHandler(Handler):
         return [unquote(p) for p in self.path.split("?", 1)[0].split("/") if p]
 
     def console(self, name):
-        if name not in read_consoles() and not os.path.isdir(console_dir(name)):
+        if not CONSOLE.match(name or "") or (name not in read_consoles() and not os.path.isdir(console_dir(name))):
             self.fail(404, "no such console")
             return None
         return name
@@ -809,7 +866,8 @@ class AdminHandler(Handler):
             self.send_header("Content-Disposition", 'attachment; filename="%s"' % os.path.basename(f))
             self.send_header("Content-Length", str(len(data)))
             self.end_headers()
-            self.wfile.write(data)
+            if self.command != "HEAD":
+                self.wfile.write(data)
             return
         self.fail(404, "not found")
 
@@ -892,10 +950,14 @@ class AdminHandler(Handler):
             if rom:
                 from urllib.parse import parse_qs
                 q = {k: v[0] for k, v in parse_qs(self.path.split("?", 1)[1] if "?" in self.path else "").items()}
-                with open(tmp, "rb") as fh:
-                    file, package, _ = wrap_rom(fh.read(), p[3], q.get("id"), q.get("name"), q.get("title"), log=lambda m: None)
-                write_atomic(tmp, package)
-                return self.reply(200, library_add(tmp, file))
+                fd2, wrapped = tempfile.mkstemp(dir=library_dir(), prefix=".up-")
+                os.close(fd2)
+                try:
+                    file, _, _ = wrap_rom(tmp, p[3], q.get("id"), q.get("name"), q.get("title"), log=lambda m: None, out=wrapped)
+                    return self.reply(200, library_add(wrapped, file))
+                finally:
+                    if os.path.exists(wrapped):
+                        os.remove(wrapped)
             return self.reply(200, library_add(tmp, p[2]))
         except ValueError as e:
             return self.fail(400, str(e))
@@ -916,7 +978,7 @@ class AdminHandler(Handler):
 
 WEB_LINK_MINUTES = 10
 WEB_COOKIE = "maos_admin"
-web_failures = {}                    # ip -> [count, first time]: refused logins and sessions
+web_failures = {}                    # ip -> [count, first time]: refused sign-in links
 
 
 def web_file():
@@ -1106,6 +1168,8 @@ class PublicHandler(AdminHandler):
 
     def refused(self):
         ip, now = self.client_ip(), time.time()
+        for old in [k for k, v in web_failures.items() if now - v[1] > 600]:
+            del web_failures[old]
         f = web_failures.get(ip)
         web_failures[ip] = [1, now] if not f or now - f[1] > 600 else [f[0] + 1, f[1]]
 
@@ -1164,12 +1228,14 @@ class PublicHandler(AdminHandler):
             return self.static(web_icon(path[7:]), "image/png", "max-age=86400")
         if not path.startswith("/admin/api/"):
             return self.fail(404, "not found")
-        if self.blocked():
-            self.close_connection = True
-            return self.fail(429, "too many tries: wait 10 minutes")
 
         p = self.parts()                     # ["api", ...]
         if method == "POST" and p == ["api", "login"]:
+            # Only sign-in tries count (a link's token cannot be guessed, but
+            # nobody gets to try forever). A session is never blocked.
+            if self.blocked():
+                self.close_connection = True
+                return self.fail(429, "too many tries: wait 10 minutes")
             args = self.json_body()
             session = redeem_admin_link(args.get("token"), args.get("device")) if args is not None else None
             if not session:
@@ -1187,10 +1253,17 @@ class PublicHandler(AdminHandler):
 
         me = admin_session(self.cookie())
         if not me:
+            # A signed-out or revoked device: its cookie is cleared (it does
+            # not count as a try: the house shares one address).
+            body = json.dumps({"error": "not signed in"}).encode("utf-8")
+            self.send_response(401)
             if self.cookie():
-                self.refused()
-            self.close_connection = method in ("PUT", "POST")
-            return self.fail(401, "not signed in")
+                self.send_header("Set-Cookie", "%s=; Path=/admin; Max-Age=0; HttpOnly; Secure; SameSite=Strict" % WEB_COOKIE)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
         if method != "GET" and not self.allowed(True):
             return
 
@@ -1690,36 +1763,43 @@ def cmd_library_list(args):
 
 def cmd_library_add(args):
     src = args.file
+    os.makedirs(library_dir(), exist_ok=True)
+    temps = []                                   # .up- files of this run, removed at the end
+
+    def temp():
+        fd, path = tempfile.mkstemp(dir=library_dir(), prefix=".up-")
+        os.close(fd)
+        temps.append(path)
+        return path
     try:
-        if src == "-":
+        if src == "-":                           # streamed to a file: never whole in memory
             if not args.filename:
                 sys.exit("From stdin, give --filename (its name tells the game type).")
-            data, filename = sys.stdin.buffer.read(MAX_ROM + 1), args.filename
+            src, filename = temp(), args.filename
+            with open(src, "wb") as f:
+                shutil.copyfileobj(sys.stdin.buffer, f, 1024 * 1024)
         else:
-            with open(src, "rb") as f:
-                data = f.read(MAX_ROM + 1)
             filename = args.filename or os.path.basename(src)
+        if os.path.getsize(src) > MAX_PACKAGE:
+            sys.exit("Too big (512 MB at most).")
         cover = None
         if args.cover:
             with open(args.cover, "rb") as f:
                 cover = f.read()
         if PACKAGE.match(filename) and not (args.id or args.name or args.title or cover):
-            file, package = filename, data         # a package, as it is
+            file, package = filename, src          # a package, as it is
         else:
             if os.path.splitext(filename)[1].lower() in (".mgame", ".mapp"):
                 sys.exit("A package is added as it is (named <id>.mgame or <id>.mapp), without --id/--name/--title/--cover.")
-            file, package, _ = wrap_rom(data, filename, args.id, args.name, args.title, cover)
-        os.makedirs(library_dir(), exist_ok=True)
-        fd, tmp = tempfile.mkstemp(dir=library_dir(), prefix=".up-")
-        with os.fdopen(fd, "wb") as f:
-            f.write(package)
-        try:
-            item = library_add(tmp, file)
-        finally:
-            if os.path.exists(tmp):
-                os.remove(tmp)
+            package = temp()
+            file, _, _ = wrap_rom(src, filename, args.id, args.name, args.title, cover, out=package)
+        item = library_add(package, file)
     except (OSError, ValueError) as e:
         sys.exit(str(e))
+    finally:
+        for t in temps:
+            if os.path.exists(t):
+                os.remove(t)
     print("Added: %s (%s), %s. Every console sees it under \"Sur le serveur\"." % (item["name"], item["file"], size_label(item["size"])))
 
 

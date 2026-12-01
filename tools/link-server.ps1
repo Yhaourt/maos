@@ -38,6 +38,8 @@ $key = [Runtime.InteropServices.Marshal]::PtrToStringAuto([Runtime.InteropServic
 $key = $key.Trim()
 if ($key -notmatch '^[A-Za-z0-9_-]{20,}$') { throw 'That does not look like a maOS server key.' }
 
-& cmd /c "adb shell am start -n $activity --es maos_server_url $Url --es maos_server_key $key >nul 2>nul"
+if (-not ((& adb shell pm path com.maos.launcher 2>$null) -match '^package:')) { throw 'maOS is not installed on the phone plugged in.' }
+$out = (& cmd /c "adb shell am start -n $activity --es maos_server_url $Url --es maos_server_key $key 2>&1") -join "`n"
 Remove-Variable key
+if ($out -match 'Error') { throw "The console did not get it: $(($out -split "`n" | Where-Object { $_ -match 'Error' })[0])" }
 Write-Host "Console linked to $Url. It sends its saves now; Paramètres > Serveur shows how it went."

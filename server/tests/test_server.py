@@ -288,6 +288,25 @@ class LibraryTest(ServerCase):
         item = json.loads(body)
         self.assertEqual((item["id"], item["name"], item["platform"]), ("super-jeu", "Super Jeu", "gb"))
 
+    def test_wrap_from_files_and_zip(self):
+        d = tempfile.mkdtemp(dir=self.data)
+        rom = os.path.join(d, "Mon Jeu.sfc")
+        with open(rom, "wb") as f:
+            f.write(b"\x01" * 512 + b"\x02" * 4096)          # a copier header: two CRCs tried
+        out = os.path.join(d, "out.mgame")
+        file, package, info = m.wrap_rom(rom, "Mon Jeu.sfc", log=lambda x: None, out=out)
+        self.assertEqual((file, package, info["platform"]), ("mon-jeu.mgame", None, "snes"))
+        self.assertEqual(m.read_package(out, file)["id"], "mon-jeu")
+        with zipfile.ZipFile(out) as z:
+            self.assertEqual(len(z.read("mon-jeu.sfc")), 4608)
+        self.assertEqual(m.crc32_of(rom, 512), m.crc32_of(b"\x02" * 4096))
+        zipped = os.path.join(d, "jeu.zip")
+        with zipfile.ZipFile(zipped, "w") as z:
+            z.write(rom, "Mon Jeu.sfc")
+        file, _, _ = m.wrap_rom(zipped, "jeu.zip", log=lambda x: None, out=out)
+        self.assertEqual(file, "mon-jeu.mgame")
+        self.assertEqual(sorted(os.listdir(d)), ["Mon Jeu.sfc", "jeu.zip", "out.mgame"])   # nothing left behind
+
     def test_broken_file_reported(self):
         os.makedirs(os.path.join(self.data, "library"))
         with open(os.path.join(self.data, "library", "bad.mgame"), "wb") as f:
@@ -415,14 +434,40 @@ class WebPageTest(ServerCase):
             self.assertNotIn(token, f.read())
         self.assertEqual(os.stat(os.path.join(self.data, "admin.json")).st_mode & 0o777, 0o600)
 
-    def test_too_many_tries_wait(self):
+    def test_too_many_sign_in_tries_wait(self):
         m.new_admin_link(self.pub)
         for i in range(10):
-            self.web("GET", "me", cookie={"Cookie": "maos_admin=bad%d" % i}, change=False)
-        self.assertEqual(self.web("GET", "me", cookie={"Cookie": "maos_admin=bad"}, change=False)[0], 429)
-        # The consoles are not blocked by it.
-        key = self.console()
-        self.assertEqual(self.v1("GET", "hello", key)[0], 200)
+            self.assertEqual(call("POST", self.pub + "/admin/api/login", {"token": "bad%d" % i})[0], 401)
+        self.assertEqual(call("POST", self.pub + "/admin/api/login", {"token": "bad"})[0], 429)
+        # A signed-in device and the consoles are not blocked by it.
+        token = m.new_admin_link(self.pub).split("login=", 1)[1]
+        m.web_failures.clear()
+        status, headers, _ = call("POST", self.pub + "/admin/api/login", {"token": token})
+        c = {"Cookie": headers["Set-Cookie"].split(";")[0]}
+        for i in range(10):
+            call("POST", self.pub + "/admin/api/login", {"token": "bad%d" % i})
+        self.assertEqual(self.web("GET", "me", cookie=c, change=False)[0], 200)
+        self.assertEqual(self.v1("GET", "hello", self.console())[0], 200)
+
+    def test_stale_cookie_cleared_not_counted(self):
+        m.new_admin_link(self.pub)
+        for _ in range(20):                      # a revoked phone opened again and again
+            status, headers, _ = self.web("GET", "me", cookie={"Cookie": "maos_admin=old"}, change=False)
+            self.assertEqual(status, 401)
+        self.assertIn("Max-Age=0", headers["Set-Cookie"])
+        token = m.new_admin_link(self.pub).split("login=", 1)[1]
+        self.assertEqual(call("POST", self.pub + "/admin/api/login", {"token": token})[0], 200)
+
+    def test_console_names_checked(self):
+        self.put_save(self.console(), "leo/zelda.srm", b"one")          # consoles/ exists, as on a real server
+        c = self.sign_in()
+        os.makedirs(os.path.join(self.data, "saves", "a"), exist_ok=True)
+        with open(os.path.join(self.data, "saves", "a", "b.srm"), "wb") as f:
+            f.write(b"outside")
+        for name in ("..", "..%2F..", "..%2Fconsoles%2Fsalon", "Salon"):
+            self.assertEqual(self.web("GET", "consoles/%s/download/saves/a/b.srm" % name, cookie=c, change=False)[0], 404, name)
+            self.assertEqual(self.web("GET", "consoles/%s/files" % name, cookie=c, change=False)[0], 404, name)
+            self.assertEqual(self.owner("POST", "consoles/%s/undelete" % name, {"path": "20260101-000000/a/b.srm"})[0], 404, name)
 
     def test_check_in_french(self):
         self.console()
@@ -430,6 +475,57 @@ class WebPageTest(ServerCase):
         results = json.loads(self.web("GET", "check", cookie=c, change=False)[2])["results"]
         self.assertTrue(all(len(r["fr"]) == 2 for r in results))
         self.assertIn("Les consoles peuvent joindre le service", [r["fr"][0] for r in results])
+
+
+# ------------------------------------------------------------- HTTP bytes ----
+
+class ConnectionTest(ServerCase):
+    """What goes over one connection: a body never read must not become the next request."""
+
+    def raw(self, data, wait=1.0):
+        import socket
+        port = self.public.server_address[1]
+        with socket.create_connection(("127.0.0.1", port), timeout=3) as sock:
+            sock.sendall(data)
+            got, end = b"", time.time() + wait
+            sock.settimeout(0.3)
+            while time.time() < end:
+                try:
+                    chunk = sock.recv(65536)
+                except socket.timeout:
+                    continue
+                if not chunk:
+                    break
+                got += chunk
+        return got
+
+    def test_unread_body_not_read_as_a_request(self):
+        m.new_admin_link(self.pub)
+        smuggled = b"GET /admin/manifest.json HTTP/1.1\r\nHost: x\r\n\r\n"
+        for method, path in ((b"GET", b"/admin/"), (b"POST", b"/v1/hello"), (b"DELETE", b"/admin/api/x"),
+                             (b"GET", b"/v1/hello")):
+            req = (method + b" " + path + b" HTTP/1.1\r\nHost: x\r\nContent-Length: %d\r\n\r\n" % len(smuggled)) + smuggled
+            got = self.raw(req)
+            self.assertEqual(got.count(b"HTTP/1.1 "), 1, (method, path, got[:300]))
+
+    def test_chunked_refused(self):
+        got = self.raw(b"PUT /v1/profiles HTTP/1.1\r\nHost: x\r\nTransfer-Encoding: chunked\r\n\r\n"
+                       b"2\r\n[]\r\n0\r\n\r\nGET /v1/hello HTTP/1.1\r\nHost: x\r\n\r\n")
+        self.assertTrue(got.startswith(b"HTTP/1.1 411") or got.startswith(b"HTTP/1.0 411"), got[:100])
+        self.assertEqual(got.count(b"HTTP/1."), 1)
+
+    def test_keep_alive_without_body(self):
+        key = self.console()
+        req = b"GET /v1/hello HTTP/1.1\r\nHost: x\r\nAuthorization: Bearer " + key.encode() + b"\r\n\r\n"
+        self.assertEqual(self.raw(req * 2).count(b"HTTP/1.1 200"), 2)
+
+    def test_head_sends_no_body(self):
+        key = self.console()
+        self.owner("PUT", "library/tetris.mgame", package())
+        got = self.raw(b"HEAD /v1/library/tetris.mgame HTTP/1.1\r\nHost: x\r\nAuthorization: Bearer "
+                       + key.encode() + b"\r\n\r\n")
+        self.assertTrue(got.startswith(b"HTTP/1.1 200"))
+        self.assertTrue(got.endswith(b"\r\n\r\n"), got[-60:])
 
 
 # ------------------------------------------------------- Checks and alerts ----
@@ -532,6 +628,13 @@ class CliTest(unittest.TestCase):
         status = json.loads(self.run_cli("status", "--json").stdout)
         self.assertEqual([c["name"] for c in status["consoles"]], ["salon"])
         self.assertEqual(self.run_cli("check").returncode, 1)               # nothing listens on ports 1 and 2
+
+    def test_library_add_from_stdin(self):
+        r = subprocess.run([sys.executable, SERVER, "library", "add", "-", "--filename", "Petit Jeu.gb"],
+                           input=b"\x00" * 2048, capture_output=True,
+                           env=dict(os.environ, MAOS_DATA=self.data))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(sorted(os.listdir(os.path.join(self.data, "library"))), ["petit-jeu.mgame"])
 
     def test_admin_link_needs_an_address(self):
         self.assertNotEqual(self.run_cli("admin-link").returncode, 0)

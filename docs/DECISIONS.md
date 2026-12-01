@@ -19,6 +19,22 @@ Windows' own compiler takes); the Android shell compiled on Linux up to d8
 The server takes `MAOS_PORT`/`MAOS_ADMIN_PORT` (its checks, for the tests).
 **Found by the tests:** the web page's API answered its "page off" HTML with
 200 when the page was off; now 404 with a JSON error.
+**Found by a code review** (fixed, each with a test): a body the server did
+not read (a GET with one, a refused upload, a chunked body) was read as the
+next request on the connection, whose answer could reach another client
+behind Caddy: a request with a body is now the last on its connection, and
+chunked bodies get 411. HEAD sent the package or save anyway. A console name
+in the owner API was not checked (`..` reached files outside `consoles/`).
+The web page counted a revoked device's cookie as a failed try, so a house
+sharing one address could be locked out, new sign-in included: only sign-in
+links count now, a stale cookie is cleared. A bare game was held twice in
+memory while wrapped (a big DS game could get the service killed on a 1 GB
+server): it is now streamed from files. The installer ignored the server
+fields on a phone that already had maOS and checked them only half-way
+through an install: they are checked before anything runs and sent by
+"Enregistrer" too. `link-server` said "linked" when the console had not
+received it, and now says how to start again when the key was made but no
+console was plugged in.
 **Why:** the owner asked for quality. Until now everything was tested by
 hand, then thrown away: nothing stopped a change from breaking the rest.
 
