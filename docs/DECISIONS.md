@@ -4,6 +4,20 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-12-01 — Game Boy Advance and Super Nintendo
+
+**Decided** (shell 0.4.57, UI 0.9.76): `.gba` games run with libretro's
+mGBA, `.sfc` and `.smc` with Snes9x (both downloaded by the console like
+the other cores; both light enough for the Snapdragon 660, unlike the DS).
+Touch controls: Game Boy Advance B, A with L and R at the top; Super
+Nintendo X, A, B, Y in a diamond with L and R (the DS's layout, without its
+touch screen). The PC app and `pack-game.ps1` know them (libretro's "Game
+Boy Advance" and "Super Nintendo Entertainment System" lists; a `.smc`'s
+512-byte copier header is skipped for the checksum). Platform in a package:
+`gba`, `snes`.
+**Why:** the owner chose them next: a bigger family catalogue that runs
+smoothly. Not tested with a game yet (none on the PC).
+
 ## 2026-12-01 — Game profile (root) and tools/perf.ps1
 
 **Decided** (shell 0.4.55–0.4.56): `tools/perf.ps1` measures a game while it
