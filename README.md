@@ -5,6 +5,9 @@ crDroid 13.1, Android 17): turn the phone on and maOS shows up full screen, with
 Switch-like menu, very rounded and soft, and the apps you choose. You publish
 new versions whenever you want; consoles download them by themselves.
 
+**Install it on a phone:** open https://maattisc.github.io/maos/ in Chrome or
+Edge on a computer, and follow the steps (no account, nothing to install).
+
 maOS is first the family's console: a Redmi Note 7 on crDroid, rooted, set up
 by cable (`docs/CRDROID.md`). Why it is built this way: `docs/DECISIONS.md`.
 
@@ -27,6 +30,8 @@ by cable (`docs/CRDROID.md`). Why it is built this way: `docs/DECISIONS.md`.
 | `tools/link-server.sh` | Links the plugged-in console to the household's server from Linux or macOS (`.ps1`: Windows) |
 | `tools/boot/`     | Draws maOS's start-up screens (splash, boot animation)       |
 | `tools/magisk-grant/` | Once per rooted phone: lets maOS use root, even after a reinstall |
+| `installer/`      | The web installer (WebUSB, its own small adb client): https://maattisc.github.io/maos/installer/ |
+| `site/`           | The showcase page (the console in 3D), published with the installer by `.github/workflows/installer.yml` |
 | `docs/REBUILD.md` | Rebuild a console from a bare phone, step by step            |
 | `docs/DECISIONS.md` | Why maOS is the way it is: every decision, newest first     |
 | `docs/CRDROID.md` | The family console on crDroid: files, steps, result          |
@@ -80,7 +85,8 @@ git). **Back it up**: every future shell must be signed with it.
 
 ## Updates from GitHub
 
-The repository is private, so the console needs a read-only key:
+The repository is public: consoles download updates without a key. A copy
+kept private (a fork) needs a read-only key:
 
 1. On GitHub: Settings > Developer settings > Fine-grained tokens >
    Generate new token. Repository access: only `maos`. Permissions:

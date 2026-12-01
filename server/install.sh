@@ -6,9 +6,9 @@
 #                                           (the name must point to this machine)
 #
 # Alone (no maos-server.py beside it, e.g. downloaded by itself), it fetches
-# the server from GitHub: the repository is private, so it needs a read-only
-# token (MAOS_GITHUB_TOKEN, kept in /etc/maos-server/github-token for
-# "maos-server update"). MAOS_REPO and MAOS_REF choose another copy or branch.
+# the server from GitHub. MAOS_REPO and MAOS_REF choose another copy or
+# branch; a private copy needs a read-only token (MAOS_GITHUB_TOKEN, kept in
+# /etc/maos-server/github-token for "maos-server update").
 # See server/README.md, "Install on a server alone".
 #
 # Then, for each console: sudo maos-server add <console>, and the console
@@ -42,7 +42,7 @@ else
   if ! curl -fsSL ${TOKEN:+-H "Authorization: Bearer $TOKEN"} -H "Accept: application/vnd.github.raw" \
       -o "$TMP/maos-server.py" "https://api.github.com/repos/$REPO/contents/server/maos-server.py?ref=$REF"; then
     if [ -z "$TOKEN" ]; then
-      echo "Download failed. The repository is private: give a read-only token, e.g."
+      echo "Download failed (no network to GitHub? a private copy needs a read-only token, e.g.)"
       echo "  sudo MAOS_GITHUB_TOKEN=github_pat_... sh install.sh $DOMAIN"
     else
       echo "Download failed: is the token valid (Contents: read-only on $REPO), and the branch $REF right?"
@@ -82,7 +82,7 @@ if [ "${1:-}" = update ]; then
     curl -fsSL ${token:+-H "Authorization: Bearer $token"} -H "Accept: application/vnd.github.raw" \
       -o "$tmp/$f" "https://api.github.com/repos/$REPO/contents/server/$f?ref=$REF" || {
       echo "Cannot download $f from github.com/$REPO ($REF)."
-      [ -n "$token" ] || echo "The repository is private: echo github_pat_... | sudo tee /etc/maos-server/github-token"
+      [ -n "$token" ] || echo "A private copy needs a token: echo github_pat_... | sudo tee /etc/maos-server/github-token"
       exit 1; }
   done
   have="$(sed -n 's/^VERSION = \([0-9]*\).*/\1/p' /opt/maos-server/maos-server.py)"

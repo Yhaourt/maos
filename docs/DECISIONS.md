@@ -4,6 +4,27 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-12-01 — Public again: the site and the web installer come back
+
+**Decided:** the repository is public again; the showcase (`site/`, the
+console in 3D, now with an "Installer maOS" button) and the web installer
+(`installer/`, WebUSB with its own adb client) are back on GitHub Pages
+(`.github/workflows/installer.yml`, with the newest `shell-v*` APK), restored
+from history. The installer follows today's `build.ps1 -Install`: games
+up to `.gba`, `.sfc`/`.smc`, `.nds`; `wm set-fix-to-user-rotation` may be
+gone (harmless); lightening stays off. New: "Serveur de la famille" in
+Plus d'options: the server's address and the console's key go to the
+console over the cable (`maos_server_url`, `maos_server_key`), never on its
+screen. Updates (consoles, `maos-server update`) need no key any more; a
+private copy still can use one. The family server's domain is no longer
+named in the docs.
+**Why:** the owner asked for it. The family console stays the priority
+("The family first"): the public side is offered as it is, without chasing
+every brand's obstacles.
+**Supersedes:** "Private repository, no public installer" (2026-11-30).
+**Not tested yet:** the installer on a real phone since the move to crDroid
+(WebUSB cannot run here).
+
 ## 2026-12-01 — The owner's web page, for a phone
 
 **Decided** (server version 8): the server serves its own page at
@@ -350,7 +371,7 @@ console, nothing to pair on screen), our own server over a generic file
 server (one key per console, revocable), and the backup with the link.
 Tested end to end on the console against a local server, then for real:
 the family's server is the owner's VPS (Ubuntu 26.04) at
-`maos.mattiscrouzet.com`, a block added to the Caddy that already serves
+its own domain, a block added to the Caddy that already serves
 another site there; the family console is `maos-1`.
 
 ## 2026-11-30 — A server per household, optional (not built yet)

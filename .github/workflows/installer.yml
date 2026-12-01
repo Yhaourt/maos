@@ -1,0 +1,71 @@
+# The maOS site, online: https://maattisc.github.io/maos/ (the showcase,
+# site/) and .../maos/installer/ (the installer).
+#
+# Builds it from the repository (site/, installer/, the shared look and fonts,
+# the root keeper script) plus the newest published maOS app (the
+# "shell-vX.Y.Z" release asset, as installer/files/maos.apk), then publishes
+# it on GitHub Pages. Runs when the installer changes, when a maOS version is
+# published (build.ps1 -Publish), and by hand (Actions tab).
+name: Installer site
+
+on:
+  push:
+    branches: [main]
+    paths: ['site/**', 'installer/**', 'ui/css/brand.css', 'ui/fonts/**', 'ui/icon.svg', 'tools/magisk-grant/maos-root.sh', '.github/workflows/installer.yml']
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    # Interface releases (vX.Y.Z) change nothing here: only maOS app ones do.
+    # (The github-pages environment allows main and shell-v* tags.)
+    if: github.event_name != 'release' || startsWith(github.event.release.tag_name, 'shell-v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Assemble the site
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          mkdir -p site/installer/files site/ui/css site/ui/fonts site/tools/magisk-grant
+          cp -r installer/* site/installer/
+          cp ui/icon.svg site/ui/
+          cp ui/css/brand.css site/ui/css/
+          cp ui/fonts/* site/ui/fonts/
+          cp tools/magisk-grant/maos-root.sh site/tools/magisk-grant/
+          # The newest maOS app published (highest shell-vX.Y.Z).
+          tag=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/releases?per_page=100" --jq '.[].tag_name' \
+                | grep '^shell-v' | sort -V | tail -1)
+          echo "maOS app: $tag"
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern 'maos-shell-*.apk' --output site/installer/files/maos.apk
+          # The showcase at the root: its links to ../ui/ and ../installer/
+          # (right in the repository, where it lives in site/) lose the ../.
+          # (The output folder is the repository's site/ itself: the showcase is
+          # already at its root.)
+          sed -i 's#../ui/#ui/#g; s#../installer/#installer/#g' site/index.html
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
