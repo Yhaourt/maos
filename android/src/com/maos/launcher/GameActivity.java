@@ -212,6 +212,8 @@ public class GameActivity extends Activity implements LifecycleOwner {
             @Override public void pause() { openPause(); }
         });
         root.addView(pad, new FrameLayout.LayoutParams(-1, -1));
+        lastRam = ram;
+        root.postDelayed(ramTimer, 30000);
     }
 
     // -------------------------------------------------------------- Saves --
@@ -221,9 +223,22 @@ public class GameActivity extends Activity implements LifecycleOwner {
         if (retro == null) return;
         try {
             byte[] ram = retro.serializeSRAM(true);
-            if (ram != null && ram.length > 0) write(srm, ram);
+            if (ram == null || ram.length == 0 || java.util.Arrays.equals(ram, lastRam)) return;   // nothing new
+            write(srm, ram);
+            lastRam = ram;
         } catch (Exception e) { Log.w("maOS", "save ram: " + e); }
     }
+    private byte[] lastRam;
+
+    // The game's own save is also written every 30 s when it changed: a game closed
+    // abruptly (an update, a crash, an empty battery) keeps its in-game saves.
+    private final Runnable ramTimer = new Runnable() {
+        @Override public void run() {
+            if (retro == null) return;
+            new Thread(GameActivity.this::saveRam, "maos-save-ram").start();
+            root.postDelayed(this, 30000);
+        }
+    };
 
     private static byte[] read(File f) {
         if (!f.isFile()) return null;

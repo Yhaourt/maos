@@ -149,6 +149,48 @@ final class SystemSetup {
         return c;
     }
 
+    // ------------------------------------------------------ Game profile --
+    // While a game is open (as root, nothing without it): both processor
+    // clusters keep at least their middle clock and climb without delay, the
+    // app in front (the game) gets a minimum boost, the GPU keeps at least its
+    // middle power level. Every value is read from the phone (its own list of
+    // clocks and GPU levels), so it fits other phones too. The values it
+    // replaces are kept in GAME_SAVED and put back by the undo, also at maOS's
+    // start (a game that never came back). tools/perf.ps1 shows it ("profile").
+    static final String GAME_SAVED = "/data/adb/maos/game-profile.saved";
+    private static final String GAME_FLAG = "/data/local/tmp/maos-game-profile.on";   // readable by tools/perf.ps1
+
+    private static final String[] GAME_ON = {
+        "S=" + GAME_SAVED + "; mkdir -p /data/adb/maos",
+        "C=/sys/devices/system/cpu/cpufreq; G=/sys/class/kgsl/kgsl-3d0; U=/dev/cpuctl/top-app",
+        // The original values, once (a second game before the undo keeps the first ones).
+        "[ -f $S ] || for f in $C/policy*/scaling_min_freq $C/policy*/schedutil/up_rate_limit_us $C/policy*/schedutil/down_rate_limit_us "
+            + "$U/cpu.uclamp.min $U/cpu.uclamp.latency_sensitive $G/min_pwrlevel; do [ -f $f ] && echo \"$f $(cat $f)\"; done > $S",
+        "mid() { set -- $(cat $1); i=$(( $# / 2 + 1 )); eval echo \\${$i}; }",
+        "for p in $C/policy*; do [ -f $p/scaling_available_frequencies ] && mid $p/scaling_available_frequencies > $p/scaling_min_freq; "
+            + "[ -f $p/schedutil/up_rate_limit_us ] && echo 0 > $p/schedutil/up_rate_limit_us; "
+            + "[ -f $p/schedutil/down_rate_limit_us ] && echo 20000 > $p/schedutil/down_rate_limit_us; done",
+        "[ -f $U/cpu.uclamp.min ] && echo 25 > $U/cpu.uclamp.min; [ -f $U/cpu.uclamp.latency_sensitive ] && echo 1 > $U/cpu.uclamp.latency_sensitive",
+        "[ -f $G/num_pwrlevels ] && echo $(( $(cat $G/num_pwrlevels) / 2 )) > $G/min_pwrlevel",
+        "touch " + GAME_FLAG + "; chmod 644 " + GAME_FLAG,
+        "echo \"game profile on: cpu min $(cat $C/policy0/scaling_min_freq) / $(cat $C/policy4/scaling_min_freq 2>/dev/null), gpu min level $(cat $G/min_pwrlevel 2>/dev/null) of $(cat $G/num_pwrlevels 2>/dev/null)\"",
+    };
+
+    private static final String[] GAME_OFF = {
+        "S=" + GAME_SAVED,
+        "if [ -f $S ]; then while read f v; do echo \"$v\" > \"$f\"; done < $S; rm -f $S; fi",
+        "rm -f " + GAME_FLAG,
+        "true",
+    };
+
+    /** On when a game starts, off when maOS is back (and at maOS's start). */
+    static void gameProfile(boolean on) {
+        new Thread(() -> {
+            String out = Root.run(on ? "game profile on" : "game profile off", on ? GAME_ON : GAME_OFF);
+            if (out != null && !out.trim().isEmpty()) Log.i("maOS", out.trim());
+        }).start();
+    }
+
     /** Maintenance on: portrait; off: fixed landscape again. */
     static void maintenance(Context ctx, boolean on) {
         settings(ctx, on ? 0 : 1);
