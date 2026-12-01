@@ -44,25 +44,20 @@ answers on the server only (`127.0.0.1:8788`), never through Caddy.
 
 ## Install on a server alone (Ubuntu or Debian, no PC needed)
 
-The installer fetches the server from GitHub by itself. The repository is
-private, so it needs a read-only token, like the consoles: on GitHub,
-Settings › Developer settings › Fine-grained tokens, repository `maos` only,
-Contents read-only. Then, on the server:
+The installer fetches the server from GitHub by itself. On the server:
 
 ```sh
-read -rs -p "GitHub token: " T; echo
-curl -fsSL -H "Authorization: Bearer $T" -H "Accept: application/vnd.github.raw" \
-  -o install.sh https://api.github.com/repos/maattisc/maos/contents/server/install.sh
-sudo MAOS_GITHUB_TOKEN="$T" sh install.sh saves.example.org   # with HTTPS by Caddy (the name must point to the server)
-sudo MAOS_GITHUB_TOKEN="$T" sh install.sh                     # without: a web server must send https to 127.0.0.1:8787
+curl -fsSL -o install.sh https://raw.githubusercontent.com/maattisc/maos/main/server/install.sh
+sudo sh install.sh saves.example.org   # with HTTPS by Caddy (the name must point to the server)
+sudo sh install.sh                     # without: a web server must send https to 127.0.0.1:8787
 ```
 
-(`read -s` keeps the token out of the screen and the shell history.) It
-runs as the `maos-server` service (Python 3, nothing else to install), with
-its data in `/var/lib/maos-server`. The token is kept for updates in
-`/etc/maos-server/github-token` (root only), where it comes from in
+It runs as the `maos-server` service (Python 3, nothing else to install),
+with its data in `/var/lib/maos-server`. Where it comes from is kept in
 `/etc/maos-server/source` (`MAOS_REPO`, `MAOS_REF` at install: another copy
-or branch).
+or branch). A private copy needs a read-only token (GitHub, Fine-grained
+tokens, Contents read-only): `sudo MAOS_GITHUB_TOKEN=github_pat_... sh
+install.sh`, kept in `/etc/maos-server/github-token` (root only).
 
 With a copy of this folder instead (the PC app does this), `sudo sh
 install.sh [domain]` uses the `maos-server.py` beside it and needs no token.
@@ -74,9 +69,7 @@ sudo maos-server update           # if GitHub has a newer version: installs it, 
 sudo maos-server update --force   # even if not newer
 ```
 
-Nothing else changes: data, keys and Caddy stay. A server installed by the
-PC app has no token yet: `echo github_pat_... | sudo tee
-/etc/maos-server/github-token >/dev/null`, or keep updating it from the app.
+Nothing else changes: data, keys and Caddy stay.
 
 ## Without Windows: the commands
 

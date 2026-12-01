@@ -41,6 +41,10 @@
   .card p { margin: 0; color: var(--text-2); font-size: 15.5px; }
   .hardware { display: flex; flex-wrap: wrap; gap: 10px 28px; justify-content: center; padding: 24px 0 72px; color: var(--text-2); font-size: 15px; }
   .hardware b { color: var(--text); font-weight: 500; }
+  .cta { margin-top: 26px; }
+  .cta .install { display: inline-flex; align-items: center; height: 52px; padding: 0 26px; border-radius: 999px; background: var(--accent);
+    color: #fff; font-weight: 600; font-size: 17px; text-decoration: none; }
+  .cta small { display: inline-block; margin-top: 10px; color: var(--text-3); font-size: 14px; }
   footer { padding: 28px 0 40px; border-top: 1px solid var(--line); color: var(--text-3); font-size: 14px; text-align: center; }
   @media (max-width: 600px) { .segmented button { padding: 0 14px; } .stage { height: 52vh; } }
 </style>
@@ -61,6 +65,8 @@
   <section class="hero">
     <h1>Un vieux téléphone.<br>Une vraie console.</h1>
     <p>maOS transforme un smartphone et une manette en console de jeux rétro pour toute la famille. Simple, calme, sans compte ni pub.</p>
+    <p class="cta"><a class="install" href="../installer/">Installer maOS sur un téléphone</a><br>
+      <small>Depuis un ordinateur, avec Chrome ou Edge et un câble USB. Gratuit et libre (GPL-3.0).</small></p>
   </section>
 
   <div class="stage" id="stage"><span class="hint">Fais-la tourner</span></div>
@@ -71,7 +77,7 @@
   </div>
 
   <section class="features">
-    <div class="card"><i>▶</i><h3>Les jeux rétro</h3><p>Game Boy, NES, Mega Drive. Les jeux s'ouvrent en un geste, avec leur jaquette.</p></div>
+    <div class="card"><i>▶</i><h3>Les jeux rétro</h3><p>NES, Game Boy, Game Boy Advance, Super Nintendo, Mega Drive, DS. Les jeux s'ouvrent en un geste, avec leur jaquette.</p></div>
     <div class="card"><i>☺</i><h3>Un profil chacun</h3><p>Chacun ses parties et ses réglages. L'adulte garde la main sur la console.</p></div>
     <div class="card"><i>✦</i><h3>Les manettes</h3><p>DualShock, DualSense, GameSir : on les associe depuis les paramètres, rien d'autre.</p></div>
     <div class="card"><i>☁</i><h3>Les parties à l'abri</h3><p>Sur le serveur de la famille, si on en a un. Une console remise à zéro retrouve tout.</p></div>
@@ -83,7 +89,7 @@
     <span><b>Écran</b> 6,3″, 2340 × 1080</span>
   </div>
 
-  <footer>maOS · fait pour la famille</footer>
+  <footer>maOS · fait pour la famille · <a href="https://github.com/maattisc/maos" style="color:inherit">code source</a></footer>
 </div>
 
 <script type="module">
