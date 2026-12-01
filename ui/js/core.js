@@ -427,6 +427,10 @@
     nes: { name: 'NES', core: 'fceumm', colors: ['#ff8f7a', '#e2453b'] },
     gb: { name: 'Game Boy', core: 'gambatte', colors: ['#a8b5a0', '#5f7360'] },
     gbc: { name: 'Game Boy', core: 'gambatte', colors: ['#b18cff', '#7a55e6'] },
+    gba: { name: 'Game Boy Advance', core: 'mgba', colors: ['#9aa6ff', '#4b4fd6'] },
+    sfc: { name: 'Super Nintendo', core: 'snes9x', colors: ['#c9c3d8', '#7f6fa8'] },
+    smc: { name: 'Super Nintendo', core: 'snes9x', colors: ['#c9c3d8', '#7f6fa8'] },
+    snes: { name: 'Super Nintendo', core: 'snes9x', colors: ['#c9c3d8', '#7f6fa8'] },   // the platform in a package
     md: { name: 'Mega Drive', core: 'genesis_plus_gx', colors: ['#6aa8ff', '#2f5fd0'] },
     gen: { name: 'Mega Drive', core: 'genesis_plus_gx', colors: ['#6aa8ff', '#2f5fd0'] },
     bin: { name: 'Mega Drive', core: 'genesis_plus_gx', colors: ['#6aa8ff', '#2f5fd0'] },

@@ -21,7 +21,7 @@
 # tools/push.ps1.
 
 param(
-  [Parameter(Mandatory = $true)][string]$Rom,   # a game file (.nes .gb .gbc .md .gen .bin .sms .gg .nds) or a zip holding one
+  [Parameter(Mandatory = $true)][string]$Rom,   # a game file (.nes .gb .gbc .gba .sfc .smc .md .gen .bin .sms .gg .nds) or a zip holding one
   [string]$Id,                                  # the game's id (lowercase, a-z 0-9 -); default: from the file name
   [string]$Name,                                # the name shown in maOS; default: the database title, cleaned up
   [string]$Title,                               # exact No-Intro title, when the checksum is not recognised
@@ -44,6 +44,9 @@ $platforms = @{
   '.nes' = @('nes', 'Nintendo - Nintendo Entertainment System')
   '.gb'  = @('gb', 'Nintendo - Game Boy')
   '.gbc' = @('gbc', 'Nintendo - Game Boy Color')
+  '.gba' = @('gba', 'Nintendo - Game Boy Advance')
+  '.sfc' = @('snes', 'Nintendo - Super Nintendo Entertainment System')
+  '.smc' = @('snes', 'Nintendo - Super Nintendo Entertainment System')
   '.md'  = @('md', 'Sega - Mega Drive - Genesis')
   '.gen' = @('md', 'Sega - Mega Drive - Genesis')
   '.bin' = @('md', 'Sega - Mega Drive - Genesis')
@@ -99,6 +102,8 @@ function Get-Crc([byte[]]$data, [int]$start) {
 $crcs = @(Get-Crc $bytes 0)
 # A NES file starts with a 16-byte header the database may leave out.
 if ($ext -eq '.nes' -and $bytes.Length -gt 16 -and $bytes[0] -eq 0x4E -and $bytes[1] -eq 0x45 -and $bytes[2] -eq 0x53) { $crcs += Get-Crc $bytes 16 }
+# A Super Nintendo dump may carry a 512-byte copier header the database leaves out.
+if ($platform -eq 'snes' -and $bytes.Length % 1024 -eq 512) { $crcs += Get-Crc $bytes 512 }
 
 # -------------------------------------------------------------- Database ----
 function Get-Dat($kind) {

@@ -24,9 +24,11 @@ import java.util.Set;
  *
  * Buttons per console (libretro RetroPad, as Android key codes):
  *   NES, Game Boy: B, A
+ *   Game Boy Advance (mGBA): B, A, L and R at the top
  *   Mega Drive / Master System: A, B, C (Genesis Plus GX: Y, B, A)
- *   DS: X, A, B, Y in a diamond, L and R at the top; a touch outside the
- *       controls goes to the game (its lower screen, melonDS)
+ *   Super Nintendo (Snes9x): X, A, B, Y in a diamond, L and R at the top
+ *   DS: as the Super Nintendo; a touch outside the controls goes to the
+ *       game (its lower screen, melonDS)
  */
 final class GamePad extends View {
 
@@ -54,7 +56,7 @@ final class GamePad extends View {
     private final Button[] face;
     private final Button select = new Button("Select", KeyEvent.KEYCODE_BUTTON_SELECT);
     private final Button start = new Button("Start", KeyEvent.KEYCODE_BUTTON_START);
-    private final Button[] shoulders;                    // L, R (the DS); none otherwise
+    private final Button[] shoulders;                    // L, R (GBA, SNES, DS); none otherwise
     private final boolean touchThrough;                  // touches off the controls go to the game
     private float padX, padY, padR, pauseX, pauseY, pauseR;
 
@@ -70,11 +72,13 @@ final class GamePad extends View {
     GamePad(Context ctx, String core, Listener listener) {
         super(ctx);
         this.listener = listener;
-        touchThrough = core != null && core.startsWith("melonds");
-        shoulders = touchThrough
+        String c = core == null ? "" : core;
+        boolean ds = c.startsWith("melonds"), snes = c.startsWith("snes9x"), gba = c.equals("mgba") || c.equals("gpsp");
+        touchThrough = ds;
+        shoulders = ds || snes || gba
                 ? new Button[] { new Button("L", KeyEvent.KEYCODE_BUTTON_L1), new Button("R", KeyEvent.KEYCODE_BUTTON_R1) }
                 : new Button[0];
-        if (touchThrough) {
+        if (ds || snes) {
             face = new Button[] { new Button("X", KeyEvent.KEYCODE_BUTTON_X), new Button("A", KeyEvent.KEYCODE_BUTTON_A),
                                   new Button("B", KeyEvent.KEYCODE_BUTTON_B), new Button("Y", KeyEvent.KEYCODE_BUTTON_Y) };
         } else if ("genesis_plus_gx".equals(core)) {
