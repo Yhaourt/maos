@@ -56,6 +56,29 @@ sudo maos-server list
 sudo maos-server remove salon     # its key stops working; its saves stay
 ```
 
+## How it is going
+
+```sh
+sudo maos-server status           # service, consoles, library, disk, in one screen
+sudo maos-server status --json    # the same, for a script
+sudo maos-server check            # health checks; exit code 1 if one fails
+sudo maos-server logs             # the service's last 100 lines (-f to follow)
+```
+
+`status` shows each console's saves, profiles, last contact ("seen") and
+last save received ("backup"), both by the server's clock, so a console
+that stopped backing up stands out. It also says when the running service
+is older than the installed file (restart it).
+
+`check` goes through: the data folder and `consoles.json` (readable only by
+the service), free disk space, the service under systemd, both ports
+(consoles' 8787, owner's 8788) and the running version, the HTTPS address
+as the consoles reach it (the Caddy site that sends to 8787: DNS,
+certificate, firewall), linked consoles that never backed up, unfinished
+uploads left behind and `library/` files that are not valid packages (with
+why). `OK` works, `WARN` works but deserves a look, `FAIL` does not work.
+It fits a cron job: `maos-server check >/dev/null || ...`.
+
 Then, the console plugged in: `tools/link-server.ps1 -Url https://saves.example.org`
 asks for the key and sends it (`-Forget` unlinks). Paramètres › Serveur
 (admin) on the console shows the server, its name and the last backup.
@@ -75,7 +98,7 @@ asks for the key and sends it (`-Forget` unlinks). Paramètres › Serveur
   overwritten.
 
 Data: `/var/lib/maos-server/consoles/<console>/` (`saves/<profile>/`,
-`previous/`, `deleted/`, `profiles.json`). The keys are stored hashed in
+`previous/`, `deleted/`, `profiles.json`, `seen.json`). The keys are stored hashed in
 `consoles.json`.
 
 The APIs are described at the top of `maos-server.py`.

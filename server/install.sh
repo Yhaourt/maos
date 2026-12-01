@@ -21,9 +21,15 @@ install -d -o maos-server -g maos-server -m 700 /var/lib/maos-server
 install -d -m 755 /opt/maos-server
 install -m 755 "$HERE/maos-server.py" /opt/maos-server/maos-server.py
 
-# "maos-server add|remove|list" runs as that user, on the same data.
+# "maos-server <command>" runs as that user, on the same data; "logs" reads
+# the service's journal (journalctl's options pass through: -f, --since ...).
 cat > /usr/local/bin/maos-server <<'EOF'
 #!/bin/sh
+if [ "${1:-}" = logs ]; then
+  shift
+  [ "$(id -u)" = 0 ] || exec sudo journalctl -u maos-server -n 100 --no-pager "$@"
+  exec journalctl -u maos-server -n 100 --no-pager "$@"
+fi
 exec sudo -u maos-server MAOS_DATA=/var/lib/maos-server python3 /opt/maos-server/maos-server.py "$@"
 EOF
 chmod 755 /usr/local/bin/maos-server
@@ -50,7 +56,7 @@ EOF
 systemctl daemon-reload
 systemctl enable maos-server >/dev/null 2>&1
 systemctl restart maos-server
-echo "maOS server running on 127.0.0.1:8787 (systemctl status maos-server)."
+echo "maOS server running on 127.0.0.1:8787 (maos-server status, maos-server check)."
 
 [ -n "$DOMAIN" ] || { echo "No domain given: HTTPS stays as it is (a web server must send https to 127.0.0.1:8787, see server/README.md)."; exit 0; }
 

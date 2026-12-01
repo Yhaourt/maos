@@ -4,6 +4,22 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-12-01 — The server says how it is going
+
+**Decided** (server version 5): `maos-server status` (service, each
+console's saves, profiles, last contact and last save received, library,
+disk; `--json` for a script), `maos-server check` (data permissions, disk,
+service, both ports, running against installed version, the HTTPS address
+as the consoles reach it, consoles that never backed up, unfinished uploads,
+invalid library files; exit code 1 on a failure) and `maos-server logs`
+(journalctl). The server now notes, per console, when it last called and
+last sent a save (`seen.json`, by the server's clock: a save's own time is
+the console's); the owner API's console list carries them too (`seen`,
+`upload`, `profiles`, `deleted`), unused by the PC app for now.
+**Why:** the owner asked for commands to see the server's state on the
+server itself. Leaves `saves` and `library` to PR #2 (server CLI), which
+also uses server version 5: renumber whichever merges second.
+
 ## 2026-12-01 — The logo's start animation
 
 **Decided** (UI 0.9.77): at maOS's start, a little like the Switch's
