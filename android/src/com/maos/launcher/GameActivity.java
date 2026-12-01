@@ -1,14 +1,19 @@
 package com.maos.launcher;
 
 import android.app.Activity;
+import android.app.Presentation;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
+import android.hardware.display.DisplayManager;
 import android.os.Bundle;
 import android.util.Log;
+import android.view.Display;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewGroup;
+import android.view.WindowManager;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -43,6 +48,12 @@ import java.util.zip.ZipInputStream;
  *   title    the game's name, for the pause menu
  *   url      optional: where to download the game if it is not there (tests)
  *
+ * On a TV (Diffusion, Miracast): Android sees the TV as a second screen. The
+ * game alone goes there (a Presentation: full TV, no notch, no touch
+ * controls), and the phone keeps the touch controls; with a controller in
+ * hand the phone's screen goes nearly dark. The game moves back to the phone
+ * when the TV leaves, and to the TV when it joins, while playing.
+ *
  * Storage: games in Android/data/com.maos.launcher/files/roms (no permission
  * needed, visible over a USB cable); saves in files/saves/<profile>/<game>.srm
  * (the game's own saves) and .state (the pause menu's save); cores in
@@ -62,6 +73,10 @@ public class GameActivity extends Activity implements LifecycleOwner {
     private int menuIndex;
     private File srm, state;
     private String title;
+    private DisplayManager displays;
+    private Presentation tv;                   // the game on the TV, while one is connected
+    private FrameLayout tvRoot;
+    private TextView onTv;                     // on the phone meanwhile
 
     @Override
     public Lifecycle getLifecycle() {
@@ -175,13 +190,16 @@ public class GameActivity extends Activity implements LifecycleOwner {
         // Low-latency sound, except for the DS: a heavier game, a bigger buffer
         // smooths the sound when a frame comes late.
         data.setPreferLowLatencyAudio(!"melonds".equals(core));
+        displays = (DisplayManager) getSystemService(DISPLAY_SERVICE);
         if ("melonds".equals(core)) {
             // The DS: its two screens one above the other in the middle (the
             // controls stay on the sides), the lower one touched with a finger,
             // started straight into the game (no DS BIOS or firmware needed).
+            // On a TV from the start: side by side, which fills a 16:9 screen
+            // (the lower screen cannot be touched there).
             // Values as the core spells them: "enabled", not "Enabled" (else off).
             data.setVariables(new com.swordfish.libretrodroid.Variable[] {
-                new com.swordfish.libretrodroid.Variable("melonds_screen_layout", "Top/Bottom", ""),
+                new com.swordfish.libretrodroid.Variable("melonds_screen_layout", tvDisplay() != null ? "Left/Right" : "Top/Bottom", ""),
                 new com.swordfish.libretrodroid.Variable("melonds_touch_mode", "Touch", ""),
                 new com.swordfish.libretrodroid.Variable("melonds_boot_directly", "enabled", ""),
                 new com.swordfish.libretrodroid.Variable("melonds_jit_enable", "enabled", ""),
@@ -201,7 +219,15 @@ public class GameActivity extends Activity implements LifecycleOwner {
             } catch (Exception e) { Log.i("maOS", "core options: " + e); }
         }, 8000);
         root.removeAllViews();
-        root.addView(retro, new FrameLayout.LayoutParams(-1, -1));
+        onTv = new TextView(this);
+        onTv.setText("Le jeu est sur la télévision");
+        onTv.setTextColor(0x66ffffff);
+        onTv.setTextSize(16);
+        onTv.setGravity(Gravity.CENTER);
+        onTv.setVisibility(View.GONE);
+        root.addView(onTv, new FrameLayout.LayoutParams(-1, -1));
+        placeScreen();
+        displays.registerDisplayListener(displayWatch, new android.os.Handler(android.os.Looper.getMainLooper()));
         pad = new GamePad(this, core, new GamePad.Listener() {
             @Override public void key(int keyCode, boolean down) {
                 retro.sendKeyEvent(down ? KeyEvent.ACTION_DOWN : KeyEvent.ACTION_UP, keyCode, 0);
@@ -210,6 +236,74 @@ public class GameActivity extends Activity implements LifecycleOwner {
         });
         root.addView(pad, new FrameLayout.LayoutParams(-1, -1));
     }
+
+    // ----------------------------------------------------------------- TV --
+
+    /** The TV's screen while Diffusion is on (a presentation display), or null. */
+    private Display tvDisplay() {
+        if (displays == null) return null;
+        for (Display d : displays.getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION)) {
+            if (d.getDisplayId() != Display.DEFAULT_DISPLAY && d.isValid()) return d;
+        }
+        return null;
+    }
+
+    /** The game on the TV when there is one, else on the phone; called again when a TV joins or leaves. */
+    private void placeScreen() {
+        if (retro == null || isFinishing() || isDestroyed()) return;
+        Display d = tvDisplay();
+        if (d == null) {
+            closeTv();
+        } else if (tv == null || tv.getDisplay().getDisplayId() != d.getDisplayId()) {
+            closeTv();
+            Presentation p = new Presentation(this, d);
+            FrameLayout r = new FrameLayout(p.getContext());
+            r.setBackgroundColor(Color.BLACK);
+            p.setContentView(r);
+            p.setOnDismissListener(x -> { if (tv == x) { tv = null; root.post(this::placeScreen); } });   // the TV went away
+            try {
+                p.show();
+                tv = p;
+                tvRoot = r;
+            } catch (WindowManager.InvalidDisplayException e) {
+                Log.w("maOS", "tv: " + e);       // gone already: the game stays on the phone
+            }
+        }
+        ViewGroup want = tv != null ? tvRoot : root;
+        if (retro.getParent() != want) {
+            if (retro.getParent() != null) ((ViewGroup) retro.getParent()).removeView(retro);
+            if (want == root) root.addView(retro, 0, new FrameLayout.LayoutParams(-1, -1));   // under the touch controls
+            else tvRoot.addView(retro, new FrameLayout.LayoutParams(-1, -1));
+        }
+        if (onTv != null) onTv.setVisibility(tv != null ? View.VISIBLE : View.GONE);
+        dimForTv();
+    }
+
+    private void closeTv() {
+        if (tv == null) return;
+        Presentation p = tv;
+        tv = null;
+        if (retro != null && retro.getParent() == tvRoot) tvRoot.removeView(retro);
+        tvRoot = null;
+        try { p.dismiss(); } catch (Exception e) { /* its display is gone */ }
+    }
+
+    /** On the TV with a controller in hand: the phone's screen nearly dark. */
+    private void dimForTv() {
+        boolean dark = tv != null && pad != null && pad.getVisibility() != View.VISIBLE && pauseMenu == null;
+        WindowManager.LayoutParams lp = getWindow().getAttributes();
+        float want = dark ? 0.02f : WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
+        if (lp.screenBrightness != want) {
+            lp.screenBrightness = want;
+            getWindow().setAttributes(lp);
+        }
+    }
+
+    private final DisplayManager.DisplayListener displayWatch = new DisplayManager.DisplayListener() {
+        @Override public void onDisplayAdded(int id) { placeScreen(); }
+        @Override public void onDisplayRemoved(int id) { placeScreen(); }
+        @Override public void onDisplayChanged(int id) { placeScreen(); }
+    };
 
     // -------------------------------------------------------------- Saves --
 
@@ -271,6 +365,7 @@ public class GameActivity extends Activity implements LifecycleOwner {
         root.addView(dim, new FrameLayout.LayoutParams(-1, -1));
         menuIndex = 0;
         if (pad == null || pad.getVisibility() != View.VISIBLE) selectMenu(0);   // played with a controller: show where it is
+        dimForTv();                                      // the menu is on the phone: lit
     }
 
     private void closePause(final byte[] load) {
@@ -280,6 +375,7 @@ public class GameActivity extends Activity implements LifecycleOwner {
         menuNav.stop();
         lifecycle.setCurrentState(Lifecycle.State.RESUMED);   // the game runs again
         hideSystemUi();
+        dimForTv();
         if (load != null) new Thread(() -> retro.unserializeState(load, true)).start();
     }
 
@@ -364,6 +460,7 @@ public class GameActivity extends Activity implements LifecycleOwner {
         if (pad != null && pad.getVisibility() == View.VISIBLE) {
             pad.releaseAll();
             pad.setVisibility(View.GONE);
+            dimForTv();
         }
     }
 
@@ -371,6 +468,7 @@ public class GameActivity extends Activity implements LifecycleOwner {
     public boolean dispatchTouchEvent(MotionEvent e) {
         if (pad != null && e.getActionMasked() == MotionEvent.ACTION_DOWN && pad.getVisibility() != View.VISIBLE) {
             pad.setVisibility(View.VISIBLE);            // touched: the touch controls come back
+            dimForTv();
         }
         return super.dispatchTouchEvent(e);
     }
@@ -458,6 +556,8 @@ public class GameActivity extends Activity implements LifecycleOwner {
 
     @Override
     protected void onDestroy() {
+        if (displays != null) displays.unregisterDisplayListener(displayWatch);
+        closeTv();
         lifecycle.setCurrentState(Lifecycle.State.DESTROYED);
         super.onDestroy();
         // The game's process ends with the game: a libretro core loaded a second
