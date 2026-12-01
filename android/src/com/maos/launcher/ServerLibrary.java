@@ -143,6 +143,7 @@ final class ServerLibrary {
         c.setConnectTimeout(15000);
         c.setReadTimeout(60000);
         c.setRequestProperty("Authorization", "Bearer " + server.key());
+        if (!server.device().isEmpty()) c.setRequestProperty("X-Maos-Device", server.device());
         int code = c.getResponseCode();
         if (code != 200) { c.disconnect(); throw new IOException("le serveur a répondu " + code); }
         return c;

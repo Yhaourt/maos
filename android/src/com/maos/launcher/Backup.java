@@ -92,7 +92,7 @@ final class Backup {
     void pairAsync(String url, String code) {
         worker.execute(() -> {
             try {
-                byte[] body = new JSONObject().put("code", code).toString().getBytes(StandardCharsets.UTF_8);
+                byte[] body = new JSONObject().put("code", code).put("device", device()).toString().getBytes(StandardCharsets.UTF_8);
                 JSONObject got = new JSONObject(new String(post(url + "/v1/pair", body), StandardCharsets.UTF_8));
                 link(url, got.getString("key"));
                 emitPair("paired", got.optString("console"));
@@ -112,6 +112,32 @@ final class Backup {
             listener.onEvent(o.toString());
         } catch (Exception ignored) { /* nothing to tell */ }
     }
+
+    /**
+     * Which phone this is, for the server (header X-Maos-Device, and the
+     * pairing): a phone linked again, or reset, takes its earlier console back
+     * instead of becoming a second one. A hash of the serial number (readable
+     * by maOS as the device owner; it survives a reset), else of Android's id
+     * for maOS; never the number itself. "" when neither can be read.
+     */
+    String device() {
+        if (device != null) return device;
+        String id = null;
+        try { id = android.os.Build.getSerial(); } catch (Exception ignored) { /* not allowed */ }
+        if (id == null || id.isEmpty() || android.os.Build.UNKNOWN.equals(id)) {
+            id = android.provider.Settings.Secure.getString(ctx.getContentResolver(), android.provider.Settings.Secure.ANDROID_ID);
+        }
+        if (id == null || id.isEmpty()) return device = "";
+        try {
+            byte[] h = java.security.MessageDigest.getInstance("SHA-256").digest(("maos-device:" + id).getBytes(StandardCharsets.UTF_8));
+            StringBuilder b = new StringBuilder();
+            for (int i = 0; i < 16; i++) b.append(String.format("%02x", h[i]));
+            return device = b.toString();
+        } catch (Exception e) {
+            return device = "";
+        }
+    }
+    private volatile String device;
 
     /** A POST without the console's key (it has none yet): the pairing. */
     private static byte[] post(String url, byte[] body) throws Exception {
@@ -327,6 +353,7 @@ final class Backup {
             c.setReadTimeout(60000);
             c.setRequestMethod(method);
             c.setRequestProperty("Authorization", "Bearer " + key());
+            if (!device().isEmpty()) c.setRequestProperty("X-Maos-Device", device());   // which phone (see device())
             if (mtime > 0) c.setRequestProperty("X-Mtime", Long.toString(mtime));
             if (body != null) {
                 c.setDoOutput(true);
