@@ -11,8 +11,9 @@
 # "maos-server update"). MAOS_REPO and MAOS_REF choose another copy or branch.
 # See server/README.md, "Install on a server alone".
 #
-# Then, for each console: sudo maos-server add <console>
-# and on the PC, console plugged in: tools/link-server.ps1 (see server/README.md).
+# Then, for each console: sudo maos-server add <console>, and the console
+# plugged in: tools/link-server.sh (Linux, macOS) or tools/link-server.ps1
+# (Windows), or the PC app (see server/README.md).
 set -eu
 
 [ "$(id -u)" = 0 ] || { echo "Run it with sudo."; exit 1; }
@@ -60,14 +61,17 @@ install -d -o maos-server -g maos-server -m 700 /var/lib/maos-server
 install -d -m 755 /opt/maos-server
 install -m 755 "$SRC" /opt/maos-server/maos-server.py
 
-# "maos-server <command>" runs as that user, on the same data; "logs" reads
+# "maos-server <command>" runs as that user, on the same data. "logs" reads
 # the service's journal (journalctl's options pass through: -f, --since ...).
+# The files given to "library add" are read here (as root) and handed over,
+# so they can sit anywhere, a home folder too.
 cat > /usr/local/bin/maos-server <<'EOF'
 #!/bin/sh
+[ "$(id -u)" = 0 ] || exec sudo "$0" "$@"
+run() { sudo -u maos-server MAOS_DATA=/var/lib/maos-server python3 /opt/maos-server/maos-server.py "$@"; }
 # "update": the latest server from GitHub (as /etc/maos-server/source says),
 # installed by its own install.sh, then checked. --force: even if not newer.
 if [ "${1:-}" = update ]; then
-  [ "$(id -u)" = 0 ] || exec sudo "$0" "$@"
   . /etc/maos-server/source
   token="$(cat /etc/maos-server/github-token 2>/dev/null || true)"
   tmp="$(mktemp -d)"
@@ -93,8 +97,26 @@ if [ "${1:-}" = update ]; then
 fi
 if [ "${1:-}" = logs ]; then
   shift
-  [ "$(id -u)" = 0 ] || exec sudo journalctl -u maos-server -n 100 --no-pager "$@"
   exec journalctl -u maos-server -n 100 --no-pager "$@"
+fi
+if [ "${1:-}" = library ] && [ "${2:-}" = add ] && [ -n "${3:-}" ] && [ "$3" != - ]; then
+  file="$3"; shift 3
+  [ -r "$file" ] || { echo "Cannot read $file"; exit 1; }
+  cover=""
+  n=$#
+  while [ "$n" -gt 0 ]; do              # --cover <png>: a copy the service user can read
+    a="$1"; shift; n=$((n - 1))
+    if [ "$a" = --cover ] && [ "$n" -gt 0 ]; then
+      cover="$(mktemp)"; cat "$1" > "$cover" || exit 1; chown maos-server "$cover"
+      set -- "$@" --cover "$cover"; shift; n=$((n - 1))
+    else
+      set -- "$@" "$a"
+    fi
+  done
+  run library add - --filename "$(basename "$file")" "$@" < "$file"
+  status=$?
+  [ -z "$cover" ] || rm -f "$cover"
+  exit $status
 fi
 exec sudo -u maos-server MAOS_DATA=/var/lib/maos-server python3 /opt/maos-server/maos-server.py "$@"
 EOF
