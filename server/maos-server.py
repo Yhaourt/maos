@@ -13,6 +13,8 @@ and a web server in front (Caddy, see server/README.md) gives it HTTPS.
     maos-server.py status [--json]   the whole picture: service, consoles, library, disk
     maos-server.py check [--notify]  health checks (exit code 1 if one fails); --notify: alert on change
     maos-server.py notify [<url>|test|off]   where alerts go (ntfy or any address taking a POST)
+    maos-server.py admin-link [--url https://...]   a one-time link (QR code) to the web page, for a phone
+    maos-server.py admin-web [on|off|<id>]   the web page: on, off, sign a device out; none: show
     maos-server.py saves <console>   its saves, and those deleted on it
     maos-server.py undelete <console> <when>/<profile>/<file>   put a deleted save back
     maos-server.py library list      the family's games and apps
@@ -35,6 +37,7 @@ Data (MAOS_DATA, default /var/lib/maos-server):
     consoles/<console>/profiles.json the console's profiles (names, colours)
     consoles/<console>/seen.json     {"seen": last call, "upload": last save received} (ISO, with offset)
     notify.json, check-state.json    where alerts go; the problems the last alert told
+    admin.json                       the web page: on/off, one-time links and sessions (hashed)
     library/<id>.mgame, <id>.mapp     the family's games and apps (docs/PACKAGES.md), for every console
 
 API, every call with "Authorization: Bearer <key>":
@@ -52,6 +55,7 @@ API, every call with "Authorization: Bearer <key>":
 """
 
 import argparse
+import base64
 import datetime
 import hashlib
 import hmac
@@ -67,10 +71,11 @@ import time
 import urllib.error
 import urllib.request
 import zipfile
+import zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import unquote
 
-VERSION = 7                        # the PC app offers an update when its copy is newer
+VERSION = 8                        # the PC app offers an update when its copy is newer
 DATA = os.environ.get("MAOS_DATA", "/var/lib/maos-server")
 MAX_SAVE = 32 * 1024 * 1024        # a save state is a few MB at most
 MAX_PROFILES = 256 * 1024
@@ -899,6 +904,342 @@ class AdminHandler(Handler):
                 os.remove(tmp)
 
 
+# ------------------------------------------------------------ Web admin ----
+# The owner's page in a browser, a phone's above all: https://<server>/admin,
+# through Caddy like the consoles' API. Off until "maos-server admin-link",
+# which prints a one-time link (and its QR code) valid 10 minutes: opened, it
+# gives that browser a session of its own (a cookie, kept a year; stored
+# hashed in admin.json, each one revocable). No password to guess or type.
+# The same routes as the owner API (AdminHandler) under /admin/api/, except
+# adding a console (its key must never show on a screen), plus the page's own
+# (check, alerts, sessions). Changes need the X-Maos-Admin header, like there.
+
+WEB_LINK_MINUTES = 10
+WEB_COOKIE = "maos_admin"
+web_failures = {}                    # ip -> [count, first time]: refused logins and sessions
+
+
+def web_file():
+    return os.path.join(DATA, "admin.json")
+
+
+def read_web():
+    try:
+        with open(web_file(), encoding="utf-8") as f:
+            web = json.load(f)
+        if isinstance(web, dict):
+            web.setdefault("links", [])
+            web.setdefault("sessions", [])
+            return web
+    except (OSError, ValueError):
+        pass
+    return {"enabled": False, "links": [], "sessions": []}
+
+
+def write_web(web):
+    write_atomic(web_file(), json.dumps(web, indent=2).encode("utf-8"))
+    os.chmod(web_file(), 0o600)
+
+
+def new_admin_link(base):
+    """A one-time login link to the page; turns the page on."""
+    token = secrets.token_urlsafe(32)
+    with lock:
+        web = read_web()
+        now = time.time()
+        web["links"] = [l for l in web["links"] if l.get("expires", 0) > now] + [
+            {"hash": key_hash(token), "expires": now + WEB_LINK_MINUTES * 60}]
+        web["enabled"] = True
+        web["base"] = base
+        write_web(web)
+    return base.rstrip("/") + "/admin/#login=" + token
+
+
+def redeem_admin_link(token, device):
+    """A new session's token for a valid link (used up), else None."""
+    wanted, now = key_hash(token or ""), time.time()
+    with lock:
+        web = read_web()
+        link = next((l for l in web["links"] if hmac.compare_digest(l.get("hash", ""), wanted)
+                     and l.get("expires", 0) > now), None)
+        if not link or not web.get("enabled"):
+            return None
+        session = secrets.token_urlsafe(32)
+        stamp_now = datetime.datetime.now().astimezone().isoformat(timespec="seconds")
+        web["links"] = [l for l in web["links"] if l is not link and l.get("expires", 0) > now]
+        web["sessions"].append({"id": secrets.token_hex(4), "hash": key_hash(session),
+                                "device": str(device or "?")[:40], "created": stamp_now, "last": stamp_now})
+        write_web(web)
+    return session
+
+
+session_written = {}                 # session id -> time.monotonic() of its last "last" write
+
+
+def admin_session(token):
+    """The session a cookie's token opens, or None."""
+    if not token:
+        return None
+    web = read_web()
+    if not web.get("enabled"):
+        return None
+    wanted = key_hash(token)
+    s = next((s for s in web["sessions"] if hmac.compare_digest(s.get("hash", ""), wanted)), None)
+    if s and time.monotonic() - session_written.get(s["id"], -3600) > 300:
+        session_written[s["id"]] = time.monotonic()
+        with lock:
+            web = read_web()
+            for x in web["sessions"]:
+                if x["id"] == s["id"]:
+                    x["last"] = datetime.datetime.now().astimezone().isoformat(timespec="seconds")
+            write_web(web)
+    return s
+
+
+def revoke_session(sid):
+    with lock:
+        web = read_web()
+        before = len(web["sessions"])
+        web["sessions"] = [s for s in web["sessions"] if s.get("id") != sid]
+        write_web(web)
+    return len(web["sessions"]) < before
+
+
+def site_base():
+    """The address the consoles and the page use (https://...), or None."""
+    base = read_web().get("base")
+    if base:
+        return base
+    site = caddy_site()
+    return (site if "://" in site else "https://" + site).rstrip("/") if site else None
+
+
+def png(size, draw):
+    """A PNG of size x size; draw(x, y) gives (r, g, b, a) for a pixel's centre (0..1 coordinates)."""
+    rows = bytearray()
+    for y in range(size):
+        rows.append(0)
+        for x in range(size):
+            acc = [0, 0, 0, 0]
+            for sy in (0.25, 0.75):          # 4 samples a pixel: smooth edges
+                for sx in (0.25, 0.75):
+                    r, g, b, a = draw((x + sx) / size, (y + sy) / size)
+                    acc[0] += r * a; acc[1] += g * a; acc[2] += b * a; acc[3] += a
+            a = acc[3] / 4
+            rows += bytes([int(acc[0] / acc[3]) if acc[3] else 0, int(acc[1] / acc[3]) if acc[3] else 0,
+                           int(acc[2] / acc[3]) if acc[3] else 0, int(a)])
+
+    def chunk(kind, data):
+        c = kind + data
+        return len(data).to_bytes(4, "big") + c + (zlib.crc32(c) & 0xFFFFFFFF).to_bytes(4, "big")
+    head = size.to_bytes(4, "big") * 2 + bytes([8, 6, 0, 0, 0])
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", head) + chunk(b"IDAT", zlib.compress(bytes(rows), 9)) + chunk(b"IEND", b"")
+
+
+def maos_icon(size, padded):
+    """maOS's logo: four dots, the top one blue. padded: on its light square, room around (a home screen's icon)."""
+    dots = [(0.5, 0.2, (54, 185, 232)), (0.2, 0.5, (29, 32, 40)), (0.8, 0.5, (29, 32, 40)), (0.5, 0.8, (29, 32, 40))]
+    scale, r = (0.62, 0.15 * 0.62) if padded else (1.0, 0.15)
+
+    def draw(x, y):
+        for cx, cy, c in dots:
+            cx, cy = 0.5 + (cx - 0.5) * scale, 0.5 + (cy - 0.5) * scale
+            if (x - cx) ** 2 + (y - cy) ** 2 <= r * r:
+                return c + (255,)
+        return (246, 247, 251, 255) if padded else (0, 0, 0, 0)
+    return png(size, draw)
+
+
+icons = {}
+
+
+def web_icon(name):
+    sizes = {"icon-192.png": (192, True), "icon-512.png": (512, True), "apple-touch-icon.png": (180, True),
+             "favicon.png": (64, False)}
+    if name not in sizes:
+        return None
+    if name not in icons:
+        icons[name] = maos_icon(*sizes[name])
+    return icons[name]
+
+
+WEB_MANIFEST = {
+    "name": "maOS Serveur", "short_name": "maOS", "start_url": "/admin/", "scope": "/admin/",
+    "display": "standalone", "background_color": "#f4f5f8", "theme_color": "#f4f5f8",
+    "icons": [{"src": "/admin/icon-192.png", "sizes": "192x192", "type": "image/png"},
+              {"src": "/admin/icon-512.png", "sizes": "512x512", "type": "image/png"},
+              {"src": "/admin/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}]}
+
+
+class PublicHandler(AdminHandler):
+    """What Caddy reaches: the consoles' API (/v1/, Handler) and the web admin (/admin)."""
+
+    def web_path(self):
+        path = self.path.split("?", 1)[0]
+        return path if path == "/admin" or path.startswith("/admin/") else None
+
+    def do_GET(self):
+        return self.web("GET") if self.web_path() else Handler.do_GET(self)
+
+    def do_HEAD(self):
+        return self.do_GET()
+
+    def do_POST(self):
+        return self.web("POST") if self.web_path() else self.fail(404, "not found")
+
+    def do_PUT(self):
+        return self.web("PUT") if self.web_path() else Handler.do_PUT(self)
+
+    def do_DELETE(self):
+        return self.web("DELETE") if self.web_path() else Handler.do_DELETE(self)
+
+    def client_ip(self):
+        ip = self.client_address[0]
+        fwd = self.headers.get("X-Forwarded-For", "")
+        if ip in ("127.0.0.1", "::1") and fwd:   # Caddy says who it is
+            ip = fwd.split(",")[-1].strip()
+        return ip
+
+    def blocked(self):
+        f = web_failures.get(self.client_ip())
+        return bool(f) and f[0] >= 10 and time.time() - f[1] < 600
+
+    def refused(self):
+        ip, now = self.client_ip(), time.time()
+        f = web_failures.get(ip)
+        web_failures[ip] = [1, now] if not f or now - f[1] > 600 else [f[0] + 1, f[1]]
+
+    def cookie(self):
+        from http.cookies import SimpleCookie, CookieError
+        try:
+            c = SimpleCookie(self.headers.get("Cookie", ""))
+        except CookieError:
+            return None
+        return c[WEB_COOKIE].value if WEB_COOKIE in c else None
+
+    def allowed(self, change):
+        # Reached only once the session is checked (web()): the header, against a form from another site.
+        if change and self.headers.get("X-Maos-Admin") != "1":
+            self.close_connection = True
+            self.fail(403, "missing X-Maos-Admin")
+            return False
+        return True
+
+    def parts(self):
+        return [unquote(p) for p in self.path.split("?", 1)[0].split("/") if p][1:]     # without "admin"
+
+    def static(self, body, kind, cache="no-cache"):
+        self.send_response(200)
+        self.send_header("Content-Type", kind)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", cache)
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")
+        if kind.startswith("text/html"):
+            self.send_header("Content-Security-Policy", "default-src 'self'; img-src 'self' data:; "
+                             "style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; frame-ancestors 'none'")
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(body)
+
+    def web(self, method):
+        path = self.web_path()
+        if method in ("PUT", "POST") and not path.startswith("/admin/api/"):
+            self.close_connection = True
+        if not read_web().get("enabled"):
+            return self.static(WEB_OFF.encode("utf-8"), "text/html; charset=utf-8")
+        if method == "GET" and path in ("/admin", "/admin/"):
+            if path == "/admin":
+                self.send_response(301)
+                self.send_header("Location", "/admin/")
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
+            return self.static(WEB_PAGE.encode("utf-8"), "text/html; charset=utf-8")
+        if method == "GET" and path == "/admin/manifest.json":
+            return self.static(json.dumps(WEB_MANIFEST).encode("utf-8"), "application/manifest+json")
+        if method == "GET" and web_icon(path[7:]):
+            return self.static(web_icon(path[7:]), "image/png", "max-age=86400")
+        if not path.startswith("/admin/api/"):
+            return self.fail(404, "not found")
+        if self.blocked():
+            self.close_connection = True
+            return self.fail(429, "too many tries: wait 10 minutes")
+
+        p = self.parts()                     # ["api", ...]
+        if method == "POST" and p == ["api", "login"]:
+            args = self.json_body()
+            session = redeem_admin_link(args.get("token"), args.get("device")) if args is not None else None
+            if not session:
+                self.refused()
+                return self.fail(401, "link used or expired: sudo maos-server admin-link")
+            body = json.dumps({"ok": True}).encode("utf-8")
+            self.send_response(200)
+            self.send_header("Set-Cookie", "%s=%s; Path=/admin; Max-Age=31536000; HttpOnly; Secure; SameSite=Strict"
+                             % (WEB_COOKIE, session))
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
+
+        me = admin_session(self.cookie())
+        if not me:
+            if self.cookie():
+                self.refused()
+            self.close_connection = method in ("PUT", "POST")
+            return self.fail(401, "not signed in")
+        if method != "GET" and not self.allowed(True):
+            return
+
+        # The page's own routes.
+        if method == "GET" and p == ["api", "me"]:
+            return self.reply(200, {"device": me["device"], "id": me["id"], "version": VERSION,
+                                    "host": __import__("socket").gethostname()})
+        if method == "POST" and p == ["api", "logout"]:
+            revoke_session(me["id"])
+            return self.reply(200, {"ok": True})
+        if method == "GET" and p == ["api", "check"]:
+            results = run_checks()
+            return self.reply(200, {"results": results, "summary": check_summary(results)})
+        if p == ["api", "sessions"] and method == "GET":
+            return self.reply(200, [{k: s.get(k) for k in ("id", "device", "created", "last")}
+                                    for s in read_web()["sessions"]])
+        if len(p) == 3 and p[:2] == ["api", "sessions"] and method == "DELETE":
+            return self.reply(200 if revoke_session(p[2]) else 404, {"ok": True})
+        if p == ["api", "alerts"]:
+            if method == "GET":
+                return self.reply(200, {"url": notify_url()})
+            args = self.json_body() or {}
+            action = args.get("action")
+            if action == "ntfy":                 # a topic nobody can guess, made here
+                url = "https://ntfy.sh/maos-" + secrets.token_hex(8)
+                write_atomic(notify_file(), json.dumps({"url": url}).encode("utf-8"))
+                os.chmod(notify_file(), 0o600)
+                send_alert("alertes activées", "Vous serez prévenu quand le serveur a un problème, et quand il est réglé.")
+                return self.reply(200, {"url": url})
+            if action == "test":
+                err = send_alert("test", "Les alertes fonctionnent.")
+                return self.reply(200 if not err else 502, {"ok": not err, "error": err})
+            if action == "off":
+                if os.path.exists(notify_file()):
+                    os.remove(notify_file())
+                return self.reply(200, {"ok": True})
+            return self.fail(400, "action: ntfy, test or off")
+        if method == "POST" and p == ["api", "consoles"]:
+            return self.fail(403, "a console is linked by cable (its key never shows on a screen)")
+        # The rest: the owner API's own routes.
+        return getattr(AdminHandler, "do_" + method)(self)
+
+    def json_body(self):
+        data = self.body(64 * 1024)
+        try:
+            v = json.loads(data or b"{}")
+            return v if isinstance(v, dict) else None
+        except ValueError:
+            return None
+
+
 # -------------------------------------------------------------------- CLI ----
 
 def cmd_add(args):
@@ -1090,85 +1431,111 @@ SILENT_DAYS = 7                      # a linked console quiet for longer: a warn
 
 def run_checks():
     """Each check: {"level": OK, WARN (works, but look at it) or FAIL (does not
-    work), "what", "hint", "key"}; key names it across runs (for --notify)."""
+    work), "what", "hint", "key", "fr": [what, hint] for the web page}; key
+    names it across runs (for --notify)."""
     results = []
 
-    def say(level, what, hint="", key=None):
-        results.append({"level": level, "what": what, "hint": hint, "key": key or what})
+    def say(level, what, hint="", key=None, fr=None):
+        results.append({"level": level, "what": what, "hint": hint, "key": key or what,
+                        "fr": list(fr) if fr else [what, hint]})
 
     # Data
     if not os.path.isdir(DATA):
-        say("FAIL", "no data folder %s" % DATA, "sudo sh install.sh")
+        say("FAIL", "no data folder %s" % DATA, "sudo sh install.sh",
+            fr=("Dossier des données absent", "Réinstaller le serveur : sudo sh install.sh"))
     else:
         mode = os.stat(DATA).st_mode & 0o777
         say("OK" if mode & 0o077 == 0 else "WARN", "data folder %s (%o)" % (DATA, mode),
-            "" if mode & 0o077 == 0 else "others can read it: sudo chmod 700 %s" % DATA)
+            "" if mode & 0o077 == 0 else "others can read it: sudo chmod 700 %s" % DATA,
+            fr=("Données protégées" if mode & 0o077 == 0 else "Données lisibles par d'autres comptes du serveur",
+                "" if mode & 0o077 == 0 else "sudo chmod 700 %s" % DATA))
         try:
             consoles = read_consoles()
             mode = os.stat(consoles_file()).st_mode & 0o777 if os.path.exists(consoles_file()) else 0o600
             say("OK" if mode & 0o077 == 0 else "WARN", "consoles.json: %d console(s)" % len(consoles),
-                "" if mode & 0o077 == 0 else "others can read the key hashes: chmod 600 %s" % consoles_file())
+                "" if mode & 0o077 == 0 else "others can read the key hashes: chmod 600 %s" % consoles_file(),
+                fr=("Clés des consoles : %d" % len(consoles) + ("" if mode & 0o077 == 0 else ", lisibles par d'autres comptes"),
+                    "" if mode & 0o077 == 0 else "sudo chmod 600 %s" % consoles_file()))
         except (OSError, ValueError) as e:
-            say("FAIL", "consoles.json unreadable: %s" % e, "no console can connect until it is fixed")
+            say("FAIL", "consoles.json unreadable: %s" % e, "no console can connect until it is fixed",
+                fr=("Fichier des clés illisible", "Aucune console ne peut se connecter tant qu'il n'est pas réparé"))
         usage = shutil.disk_usage(DATA)
         say("OK" if usage.free > 1024 ** 3 else "WARN", "disk: %s free" % size_label(usage.free),
-            "" if usage.free > 1024 ** 3 else "uploads fail once the disk is full", key="disk")
+            "" if usage.free > 1024 ** 3 else "uploads fail once the disk is full", key="disk",
+            fr=("Espace libre : %s" % size_label(usage.free),
+                "" if usage.free > 1024 ** 3 else "Disque presque plein : les sauvegardes vont échouer"))
         stale = []
         for base, _, files in os.walk(DATA):
             stale += [os.path.join(base, f) for f in files
                       if f.startswith(".up-") and time.time() - os.path.getmtime(os.path.join(base, f)) > 3600]
         if stale:
             say("WARN", "%d unfinished upload(s) left (%s)" % (len(stale), size_label(sum(map(os.path.getsize, stale)))),
-                "safe to delete: " + ", ".join(stale[:3]) + (" ..." if len(stale) > 3 else ""), key="uploads")
+                "safe to delete: " + ", ".join(stale[:3]) + (" ..." if len(stale) > 3 else ""), key="uploads",
+                fr=("%d envoi(s) interrompu(s) laissé(s) sur le disque" % len(stale), "Sans danger à effacer (voir maos-server check)"))
 
     # Service
     svc = service_state()
     if svc["systemd"] is not None:
         say("OK" if svc["systemd"] == "active" else "FAIL", "service maos-server: %s" % svc["systemd"],
-            "" if svc["systemd"] == "active" else "sudo systemctl restart maos-server; maos-server logs")
+            "" if svc["systemd"] == "active" else "sudo systemctl restart maos-server; maos-server logs",
+            fr=("Service : " + ("en marche" if svc["systemd"] == "active" else svc["systemd"]),
+                "" if svc["systemd"] == "active" else "sudo systemctl restart maos-server"))
     say("OK" if svc["public"] else "FAIL", "consoles' port 127.0.0.1:%d %s"
-        % (svc["ports"]["port"], "answers" if svc["public"] else "does not answer"))
+        % (svc["ports"]["port"], "answers" if svc["public"] else "does not answer"),
+        fr=("Les consoles peuvent joindre le service" if svc["public"] else "Le service ne répond pas aux consoles", ""))
     if svc["version"] is None:
         say("FAIL", "owner's port 127.0.0.1:%d does not answer" % svc["ports"]["admin_port"],
-            "the PC app needs it (serve --admin-port)")
+            "the PC app needs it (serve --admin-port)",
+            fr=("Le service ne répond pas à l'app PC", "sudo systemctl restart maos-server"))
     else:
         say("OK" if svc["version"] == VERSION else "WARN", "running version %s, installed %d" % (svc["version"], VERSION),
-            "" if svc["version"] == VERSION else "sudo systemctl restart maos-server", key="version")
+            "" if svc["version"] == VERSION else "sudo systemctl restart maos-server", key="version",
+            fr=("Version %s" % svc["version"] if svc["version"] == VERSION else
+                "Le service tourne en version %s, la %d est installée" % (svc["version"], VERSION),
+                "" if svc["version"] == VERSION else "Redémarrer : sudo systemctl restart maos-server"))
 
     # HTTPS, as the consoles see it
     site = caddy_site()
     if site is None:
         say("WARN" if os.path.exists("/etc/caddy/Caddyfile") else "OK",
             "no Caddy site sends to port %d" % svc["ports"]["port"],
-            "fine if another web server gives it HTTPS")
+            "fine if another web server gives it HTTPS",
+            fr=("Adresse HTTPS non vérifiée (pas de site Caddy vers le service)", "Normal si un autre serveur web s'en charge"))
     else:
         url = (site if "://" in site else "https://" + site).rstrip("/") + "/v1/hello"
         code, err = probe(url, timeout=8)
         say("OK" if code == 401 else "FAIL", "%s %s" % (url, "answers" if code == 401 else
             "answers %s" % code if code else "unreachable: %s" % err),
             "" if code == 401 else "the consoles cannot back up (DNS, certificate, firewall, Caddy: systemctl status caddy)",
-            key="https")
+            key="https", fr=("%s répond" % url[8:-9] if code == 401 else "%s injoignable" % url[8:-9],
+                             "" if code == 401 else "Les consoles ne peuvent plus sauvegarder (nom de domaine, certificat, pare-feu ou Caddy)"))
 
     # Alerts
     url = notify_url()
-    say("OK", "alerts: %s" % (re.sub(r"(https?://[^/]+/).+", r"\1...", url) if url else "off (maos-server notify <url>)"))
+    say("OK", "alerts: %s" % (re.sub(r"(https?://[^/]+/).+", r"\1...", url) if url else "off (maos-server notify <url>)"),
+        fr=("Alertes : " + ("activées" if url else "coupées (Réglages › Recevoir les alertes)"), ""))
     timer = systemd_state("maos-server-check.timer")
     if timer is not None and timer != "active":
         say("WARN", "hourly check timer: %s" % timer, "sudo systemctl enable --now maos-server-check.timer",
-            key="timer")
+            key="timer", fr=("La vérification horaire ne tourne pas", "sudo systemctl enable --now maos-server-check.timer"))
 
     # Consoles and library
     for c in consoles_summary():
         if c["linked"] and c["upload"] is None and c["saves"] == 0:
-            say("WARN", "console %s never backed up" % c["name"], "linked on the console? Paramètres › Serveur")
+            say("WARN", "console %s never backed up" % c["name"], "linked on the console? Paramètres › Serveur",
+                fr=("La console %s n'a jamais sauvegardé" % c["name"], "Est-elle bien reliée ? Paramètres › Serveur sur la console"))
         elif c["linked"] and time.time() - iso_time(c["seen"], time.time()) > SILENT_DAYS * 86400:
             say("WARN", "console %s not seen for %s" % (c["name"], ago(c["seen"]).replace(" ago", "")),
                 "switched off, or no longer reaching the server (its Wi-Fi, Paramètres › Serveur)",
-                key="silent " + c["name"])
+                key="silent " + c["name"],
+                fr=("La console %s n'a pas donné de nouvelles depuis %d jours"
+                    % (c["name"], (time.time() - iso_time(c["seen"], time.time())) // 86400),
+                    "Éteinte, ou elle n'arrive plus au serveur (son Wi-Fi, Paramètres › Serveur)"))
     items, broken = library_report()
-    say("OK", "library: %d package(s)" % len(items))
+    say("OK", "library: %d package(s)" % len(items), fr=("Bibliothèque : %d jeu(x) et app(s)" % len(items), ""))
     for b in broken:
-        say("WARN", "library/%s is left out: %s" % (b["file"], b["error"]))
+        say("WARN", "library/%s is left out: %s" % (b["file"], b["error"]),
+            fr=("Fichier %s ignoré (pas un paquet maOS valide)" % b["file"], b["error"]))
 
     return results
 
@@ -1215,18 +1582,29 @@ def send_alert(title, text, urgent=False):
     url = notify_url()
     if not url:
         return "no address: maos-server notify <url>"
-    import socket
     req = urllib.request.Request(url, data=text.encode("utf-8"), method="POST", headers={
-        "Title": "maOS server (%s): %s" % (socket.gethostname(), title),     # ASCII: an HTTP header
+        # An HTTP header: UTF-8 as RFC 2047 (ntfy reads it), for the accents.
+        "Title": "=?UTF-8?B?%s?=" % base64.b64encode(("Serveur maOS : " + title).encode("utf-8")).decode("ascii"),
         "Tags": "warning" if urgent else "white_check_mark",
         "Priority": "high" if urgent else "default",
         "Content-Type": "text/plain; charset=utf-8"})
+    base = site_base() if read_web().get("enabled") else None
+    if base:                         # tapping the notification opens the owner's page
+        req.add_header("Click", base + "/admin/")
     try:
         with urllib.request.urlopen(req, timeout=15) as r:
             r.read()
         return None
     except (urllib.error.URLError, OSError) as e:
         return str(getattr(e, "reason", e))
+
+
+def fr_summary(results):
+    nf = sum(r["level"] == "FAIL" for r in results)
+    nw = sum(r["level"] == "WARN" for r in results)
+    parts = (["%d problème%s" % (nf, "s" if nf > 1 else "")] if nf else []) + \
+            (["%d point%s à regarder" % (nw, "s" if nw > 1 else "")] if nw else [])
+    return ", ".join(parts) or "tout va bien"
 
 
 def notify_changes(results):
@@ -1239,18 +1617,19 @@ def notify_changes(results):
         before = {}
     if not all(isinstance(v, list) and len(v) == 2 for v in before.values()):
         before = {}
-    now = {r["key"]: [r["level"], r["what"]] for r in results if r["level"] != "OK"}
+    now = {r["key"]: [r["level"], r["fr"][0]] for r in results if r["level"] != "OK"}
     if {k: v[0] for k, v in now.items()} == {k: v[0] for k, v in before.items()}:
         return
     new = [r for r in results if r["level"] != "OK" and before.get(r["key"], [None])[0] != r["level"]]
     gone = [v[1] for k, v in before.items() if k not in now]
     if new:
-        lines = ["%s  %s%s" % (r["level"], r["what"], ("\n      " + r["hint"]) if r["hint"] else "") for r in new]
-        lines += ["fixed: %s" % w for w in gone]
-        err = send_alert(check_summary(results), "\n".join(lines), urgent=any(r["level"] == "FAIL" for r in new))
+        lines = ["%s %s%s" % ("Problème :" if r["level"] == "FAIL" else "À regarder :", r["fr"][0],
+                               ("\n→ " + r["fr"][1]) if r["fr"][1] else "") for r in new]
+        lines += ["Réglé : %s" % w for w in gone]
+        err = send_alert(fr_summary(results), "\n".join(lines), urgent=any(r["level"] == "FAIL" for r in new))
     else:
-        err = send_alert("back to normal" if not now else "better",
-                         "\n".join(["fixed: %s" % w for w in gone]) + ("" if now else "\nAll good."))
+        err = send_alert("tout va bien" if not now else "ça va mieux",
+                         "\n".join(["Réglé : %s" % w for w in gone]))
     if err:
         print("Alert not sent: %s" % err, file=sys.stderr)
         return                       # tried again at the next run
@@ -1265,14 +1644,14 @@ def cmd_notify(args):
             os.remove(notify_file())
         print("Alerts off.")
     elif args.what == "test":
-        err = send_alert("test", "Alerts work: you will hear from the server when something goes wrong.")
+        err = send_alert("test", "Les alertes fonctionnent.")
         if err:
             sys.exit("Not sent: %s" % err)
         print("Sent.")
     elif re.match(r"^https?://\S+$", args.what):
         write_atomic(notify_file(), json.dumps({"url": args.what}).encode("utf-8"))
         os.chmod(notify_file(), 0o600)
-        err = send_alert("alerts on", "You will hear from the server when something goes wrong, and when it comes back.")
+        err = send_alert("alertes activées", "Vous serez prévenu quand le serveur a un problème, et quand il est réglé.")
         print("Saved. %s" % ("Test sent." if not err else "But the test was not sent: %s" % err))
     else:
         sys.exit("An http(s) address (https://ntfy.sh/<a topic of your own>), test or off.")
@@ -1364,13 +1743,50 @@ def cmd_undelete(args):
     print("Put back. On the console: Paramètres › Serveur › Récupérer.")
 
 
+def cmd_admin_link(args):
+    base = (args.url or site_base() or "").rstrip("/")
+    if not re.match(r"^https?://[^/\s]+$", base):
+        sys.exit("The server's https address? maos-server admin-link --url https://saves.example.org")
+    link = new_admin_link(base)
+    import subprocess
+    if shutil.which("qrencode"):
+        subprocess.run(["qrencode", "-t", "ANSIUTF8", "-m", "2", link])
+    print("Scan it with the phone (or open the link) within %d minutes; it works once:" % WEB_LINK_MINUTES)
+    print(link)
+    if not shutil.which("qrencode"):
+        print("(For a QR code: sudo apt install qrencode)")
+
+
+def cmd_admin_web(args):
+    if args.what in ("on", "off"):
+        with lock:
+            web = read_web()
+            web["enabled"] = args.what == "on"
+            if args.what == "off":
+                web["sessions"], web["links"] = [], []
+            write_web(web)
+        print("Web page on: maos-server admin-link to sign a device in." if args.what == "on"
+              else "Web page off; every device signed out.")
+        return
+    if args.what:
+        if not revoke_session(args.what):
+            sys.exit("No device %s (maos-server admin-web)." % args.what)
+        print("Signed out.")
+        return
+    web = read_web()
+    print("Web page: %s%s" % ("on" if web.get("enabled") else "off (maos-server admin-link turns it on)",
+                              ", " + site_base() + "/admin/" if web.get("enabled") and site_base() else ""))
+    for s in web["sessions"]:
+        print("  %-10s %-24s signed in %-14s seen %s" % (s["id"], s["device"], ago(s["created"]), ago(s["last"])))
+
+
 def cmd_serve(args):
     os.makedirs(DATA, exist_ok=True)
     if args.admin_port:
         admin = ThreadingHTTPServer(("127.0.0.1", args.admin_port), AdminHandler)
         threading.Thread(target=admin.serve_forever, daemon=True).start()
         print("Admin page on http://127.0.0.1:%d (this machine only)" % args.admin_port, flush=True)
-    httpd = ThreadingHTTPServer((args.host, args.port), Handler)
+    httpd = ThreadingHTTPServer((args.host, args.port), PublicHandler)
     print("maOS server on http://%s:%d, data in %s" % (args.host, args.port, DATA), flush=True)
     httpd.serve_forever()
 
@@ -1391,6 +1807,12 @@ def main():
     ck = sub.add_parser("check", help="health checks (exit code 1 if one fails)")
     ck.add_argument("--notify", action="store_true", help="alert (maos-server notify) when the problems change")
     ck.set_defaults(fn=cmd_check)
+    al = sub.add_parser("admin-link", help="a one-time link (QR code) that signs a phone into the web page")
+    al.add_argument("--url", help="the server's https address, when Caddy's cannot be read")
+    al.set_defaults(fn=cmd_admin_link)
+    aw = sub.add_parser("admin-web", help="the web page: on, off (signs every device out), <id> (signs one out); none: show")
+    aw.add_argument("what", nargs="?")
+    aw.set_defaults(fn=cmd_admin_web)
     nt = sub.add_parser("notify", help="where alerts go: an address (ntfy), test, off; none: show it")
     nt.add_argument("what", nargs="?")
     nt.set_defaults(fn=cmd_notify)
@@ -1421,6 +1843,378 @@ def main():
     s.set_defaults(fn=cmd_serve)
     args = p.parse_args()
     args.fn(args)
+
+
+
+# ------------------------------------------------------------ Web pages ----
+
+WEB_OFF = """<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>maOS Serveur</title><body style="font-family:system-ui,sans-serif;background:#f4f5f8;color:#1d2028;text-align:center;padding:15vh 24px">
+<h1 style="font-size:24px">maOS Serveur</h1><p style="color:#6b7080">La page web est coupée. Sur le serveur :</p>
+<p><code>sudo maos-server admin-link</code></p></body>"""
+
+WEB_PAGE = r'''<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f4f5f8">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="maOS">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="/admin/manifest.json">
+<link rel="icon" href="/admin/favicon.png">
+<link rel="apple-touch-icon" href="/admin/apple-touch-icon.png">
+<title>maOS Serveur</title>
+<style>
+:root {
+  --bg: #f4f5f8; --surface: #fff; --surface-2: #eef0f4; --text: #1d2028; --text-2: #6b7080; --text-3: #a4a8b4;
+  --line: rgba(29,32,40,.09); --accent: #36b9e8; --accent-soft: #eef9fd; --accent-text: #1d7fa6;
+  --danger: #ef5a5a; --danger-text: #b13a3a; --danger-soft: #fdeeee; --ok: #34c27a; --warn: #e8a53a;
+  --font: 'Inter', Roboto, system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+[hidden] { display: none !important; }
+html, body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--font); font-size: 16px;
+  -webkit-font-smoothing: antialiased; letter-spacing: -0.01em; }
+body { padding: calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 96px); max-width: 640px; margin: 0 auto; }
+header { display: flex; align-items: center; gap: 12px; margin: 8px 4px 24px; }
+header svg { width: 32px; height: 32px; flex: none; }
+header h1 { font-size: 22px; font-weight: 600; margin: 0; flex: 1; }
+header .host { color: var(--text-3); font-size: 13px; }
+h2 { font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--text-2); margin: 28px 8px 10px; }
+.card { background: var(--surface); border-radius: 22px; box-shadow: 0 1px 2px rgba(29,32,40,.04); overflow: hidden; }
+.row { display: flex; align-items: center; gap: 12px; padding: 14px 18px; min-height: 60px; }
+.row + .row { border-top: 1px solid var(--line); }
+.row .main { flex: 1; min-width: 0; }
+.row .t { font-weight: 500; overflow-wrap: anywhere; }
+.row .s { color: var(--text-2); font-size: 14px; margin-top: 2px; overflow-wrap: anywhere; }
+.row .s.bad { color: var(--danger-text); }
+.row.tap { cursor: pointer; }
+.row.tap:active { background: var(--surface-2); }
+.chev { color: var(--text-3); font-size: 22px; }
+.dot { width: 10px; height: 10px; border-radius: 50%; flex: none; background: var(--ok); }
+.dot.WARN { background: var(--warn); } .dot.FAIL { background: var(--danger); }
+.cover { width: 44px; height: 44px; border-radius: 10px; object-fit: cover; background: var(--surface-2); flex: none; }
+.big { padding: 22px 20px; display: flex; gap: 16px; align-items: center; }
+.big .ring { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-size: 24px; font-weight: 700; flex: none; background: var(--ok); }
+.big .ring.WARN { background: var(--warn); } .big .ring.FAIL { background: var(--danger); } .big .ring.wait { background: var(--surface-2); color: var(--text-3); }
+.big .t { font-size: 19px; font-weight: 600; }
+.btns { display: flex; flex-wrap: wrap; gap: 8px; }
+button, .btn { font: inherit; font-weight: 500; font-size: 15px; border: 0; border-radius: 999px; padding: 0 18px; height: 44px;
+  background: var(--surface-2); color: var(--text); cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+  text-decoration: none; white-space: nowrap; }
+button.small, .btn.small { height: 36px; padding: 0 14px; font-size: 14px; }
+button.primary, .btn.primary { background: var(--accent); color: #fff; }
+button.danger { background: var(--danger-soft); color: var(--danger-text); }
+button:disabled { opacity: .5; }
+button.wide, .btn.wide { width: 100%; }
+.block { padding: 18px; }
+.block p { margin: 0 0 12px; color: var(--text-2); line-height: 1.45; font-size: 15px; }
+.block p b { color: var(--text); font-weight: 600; }
+.block ol { margin: 0 0 14px; padding-left: 20px; color: var(--text-2); line-height: 1.55; font-size: 15px; }
+code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 14px; background: var(--surface-2); padding: 2px 6px; border-radius: 6px; overflow-wrap: anywhere; }
+.back { background: none; padding: 0 4px; height: 36px; color: var(--accent-text); margin: -8px 0 8px; }
+.empty { color: var(--text-3); padding: 18px; text-align: center; }
+.muted { color: var(--text-3); font-size: 13px; text-align: center; margin: 24px 0 0; }
+nav { position: fixed; left: 0; right: 0; bottom: 0; background: rgba(255,255,255,.92); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+  border-top: 1px solid var(--line); display: flex; justify-content: center; padding: 8px 8px calc(env(safe-area-inset-bottom) + 8px); }
+nav .in { display: flex; width: 100%; max-width: 640px; }
+nav button { flex: 1; background: none; border-radius: 14px; height: 52px; flex-direction: column; gap: 3px; font-size: 12px; color: var(--text-2); padding: 0; }
+nav button svg { width: 22px; height: 22px; }
+nav button.on { color: var(--accent-text); }
+.toast { position: fixed; left: 16px; right: 16px; bottom: calc(env(safe-area-inset-bottom) + 84px); max-width: 600px; margin: 0 auto;
+  background: var(--text); color: #fff; border-radius: 16px; padding: 14px 18px; font-size: 15px; box-shadow: 0 10px 30px rgba(0,0,0,.2); }
+.toast.bad { background: var(--danger-text); }
+.progress { height: 6px; background: var(--surface-2); border-radius: 3px; overflow: hidden; margin-top: 10px; }
+.progress div { height: 100%; width: 0; background: var(--accent); transition: width .2s; }
+.login { text-align: center; padding-top: 12vh; }
+.login svg { width: 72px; height: 72px; }
+.login h1 { font-size: 26px; margin: 18px 0 8px; }
+.login p { color: var(--text-2); line-height: 1.5; margin: 0 auto 10px; max-width: 420px; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<nav id="nav" hidden><div class="in">
+  <button data-tab="state"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>État</button>
+  <button data-tab="consoles"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="2" y="6" width="20" height="12" rx="6"/><path d="M7 10v4M5 12h4"/><circle cx="16" cy="11" r=".6"/><circle cx="18" cy="13" r=".6"/></svg>Consoles</button>
+  <button data-tab="library"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>Jeux</button>
+  <button data-tab="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg>Réglages</button>
+</div></nav>
+<input type="file" id="pick" hidden accept=".mgame,.mapp,.nes,.gb,.gbc,.gba,.sfc,.smc,.md,.gen,.bin,.sms,.gg,.nds,.zip">
+<script>
+"use strict";
+const LOGO = '<svg viewBox="0 0 40 40"><circle cx="20" cy="8" r="6" fill="#36b9e8"/><circle cx="8" cy="20" r="6" fill="#1d2028"/><circle cx="32" cy="20" r="6" fill="#1d2028"/><circle cx="20" cy="32" r="6" fill="#1d2028"/></svg>';
+const PLATFORMS = { nes: "NES", gb: "Game Boy", gbc: "Game Boy Color", gba: "Game Boy Advance", snes: "Super Nintendo",
+  md: "Mega Drive", sms: "Master System", gg: "Game Gear", nds: "Nintendo DS" };
+const app = document.getElementById("app"), nav = document.getElementById("nav");
+let me = null, tab = "state", view = null, deferredInstall = null;
+
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const enc = s => encodeURIComponent(s);
+const encPath = p => p.split("/").map(enc).join("/");
+
+async function api(method, path, body, raw) {
+  const opt = { method, credentials: "same-origin", headers: { "X-Maos-Admin": "1" } };
+  if (body !== undefined) { opt.body = JSON.stringify(body); opt.headers["Content-Type"] = "application/json"; }
+  const r = await fetch("/admin/api/" + path, opt);
+  if (r.status === 401 && path !== "login") { me = null; render(); throw new Error("Déconnecté"); }
+  if (raw) { if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || r.statusText); return r; }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || r.statusText);
+  return j;
+}
+
+let toastTimer;
+function toast(text, bad) {
+  let t = document.querySelector(".toast");
+  if (!t) { t = document.createElement("div"); document.body.appendChild(t); }
+  t.className = "toast" + (bad ? " bad" : ""); t.textContent = text;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.remove(), 4000);
+}
+
+// ---- Times ----
+function when(t) {                                   // ms or ISO -> "aujourd'hui 14:08", "hier 20:15", "3 déc. 14:08"
+  if (!t) return "jamais";
+  const d = new Date(typeof t === "number" ? t : t), now = new Date();
+  if (isNaN(d)) return "?";
+  const hm = d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+  const day = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const diff = Math.round((day(now) - day(d)) / 86400000);
+  if (diff === 0) return "aujourd'hui " + hm;
+  if (diff === 1) return "hier " + hm;
+  return d.toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: d.getFullYear() === now.getFullYear() ? undefined : "numeric" }) + (d.getFullYear() === now.getFullYear() ? " " + hm : "");
+}
+const old = (t, days) => !t || Date.now() - new Date(t).getTime() > days * 86400000;
+function stamp(s) { const m = /^(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)/.exec(s); return m ? when(new Date(+m[1], m[2] - 1, +m[3], +m[4], +m[5]).getTime()) : s; }
+function size(n) { return n < 1024 ? n + " o" : n < 1048576 ? Math.round(n / 1024) + " Ko" : (n / 1048576).toFixed(1).replace(".", ",") + " Mo"; }
+
+// "tobu.state": the game and the kind of save (as the PC app says it).
+function describe(name) {
+  const pretty = s => { s = s.replace(/[-_]/g, " "); return s.charAt(0).toUpperCase() + s.slice(1); };
+  let m = /^(.+)\.(?:srm|sav)$/.exec(name); if (m) return [pretty(m[1]), ""];
+  m = /^(.+)\.state(\d*|\.auto)$/.exec(name); if (m) return [pretty(m[1]), "sauvegarde rapide"];
+  return [name, ""];
+}
+function profileName(profiles, id) { const p = profiles[id]; return p && p.name ? p.name : id === "admin" ? "Admin" : id; }
+
+// ---- Screens ----
+function shell(html) {
+  app.innerHTML = '<header>' + LOGO + '<h1>maOS Serveur</h1><span class="host">' + esc(me ? me.host : "") + '</span></header>' + html;
+}
+function wait() { shell('<div class="card"><div class="empty">Chargement…</div></div>'); }
+
+function render() {
+  nav.hidden = !me;
+  nav.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.tab === tab));
+  if (!me) return showLogin();
+  ({ state: showState, consoles: showConsoles, library: showLibrary, settings: showSettings })[tab]();
+}
+
+function showLogin(message) {
+  app.innerHTML = '<div class="login">' + LOGO + '<h1>maOS Serveur</h1>' +
+    (message ? '<p style="color:var(--danger-text)">' + esc(message) + '</p>' : '') +
+    '<p>Pour gérer le serveur depuis cet appareil, lancez sur le serveur :</p>' +
+    '<p><code>sudo maos-server admin-link</code></p>' +
+    '<p>puis scannez le QR code qu\'il affiche (ou ouvrez son lien). Le lien ne sert qu\'une fois.</p></div>';
+}
+
+async function showState() {
+  wait();
+  const head = '<div class="card big"><div class="ring wait">…</div><div><div class="t">Vérification…</div><div class="s" style="color:var(--text-2)">Quelques secondes</div></div></div>';
+  shell(head);
+  let r;
+  try { r = await api("GET", "check"); } catch (e) { return shell('<div class="card"><div class="empty">' + esc(e.message) + '</div></div>'); }
+  if (tab !== "state") return;
+  const lv = r.results.some(x => x.level === "FAIL") ? "FAIL" : r.results.some(x => x.level === "WARN") ? "WARN" : "OK";
+  const nf = r.results.filter(x => x.level === "FAIL").length, nw = r.results.filter(x => x.level === "WARN").length;
+  const summary = lv === "OK" ? "Le serveur fonctionne normalement" :
+    [nf ? nf + " problème" + (nf > 1 ? "s" : "") : "", nw ? nw + " point" + (nw > 1 ? "s" : "") + " à regarder" : ""].filter(Boolean).join(", ");
+  const title = lv === "OK" ? "Tout va bien" : lv === "FAIL" ? "Quelque chose ne marche pas" : "À regarder";
+  const sorted = r.results.slice().sort((a, b) => ["FAIL", "WARN", "OK"].indexOf(a.level) - ["FAIL", "WARN", "OK"].indexOf(b.level));
+  shell('<div class="card big"><div class="ring ' + lv + '">' + (lv === "OK" ? "✓" : "!") + '</div><div><div class="t">' + title +
+    '</div><div class="s" style="color:var(--text-2)">' + esc(summary) + '</div></div></div>' +
+    '<h2>Vérifications</h2><div class="card">' + sorted.map(x =>
+      '<div class="row"><span class="dot ' + x.level + '"></span><div class="main"><div class="t">' + esc(x.fr[0]) + '</div>' +
+      (x.fr[1] && x.level !== "OK" ? '<div class="s">' + esc(x.fr[1]) + '</div>' : '') + '</div></div>').join("") + '</div>' +
+    '<div style="margin-top:16px" class="btns"><button class="wide" id="again">Vérifier à nouveau</button></div>' +
+    '<p class="muted">Serveur version ' + me.version + ' · mise à jour : <code>sudo maos-server update</code></p>' + installHint());
+  document.getElementById("again").onclick = showState;
+  bindInstall();
+}
+
+async function showConsoles() {
+  if (view && view.console) return showConsole(view.console);
+  wait();
+  let list;
+  try { list = await api("GET", "consoles"); } catch (e) { return; }
+  if (tab !== "consoles") return;
+  shell('<h2>Consoles</h2><div class="card">' + (list.length ? list.map(c =>
+    '<div class="row tap" data-c="' + esc(c.name) + '"><div class="main"><div class="t">' + esc(c.name) + (c.linked ? '' : ' <span style="color:var(--text-3)">(retirée)</span>') + '</div>' +
+    '<div class="s' + (c.linked && old(c.seen, 7) ? ' bad' : '') + '">Vu ' + when(c.seen) + ' · ' + c.saves + ' sauvegarde' + (c.saves > 1 ? 's' : '') + '</div></div><span class="chev">›</span></div>').join("")
+    : '<div class="empty">Aucune console reliée</div>') + '</div>' +
+    '<p class="muted">Relier une console : elle se branche en USB à un ordinateur (ou au serveur), voir <code>server/README.md</code>.</p>');
+  app.querySelectorAll("[data-c]").forEach(el => el.onclick = () => { view = { console: el.dataset.c }; showConsole(el.dataset.c); });
+}
+
+async function showConsole(name) {
+  wait();
+  let files, list;
+  try { [files, list] = await Promise.all([api("GET", "consoles/" + enc(name) + "/files"), api("GET", "consoles")]); }
+  catch (e) { view = null; return showConsoles(); }
+  if (tab !== "consoles") return;
+  const c = list.find(x => x.name === name) || { linked: false };
+  const saves = files.saves.filter(s => !s.name.endsWith(".png")), deleted = files.deleted.filter(s => !s.name.endsWith(".png"));
+  let html = '<button class="back" id="back">‹ Consoles</button><h2>' + esc(name) + '</h2><div class="card">' +
+    '<div class="row"><div class="main"><div class="t">Dernier contact : ' + when(c.seen) + '</div><div class="s' + (c.linked && old(c.seen, 7) ? ' bad' : '') +
+    '">Dernière sauvegarde reçue : ' + when(c.upload) + '</div></div></div></div>';
+  html += '<h2>Sauvegardes</h2><div class="card">' + (saves.length ? saves.map((s, i) => {
+    const d = describe(s.name);
+    return '<div class="row"><div class="main"><div class="t">' + esc(d[0]) + '</div><div class="s">' + esc(profileName(files.profiles, s.profile)) + ' · ' + when(s.mtime) + (d[1] ? ' · ' + d[1] : '') + '</div></div>' +
+      '<div class="btns"><a class="btn small" href="/admin/api/consoles/' + enc(name) + '/download/saves/' + encPath(s.path) + '">Télécharger</a>' +
+      (s.previous ? '<a class="btn small" href="/admin/api/consoles/' + enc(name) + '/download/previous/' + encPath(s.path) + '">D\'avant</a>' : '') + '</div></div>';
+  }).join("") : '<div class="empty">Aucune sauvegarde</div>') + '</div>';
+  if (deleted.length) html += '<h2>Supprimées sur la console</h2><div class="card">' + deleted.map((s, i) => {
+    const d = describe(s.name);
+    return '<div class="row"><div class="main"><div class="t">' + esc(d[0]) + '</div><div class="s">' + esc(profileName(files.profiles, s.profile)) + ' · supprimée ' + stamp(s.deleted) + '</div></div>' +
+      '<button class="small" data-undelete="' + esc(s.path) + '">Remettre</button></div>';
+  }).join("") + '</div><p class="muted">Remise, une sauvegarde revient sur la console avec Paramètres › Serveur › Récupérer.</p>';
+  if (c.linked) html += '<div style="margin-top:24px"><button class="danger wide" id="remove">Retirer cette console</button></div>';
+  shell(html);
+  document.getElementById("back").onclick = () => { view = null; showConsoles(); };
+  app.querySelectorAll("[data-undelete]").forEach(b => b.onclick = async () => {
+    b.disabled = true;
+    try { await api("POST", "consoles/" + enc(name) + "/undelete", { path: b.dataset.undelete }); toast("Remise sur le serveur."); }
+    catch (e) { toast(e.message, true); }
+    showConsole(name);
+  });
+  const rm = document.getElementById("remove");
+  if (rm) rm.onclick = async () => {
+    if (!confirm("Retirer « " + name + " » ? Elle ne pourra plus sauvegarder. Ses sauvegardes restent sur le serveur.")) return;
+    try { await api("DELETE", "consoles/" + enc(name)); toast("Console retirée."); } catch (e) { toast(e.message, true); }
+    showConsole(name);
+  };
+}
+
+async function showLibrary() {
+  wait();
+  let r;
+  try { r = await api("GET", "library"); } catch (e) { return; }
+  if (tab !== "library") return;
+  const items = r.items.slice().sort((a, b) => a.name.localeCompare(b.name, "fr"));
+  shell('<div class="btns"><button class="primary wide" id="add">Ajouter un jeu</button></div>' +
+    '<div id="upload" hidden class="card block" style="margin-top:12px"><p id="upname"></p><div class="progress"><div id="bar"></div></div></div>' +
+    '<h2>Sur le serveur (' + items.length + ')</h2><div class="card">' + (items.length ? items.map(it =>
+      '<div class="row">' + (it.cover ? '<img class="cover" loading="lazy" src="/admin/api/library/' + enc(it.file) + '/cover" alt="">' : '<div class="cover"></div>') +
+      '<div class="main"><div class="t">' + esc(it.name) + '</div><div class="s">' +
+      esc([it.kind === "app" ? "App" : PLATFORMS[it.platform] || it.platform, it.year, size(it.size)].filter(Boolean).join(" · ")) + '</div></div>' +
+      '<button class="small" data-rm="' + esc(it.file) + '" data-name="' + esc(it.name) + '">Retirer</button></div>').join("")
+      : '<div class="empty">Aucun jeu pour l\'instant</div>') + '</div>' +
+    '<p class="muted">Un fichier de jeu (.nes, .gba, .sfc, .nds…) : le serveur trouve son nom, son année et ses images. Toutes les consoles le voient sous « Sur le serveur ».</p>');
+  document.getElementById("add").onclick = () => document.getElementById("pick").click();
+  app.querySelectorAll("[data-rm]").forEach(b => b.onclick = async () => {
+    if (!confirm("Retirer « " + b.dataset.name + " » du serveur ? Les consoles qui l'ont installé le gardent.")) return;
+    try { await api("DELETE", "library/" + enc(b.dataset.rm)); toast("Retiré."); } catch (e) { toast(e.message, true); }
+    showLibrary();
+  });
+}
+
+document.getElementById("pick").onchange = e => {
+  const f = e.target.files[0]; e.target.value = "";
+  if (!f) return;
+  const pkg = /\.(mgame|mapp)$/i.test(f.name);
+  const url = "/admin/api/library/" + (pkg ? enc(f.name.toLowerCase()) : "rom/" + enc(f.name));
+  const box = document.getElementById("upload"), bar = document.getElementById("bar");
+  if (box) { box.hidden = false; document.getElementById("upname").textContent = "Envoi de " + f.name + "…"; }
+  const x = new XMLHttpRequest();
+  x.open("PUT", url); x.setRequestHeader("X-Maos-Admin", "1");
+  x.upload.onprogress = ev => { if (bar && ev.lengthComputable) bar.style.width = (100 * ev.loaded / ev.total) + "%";
+    if (ev.loaded === ev.total && !pkg && box) document.getElementById("upname").textContent = "Le serveur prépare le jeu (nom, images)…"; };
+  x.onload = () => {
+    let j = {}; try { j = JSON.parse(x.responseText); } catch (err) {}
+    if (x.status === 200) toast("Ajouté : " + j.name); else toast(j.error || "Échec de l'envoi", true);
+    if (tab === "library") showLibrary();
+  };
+  x.onerror = () => { toast("Échec de l'envoi", true); if (box) box.hidden = true; };
+  x.send(f);
+};
+
+async function showSettings() {
+  wait();
+  let alerts, sessions;
+  try { [alerts, sessions] = await Promise.all([api("GET", "alerts"), api("GET", "sessions")]); } catch (e) { return; }
+  if (tab !== "settings") return;
+  const topic = alerts.url && /^https:\/\/ntfy\.sh\/(.+)$/.exec(alerts.url);
+  let html = '<h2>Alertes</h2><div class="card block">';
+  if (!alerts.url) html += '<p>Recevez une notification quand le serveur a un problème (et quand il est réglé), avec l\'app gratuite <b>ntfy</b>.</p>' +
+    '<button class="primary wide" id="ntfy">Recevoir les alertes</button>';
+  else {
+    html += topic ? '<p>Les alertes partent vers ntfy, sujet <code>' + esc(topic[1]) + '</code>.</p><ol>' +
+      '<li>Installez <b>ntfy</b> : <a href="https://play.google.com/store/apps/details?id=io.heckel.ntfy">Android</a> · <a href="https://apps.apple.com/app/ntfy/id1625396347">iPhone</a></li>' +
+      '<li>Abonnez-vous : bouton ci-dessous, ou « + » dans ntfy et le nom du sujet.</li></ol>' +
+      '<div class="btns" style="margin-bottom:8px"><a class="btn primary" href="ntfy://ntfy.sh/' + esc(topic[1]) + '">Ouvrir dans ntfy</a><button id="copy">Copier le sujet</button></div>'
+      : '<p>Les alertes partent vers <code>' + esc(alerts.url) + '</code>.</p>';
+    html += '<div class="btns"><button id="test">Envoyer un test</button><button class="danger" id="off">Désactiver</button></div>';
+  }
+  html += '</div><h2>Appareils connectés</h2><div class="card">' + sessions.map(s =>
+    '<div class="row"><div class="main"><div class="t">' + esc(s.device) + (s.id === me.id ? ' <span style="color:var(--accent-text)">(cet appareil)</span>' : '') + '</div>' +
+    '<div class="s">Connecté ' + when(s.created) + ' · vu ' + when(s.last) + '</div></div>' +
+    (s.id === me.id ? '' : '<button class="small danger" data-revoke="' + esc(s.id) + '">Retirer</button>') + '</div>').join("") + '</div>' +
+    '<div style="margin-top:16px" class="btns"><button class="wide" id="logout">Se déconnecter de cet appareil</button></div>' + installHint() +
+    '<p class="muted">Couper tout accès web : <code>sudo maos-server admin-web off</code></p>';
+  shell(html);
+  const on = (id, f) => { const el = document.getElementById(id); if (el) el.onclick = f; };
+  on("ntfy", async () => { try { await api("POST", "alerts", { action: "ntfy" }); } catch (e) { toast(e.message, true); } showSettings(); });
+  on("test", async () => { try { await api("POST", "alerts", { action: "test" }); toast("Test envoyé."); } catch (e) { toast(e.message, true); } });
+  on("off", async () => { if (!confirm("Ne plus recevoir d'alertes ?")) return; await api("POST", "alerts", { action: "off" }).catch(() => {}); showSettings(); });
+  on("copy", async () => { try { await navigator.clipboard.writeText(topic[1]); toast("Sujet copié."); } catch (e) { toast(topic[1]); } });
+  on("logout", async () => { if (!confirm("Se déconnecter ? Il faudra un nouveau lien (sudo maos-server admin-link).")) return; await api("POST", "logout").catch(() => {}); me = null; render(); });
+  app.querySelectorAll("[data-revoke]").forEach(b => b.onclick = async () => {
+    try { await api("DELETE", "sessions/" + enc(b.dataset.revoke)); } catch (e) { toast(e.message, true); }
+    showSettings();
+  });
+  bindInstall();
+}
+
+// ---- Home screen ----
+window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); deferredInstall = e; if (me && (tab === "state" || tab === "settings")) render(); });
+const standalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+function installHint() {
+  if (standalone()) return "";
+  if (deferredInstall) return '<div style="margin-top:16px"><button class="primary wide" id="install">Installer l\'app sur cet appareil</button></div>';
+  if (/iPhone|iPad/.test(navigator.userAgent)) return '<p class="muted">Pour l\'avoir comme une app : Partager › « Sur l\'écran d\'accueil ».</p>';
+  if (/Android/.test(navigator.userAgent)) return '<p class="muted">Pour l\'avoir comme une app : menu ⋮ › « Ajouter à l\'écran d\'accueil ».</p>';
+  return "";
+}
+function bindInstall() {
+  const b = document.getElementById("install");
+  if (b) b.onclick = async () => { deferredInstall.prompt(); await deferredInstall.userChoice; deferredInstall = null; render(); };
+}
+
+nav.querySelectorAll("button").forEach(b => b.onclick = () => { tab = b.dataset.tab; view = null; render(); window.scrollTo(0, 0); });
+
+function deviceName() {
+  const ua = navigator.userAgent;
+  const kind = /iPhone/.test(ua) ? "iPhone" : /iPad/.test(ua) ? "iPad" : /Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "Windows" : /Mac/.test(ua) ? "Mac" : /Linux/.test(ua) ? "Linux" : "Navigateur";
+  const br = /Edg\//.test(ua) ? "Edge" : /Firefox\//.test(ua) ? "Firefox" : /Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "";
+  return kind + (br ? " · " + br : "");
+}
+
+(async function start() {
+  const m = /login=([\w-]+)/.exec(location.hash);
+  if (m) {
+    history.replaceState(null, "", "/admin/");
+    try { await api("POST", "login", { token: m[1], device: deviceName() }); }
+    catch (e) { return showLogin("Ce lien a déjà servi ou a expiré. Demandez-en un nouveau."); }
+  }
+  try { me = await api("GET", "me"); } catch (e) { me = null; }
+  render();
+})();
+</script>
+</body>
+</html>
+'''
 
 
 if __name__ == "__main__":
