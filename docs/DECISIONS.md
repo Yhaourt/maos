@@ -4,6 +4,21 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-12-01 — The signing key in the repository's secrets; the domain stays in history
+
+**Decided:** the owner put maOS's signing key in the repository's secrets
+(`MAOS_KEYSTORE_B64`, `MAOS_KEYSTORE_PASSWORD`, set from the PC without
+showing them): `release.yml` published `shell-v0.4.58`, and its certificate
+(SHA-256 `55720e0c…e501`) is the same as `shell-v0.4.57`'s, signed on the
+PC, so consoles accept it; the family console installed it. Whoever controls
+the owner's GitHub account can now publish an update consoles accept.
+The family server's domain, written in an entry of this morning while the
+repository was private, stays in the public history (removed from the
+files since): rewriting the history would break every copy and open pull
+request, and the domain alone opens nothing (one key per console, one-time
+QR codes for the admin page).
+**Why:** the owner's choices, to publish without the PC.
+
 ## 2026-12-01 — Releases without a PC
 
 **Decided:** `.github/workflows/release.yml` publishes from main: a version
