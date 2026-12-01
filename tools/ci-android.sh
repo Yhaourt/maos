@@ -111,6 +111,12 @@ done
 cp "$out/base.apk" "$out/unsigned.apk"
 (cd "$stage" && zip -qr "$out/unsigned.apk" .)
 "$bt/zipalign" -f -p 4 "$out/unsigned.apk" "$out/aligned.apk"
+# Never a half APK: its code, the emulators' engine and the interface are in.
+unzip -l "$out/aligned.apk" > "$out/contents.txt"
+for need in classes.dex lib/arm64-v8a/ lib/armeabi-v7a/ assets/ui/index.html assets/ui/version.json assets/maos-root.sh AndroidManifest.xml; do
+  grep -q " $need" "$out/contents.txt" || { echo "The APK lacks $need"; exit 1; }
+done
+echo "APK: $(grep -c ' lib/' "$out/contents.txt") native libraries, $(grep -c ' assets/ui/' "$out/contents.txt") interface files, $(du -k "$out/aligned.apk" | cut -f1) KB"
 
 if [ -z "${MAOS_KEYSTORE:-}" ] || [ -z "${MAOS_KEYSTORE_PASSWORD:-}" ]; then
   echo "Not signed (MAOS_KEYSTORE, MAOS_KEYSTORE_PASSWORD): $out/aligned.apk"
