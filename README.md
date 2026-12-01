@@ -8,6 +8,11 @@ new versions whenever you want; consoles download them by themselves.
 **Install it on a phone:** open https://maattisc.github.io/maos/ in Chrome or
 Edge on a computer, and follow the steps (no account, nothing to install).
 
+**maOS Serveur** (optional): a household's own server keeps every console's
+saves, shares the family's games, and is managed from a phone (a page signed
+into by QR code) with alerts when something goes wrong. One command installs
+it on Ubuntu or Debian: `server/README.md`.
+
 maOS is first the family's console: a Redmi Note 7 on crDroid, rooted, set up
 by cable (`docs/CRDROID.md`). Why it is built this way: `docs/DECISIONS.md`.
 
