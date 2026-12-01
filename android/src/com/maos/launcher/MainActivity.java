@@ -209,6 +209,7 @@ public class MainActivity extends Activity {
         backup = new Backup(this, json -> runOnUiThread(() -> web.evaluateJavascript(
                 "window.maosServerEvent && window.maosServerEvent(" + JSONObject.quote(json) + ")", null)));
         handler.postDelayed(() -> backup.backupAsync(), 30000);   // at start, once Wi-Fi is up
+        if (!fromGame) SystemSetup.gameProfile(false);   // a game profile left on (maOS restarted meanwhile)
         readToken(getIntent());
         kiosk = new Kiosk(this);
         // Wi-Fi events are forwarded to the UI as window.maosWifiEvent(json).
@@ -411,6 +412,7 @@ public class MainActivity extends Activity {
             fromGame = false;
             CrashLog.collectNative(this);
             backup.backupAsync();          // its saves to the server, if linked
+            SystemSetup.gameProfile(false);  // clocks and GPU back to normal
         }
     }
 
@@ -629,6 +631,7 @@ public class MainActivity extends Activity {
             String base = rom.contains(".") ? rom.substring(0, rom.lastIndexOf('.')) : rom;
             String title = name != null && !name.trim().isEmpty() ? name.trim() : base.replace('-', ' ').replace('_', ' ');
             fromGame = true;
+            SystemSetup.gameProfile(true);         // clocks and GPU up while it plays (as root)
             runOnUiThread(() -> startActivity(new Intent(MainActivity.this, GameActivity.class)
                     .putExtra("core", core).putExtra("game", rom)
                     .putExtra("profile", profile).putExtra("title", title)));

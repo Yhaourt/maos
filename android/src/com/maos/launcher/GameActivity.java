@@ -174,8 +174,8 @@ public class GameActivity extends Activity implements LifecycleOwner {
         data.setSavesDirectory(srm.getParentFile().getAbsolutePath());
         // Low-latency sound, except for the DS: a heavier game, a bigger buffer
         // smooths the sound when a frame comes late.
-        data.setPreferLowLatencyAudio(!"melonds".equals(core));
-        if ("melonds".equals(core)) {
+        data.setPreferLowLatencyAudio(!core.startsWith("melonds"));
+        if (core.startsWith("melonds")) {          // melonds, melondsds (melonDS DS)
             // The DS: its two screens one above the other in the middle (the
             // controls stay on the sides), the lower one touched with a finger,
             // started straight into the game (no DS BIOS or firmware needed).
@@ -190,6 +190,9 @@ public class GameActivity extends Activity implements LifecycleOwner {
             });
         }
         byte[] ram = read(srm);
+        // A DS game saved with the old melonds core, which kept its own "<game>.sav"
+        // (same bytes): melonDS DS gets it through maOS, as .srm from now on.
+        if (ram == null && core.startsWith("melonds")) ram = read(new File(srm.getParentFile(), srm.getName().replaceAll("\\.srm$", ".sav")));
         if (ram != null) data.setSaveRAMState(ram);       // the game's own save, this profile's
         retro = new GLRetroView(this, data);
         lifecycle.addObserver(retro);
@@ -209,6 +212,8 @@ public class GameActivity extends Activity implements LifecycleOwner {
             @Override public void pause() { openPause(); }
         });
         root.addView(pad, new FrameLayout.LayoutParams(-1, -1));
+        lastRam = ram;
+        root.postDelayed(ramTimer, 30000);
     }
 
     // -------------------------------------------------------------- Saves --
@@ -218,9 +223,22 @@ public class GameActivity extends Activity implements LifecycleOwner {
         if (retro == null) return;
         try {
             byte[] ram = retro.serializeSRAM(true);
-            if (ram != null && ram.length > 0) write(srm, ram);
+            if (ram == null || ram.length == 0 || java.util.Arrays.equals(ram, lastRam)) return;   // nothing new
+            write(srm, ram);
+            lastRam = ram;
         } catch (Exception e) { Log.w("maOS", "save ram: " + e); }
     }
+    private byte[] lastRam;
+
+    // The game's own save is also written every 30 s when it changed: a game closed
+    // abruptly (an update, a crash, an empty battery) keeps its in-game saves.
+    private final Runnable ramTimer = new Runnable() {
+        @Override public void run() {
+            if (retro == null) return;
+            new Thread(GameActivity.this::saveRam, "maos-save-ram").start();
+            root.postDelayed(this, 30000);
+        }
+    };
 
     private static byte[] read(File f) {
         if (!f.isFile()) return null;

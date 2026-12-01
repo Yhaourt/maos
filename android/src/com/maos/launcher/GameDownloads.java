@@ -33,7 +33,7 @@ final class GameDownloads {
 
     interface Listener { void onEvent(String json); }
 
-    private static final String[] GAME_EXTENSIONS = { ".nes", ".gb", ".gbc", ".md", ".bin", ".gen", ".sms", ".gg", ".nds" };
+    private static final String[] GAME_EXTENSIONS = { ".nes", ".gb", ".gbc", ".gba", ".sfc", ".smc", ".md", ".bin", ".gen", ".sms", ".gg", ".nds" };
 
     private final Listener listener;
     private final Set<String> running = ConcurrentHashMap.newKeySet();

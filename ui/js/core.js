@@ -427,12 +427,16 @@
     nes: { name: 'NES', core: 'fceumm', colors: ['#ff8f7a', '#e2453b'] },
     gb: { name: 'Game Boy', core: 'gambatte', colors: ['#a8b5a0', '#5f7360'] },
     gbc: { name: 'Game Boy', core: 'gambatte', colors: ['#b18cff', '#7a55e6'] },
+    gba: { name: 'Game Boy Advance', core: 'mgba', colors: ['#9aa6ff', '#4b4fd6'] },
+    sfc: { name: 'Super Nintendo', core: 'snes9x', colors: ['#c9c3d8', '#7f6fa8'] },
+    smc: { name: 'Super Nintendo', core: 'snes9x', colors: ['#c9c3d8', '#7f6fa8'] },
+    snes: { name: 'Super Nintendo', core: 'snes9x', colors: ['#c9c3d8', '#7f6fa8'] },   // the platform in a package
     md: { name: 'Mega Drive', core: 'genesis_plus_gx', colors: ['#6aa8ff', '#2f5fd0'] },
     gen: { name: 'Mega Drive', core: 'genesis_plus_gx', colors: ['#6aa8ff', '#2f5fd0'] },
     bin: { name: 'Mega Drive', core: 'genesis_plus_gx', colors: ['#6aa8ff', '#2f5fd0'] },
     sms: { name: 'Master System', core: 'genesis_plus_gx', colors: ['#ff8a8a', '#d93a4a'] },
     gg: { name: 'Game Gear', core: 'genesis_plus_gx', colors: ['#7fd3a8', '#2e9e6e'] },
-    nds: { name: 'Nintendo DS', core: 'melonds', colors: ['#b8c2d4', '#6c7a94'] },
+    nds: { name: 'Nintendo DS', core: 'melondsds', colors: ['#b8c2d4', '#6c7a94'] },
   };
   // A cartridge, for games without box art.
   var CARTRIDGE = '<svg viewBox="0 0 40 40" fill="none"><path d="M6 4a4 4 0 0 1 4-4h20a4 4 0 0 1 4 4v32a4 4 0 0 1-4 4H10a4 4 0 0 1-4-4z" fill="white" opacity=".95"/><rect x="11" y="6" width="18" height="14" rx="2.5" fill="currentColor" opacity=".35"/><path d="M12 31h16" stroke="currentColor" stroke-width="3" stroke-linecap="round" opacity=".35"/></svg>';

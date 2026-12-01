@@ -6,7 +6,7 @@ direction; never rewrite an old one (mark it superseded instead).
 
 ## 2026-12-01 — The server does everything; the PC app is one way to drive it
 
-**Decided** (server version 5): every job of the PC app can be done on the
+**Decided** (server version 6): every job of the PC app can be done on the
 server with `maos-server`, over SSH from any computer: `library add` (a
 package as it is, or a bare game file made into a `.mgame` on the server:
 CRC32 in the libretro database, year, players, box art, title screen,
@@ -29,6 +29,129 @@ Tested here against a local copy of the database: a recognised Game Boy
 game (title, year through another region, players, box art, title screen),
 an unknown one with `--name`, a cover of its own, files in a folder the
 service user cannot read, the API route, saves and undelete.
+
+## 2026-12-01 — The server installs and updates itself from GitHub
+
+**Decided** (server version 5): `install.sh` alone (no `maos-server.py`
+beside it) fetches the server from GitHub (contents API, `main`), with a
+read-only token as the repository is private (`MAOS_GITHUB_TOKEN`, kept in
+`/etc/maos-server/github-token`, root only; repository and branch in
+`/etc/maos-server/source`). `sudo maos-server update` fetches `install.sh`
+and `maos-server.py`, runs that `install.sh` when the version is newer
+(`--force`: anyway), then `maos-server check`. The PC app keeps its own way
+(copies the files it carries over SSH).
+**Why:** someone with only a server and no Windows was stuck at the
+install and the updates. With the server's commands (library and saves,
+`link-server.sh`, entry above), nothing needs Windows any more.
+
+## 2026-12-01 — The server says how it is going
+
+**Decided** (server version 5): `maos-server status` (service, each
+console's saves, profiles, last contact and last save received, library,
+disk; `--json` for a script), `maos-server check` (data permissions, disk,
+service, both ports, running against installed version, the HTTPS address
+as the consoles reach it, consoles that never backed up, unfinished uploads,
+invalid library files; exit code 1 on a failure) and `maos-server logs`
+(journalctl). The server now notes, per console, when it last called and
+last sent a save (`seen.json`, by the server's clock: a save's own time is
+the console's); the owner API's console list carries them too (`seen`,
+`upload`, `profiles`, `deleted`), unused by the PC app for now.
+**Why:** the owner asked for commands to see the server's state on the
+server itself. `saves` and `library` came with PR #2 (server version 6,
+entry above).
+
+## 2026-12-01 — The logo's start animation
+
+**Decided** (UI 0.9.77): at maOS's start, a little like the Switch's
+"click": the three dark buttons spin in (three quarters of a turn, growing)
+and settle, the blue one drops from above into its place with a small
+bounce, the logo gives a short press, then "maOS" slides in beside it
+(about 1.6 s; the boot screen stays 1.9 s instead of 1.4 s). Replaces the
+blue button's pulse. No animation when the system asks for reduced motion.
+**Why:** the owner asked for it.
+
+## 2026-12-01 — Game Boy Advance and Super Nintendo
+
+**Decided** (shell 0.4.57, UI 0.9.76): `.gba` games run with libretro's
+mGBA, `.sfc` and `.smc` with Snes9x (both downloaded by the console like
+the other cores; both light enough for the Snapdragon 660, unlike the DS).
+Touch controls: Game Boy Advance B, A with L and R at the top; Super
+Nintendo X, A, B, Y in a diamond with L and R (the DS's layout, without its
+touch screen). The PC app and `pack-game.ps1` know them (libretro's "Game
+Boy Advance" and "Super Nintendo Entertainment System" lists; a `.smc`'s
+512-byte copier header is skipped for the checksum). Platform in a package:
+`gba`, `snes`.
+**Why:** the owner chose them next: a bigger family catalogue that runs
+smoothly. Not tested with a game yet (none on the PC).
+
+## 2026-12-01 — Game profile (root) and tools/perf.ps1
+
+**Decided** (shell 0.4.55–0.4.56): `tools/perf.ps1` measures a game while it
+is played (images per second and frames dropped from SurfaceFlinger's
+timestats, sound underruns, the game's busiest threads, clocks,
+temperatures, memory). While a game runs, maOS applies a root "game
+profile" and undoes it when back (and at its start): the app in front
+(the game) gets a minimum boost (`top-app` uclamp 40), the GPU keeps at
+least its middle power level, the schedulers climb without delay. crDroid's
+power service (libperfmgr) writes its own values back after every touch,
+so the profile locks the few files it sets (read-only for that service,
+not for root) and unlocks them in the undo. Its "sustained performance"
+mode would cap the big cores at 1.4 GHz on this phone: not used. The
+kernel ignores minimum clocks written by hand (they stay at 633/1113 MHz);
+the boost does that job for the game's threads.
+In-game saves (SRAM) are also written every 30 s when they changed, as
+melonDS DS keeps them in memory until the pause menu or quitting.
+**Measured** (SoulSilver, 5 min of play): 61.4 images/s on average, lowest
+54 over 10 s, the emulation thread at 60–89 % of a big core at its top
+clock (2.2 GHz), 47–58 °C (no thermal throttling). The dips are the
+emulation itself reaching the limit of one core in heavier moments: clocks
+are already at their maximum, so the profile cannot add much there. The
+sound counter stayed at 0 although cuts are heard: LibretroDroid's own
+buffer hides them from Android's count, so that column does not catch them.
+**Next levers:** the emulator's own cost (melonDS DS against the old core,
+its options), not the phone's settings.
+
+## 2026-12-01 — Orientations (discussion with the owner)
+
+**Decided** (directions, not built yet unless said): maOS turns old phones
+into a retro console **with no required extra cost**. It stays a layer on
+Android (no rebuilt crDroid); Magisk stays the root brick. Root's goal: an
+optimised, reproducible setup, the hard-coded `SystemSetup` settings to
+become data profiles (common, per processor family, per device such as
+`lavender`), with a "game" profile applied while `GameActivity` is open and
+undone after. Casting stays Miracast (no maOS TV; PR #3 to test on the LG
+TV). maOS stays the retro console: new multiplayer games would be a web app
+hosted apart, opened as a `.mapp` and offered by the family server; retro
+for two stays in maOS (Game Boy link over the local network, Gambatte's
+link options, to check on the Android build). The server holds the logic,
+the PC app is a remote (PR #2). The key never goes through the console's
+screen. Phone-as-controller by QR code: later, only with a working TV.
+**Open pull requests** (from that discussion, not merged): #1 screen
+capture for the showcase, #2 server CLI (server version 5), #3 game alone
+on the TV (shell 0.4.53): its version numbers now collide with main (shell
+0.4.54, server 4) and must be renumbered when merged.
+
+## 2026-12-01 — DS games on melonDS DS; one process per game
+
+**Decided** (shell 0.4.52–0.4.54, UI 0.9.75): DS games run on libretro's
+**melonDS DS** core (`melondsds`) instead of the old `melonds`. With the old
+one, Pokémon SoulSilver showed "erreur de communication" at Start as soon as
+a save existed: its save was intact (checked: both blocks' CRC16 right), but
+the old core, finding a `.sav`, set the cartridge up from the file's size and
+lost the infrared chip HeartGold/SoulSilver carts carry (Pokéwalker), which
+the game talks to over the save's line. melonDS DS emulates it (the game
+offers "Connexion au Pokéwalker") and loads the save. melonDS DS gives the
+save to maOS like the other cores (`.srm`); a `.sav` left by the old core is
+used when there is no `.srm` yet (the owner's was copied by hand). Also, the
+game's process now ends with the game (two seconds after, for the core to
+close): a core loaded twice in one process can keep state from the first
+game. `.sav` counts as a save (listed, backed up).
+**Why:** the owner's SoulSilver save would not load.
+**Left:** melonDS DS has its own option names (`melonds_screen_layout1`,
+`melonds_firmware_language`...): the defaults fit (screens one above the
+other); the old core's options are still passed and ignored. The pause
+menu's save made with the old core (`.state`) cannot be loaded by melonDS
+DS. DS speed on melonDS DS still to be felt in play.
 
 ## 2026-11-30 — DS speed: melonDS's options really on; no free games left
 

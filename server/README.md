@@ -22,7 +22,7 @@ Windows, the commands do the same (see "Without Windows").
   or type. A name already known gets a new key (its saves stay).
 - **Bibliothèque:** the family's games and apps on the server. "Ajouter un jeu"
   takes a `.mgame`, a `.mapp`, or a game file (`.nes`, `.gb`, `.gbc`, `.md`,
-  `.sms`, `.gg`, `.nds`): the app finds its box art, title screen, screenshot, year and
+  `.sms`, `.gg`, `.gba`, `.sfc`, `.smc`, `.nds`): the app finds its box art, title screen, screenshot, year and
   players by itself (libretro database and thumbnails, like `tools/pack-game.ps1`),
   asks to check its name and makes the `.mgame`. "Retirer" takes it off the
   server (kept aside in `library-removed/`); consoles that installed it keep it.
@@ -41,17 +41,41 @@ server account needs `sudo` without a password.
 The app reaches the server's owner API through an SSH tunnel: that API
 answers on the server only (`127.0.0.1:8788`), never through Caddy.
 
-## Install by hand (Ubuntu or Debian)
+## Install on a server alone (Ubuntu or Debian, no PC needed)
 
-Copy this folder to the server, then:
+The installer fetches the server from GitHub by itself. The repository is
+private, so it needs a read-only token, like the consoles: on GitHub,
+Settings › Developer settings › Fine-grained tokens, repository `maos` only,
+Contents read-only. Then, on the server:
 
 ```sh
-sudo sh install.sh saves.example.org   # with HTTPS by Caddy (the name must point to the server)
-sudo sh install.sh                     # without: a web server must send https to 127.0.0.1:8787
+read -rs -p "GitHub token: " T; echo
+curl -fsSL -H "Authorization: Bearer $T" -H "Accept: application/vnd.github.raw" \
+  -o install.sh https://api.github.com/repos/maattisc/maos/contents/server/install.sh
+sudo MAOS_GITHUB_TOKEN="$T" sh install.sh saves.example.org   # with HTTPS by Caddy (the name must point to the server)
+sudo MAOS_GITHUB_TOKEN="$T" sh install.sh                     # without: a web server must send https to 127.0.0.1:8787
 ```
 
-It runs as the `maos-server` service (Python 3, nothing else to install),
-with its data in `/var/lib/maos-server`. Run the same command again to update.
+(`read -s` keeps the token out of the screen and the shell history.) It
+runs as the `maos-server` service (Python 3, nothing else to install), with
+its data in `/var/lib/maos-server`. The token is kept for updates in
+`/etc/maos-server/github-token` (root only), where it comes from in
+`/etc/maos-server/source` (`MAOS_REPO`, `MAOS_REF` at install: another copy
+or branch).
+
+With a copy of this folder instead (the PC app does this), `sudo sh
+install.sh [domain]` uses the `maos-server.py` beside it and needs no token.
+
+## Update
+
+```sh
+sudo maos-server update           # if GitHub has a newer version: installs it, restarts, then "check"
+sudo maos-server update --force   # even if not newer
+```
+
+Nothing else changes: data, keys and Caddy stay. A server installed by the
+PC app has no token yet: `echo github_pat_... | sudo tee
+/etc/maos-server/github-token >/dev/null`, or keep updating it from the app.
 
 ## Without Windows: the commands
 
@@ -97,6 +121,30 @@ The owner API takes a bare game too, for the PC app or a script through the
 tunnel: `PUT /api/library/rom/<file name>[?id=&name=&title=]`, body the game
 file, header `X-Maos-Admin: 1`.
 
+## How it is going
+
+```sh
+sudo maos-server status           # service, consoles, library, disk, in one screen
+sudo maos-server status --json    # the same, for a script
+sudo maos-server check            # health checks; exit code 1 if one fails
+sudo maos-server logs             # the service's last 100 lines (-f to follow)
+sudo maos-server update           # see above
+```
+
+`status` shows each console's saves, profiles, last contact ("seen") and
+last save received ("backup"), both by the server's clock, so a console
+that stopped backing up stands out. It also says when the running service
+is older than the installed file (restart it).
+
+`check` goes through: the data folder and `consoles.json` (readable only by
+the service), free disk space, the service under systemd, both ports
+(consoles' 8787, owner's 8788) and the running version, the HTTPS address
+as the consoles reach it (the Caddy site that sends to 8787: DNS,
+certificate, firewall), linked consoles that never backed up, unfinished
+uploads left behind and `library/` files that are not valid packages (with
+why). `OK` works, `WARN` works but deserves a look, `FAIL` does not work.
+It fits a cron job: `maos-server check >/dev/null || ...`.
+
 ## What it does
 
 - **Backup:** after each game, at maOS start and with "Sauvegarder", every
@@ -112,7 +160,7 @@ file, header `X-Maos-Admin: 1`.
   overwritten.
 
 Data: `/var/lib/maos-server/consoles/<console>/` (`saves/<profile>/`,
-`previous/`, `deleted/`, `profiles.json`). The keys are stored hashed in
+`previous/`, `deleted/`, `profiles.json`, `seen.json`). The keys are stored hashed in
 `consoles.json`.
 
 The APIs are described at the top of `maos-server.py`.

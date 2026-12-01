@@ -549,7 +549,7 @@ namespace Maos
         static readonly Dictionary<string, string> Systems = new Dictionary<string, string> {
             { "nes", "Nintendo - Nintendo Entertainment System" }, { "gb", "Nintendo - Game Boy" }, { "gbc", "Nintendo - Game Boy Color" },
             { "md", "Sega - Mega Drive - Genesis" }, { "sms", "Sega - Master System - Mark III" }, { "gg", "Sega - Game Gear" },
-            { "nds", "Nintendo - Nintendo DS" } };
+            { "nds", "Nintendo - Nintendo DS" }, { "gba", "Nintendo - Game Boy Advance" }, { "snes", "Nintendo - Super Nintendo Entertainment System" } };
         static readonly HttpClient http;
 
         static Lookup()
@@ -642,6 +642,8 @@ namespace Maos
                 var crcs = new List<string> { Crc(rom, 0) };
                 // A NES file starts with a 16-byte header the database may leave out.
                 if (platform == "nes" && rom.Length > 16 && rom[0] == 0x4E && rom[1] == 0x45 && rom[2] == 0x53) crcs.Add(Crc(rom, 16));
+                // A Super Nintendo dump may carry a 512-byte copier header the database leaves out.
+                if (platform == "snes" && rom.Length % 1024 == 512) crcs.Add(Crc(rom, 512));
                 var noIntro = await Dat("no-intro", system);
                 var block = BlockByCrc(noIntro, crcs);
                 if (block == null)                // unknown checksum: by the file's name
@@ -922,9 +924,9 @@ namespace Maos
         // in its Bibliothèque ("Sur le serveur") and installs them over Wi-Fi.
 
         static readonly Dictionary<string, string> RomPlatforms = new Dictionary<string, string> {
-            { ".nes", "nes" }, { ".gb", "gb" }, { ".gbc", "gbc" }, { ".md", "md" }, { ".gen", "md" }, { ".bin", "md" }, { ".sms", "sms" }, { ".gg", "gg" }, { ".nds", "nds" } };
+            { ".nes", "nes" }, { ".gb", "gb" }, { ".gbc", "gbc" }, { ".gba", "gba" }, { ".sfc", "snes" }, { ".smc", "snes" }, { ".md", "md" }, { ".gen", "md" }, { ".bin", "md" }, { ".sms", "sms" }, { ".gg", "gg" }, { ".nds", "nds" } };
         static readonly Dictionary<string, string> PlatformNames = new Dictionary<string, string> {
-            { "nes", "NES" }, { "gb", "Game Boy" }, { "gbc", "Game Boy Color" }, { "md", "Mega Drive" }, { "sms", "Master System" }, { "gg", "Game Gear" }, { "nds", "Nintendo DS" } };
+            { "nes", "NES" }, { "gb", "Game Boy" }, { "gbc", "Game Boy Color" }, { "gba", "Game Boy Advance" }, { "snes", "Super Nintendo" }, { "md", "Mega Drive" }, { "sms", "Master System" }, { "gg", "Game Gear" }, { "nds", "Nintendo DS" } };
 
         async Task<bool> Connect(Row wait)
         {

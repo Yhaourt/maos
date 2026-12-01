@@ -9,7 +9,9 @@ and a web server in front (Caddy, see server/README.md) gives it HTTPS.
 
     maos-server.py add <console>     new console: prints its key (shown once)
     maos-server.py remove <console>  the console's key stops working (its saves stay)
-    maos-server.py list              known consoles
+    maos-server.py list              known consoles: saves, last contact, last backup
+    maos-server.py status [--json]   the whole picture: service, consoles, library, disk
+    maos-server.py check             health checks (exit code 1 if one fails)
     maos-server.py saves <console>   its saves, and those deleted on it
     maos-server.py undelete <console> <when>/<profile>/<file>   put a deleted save back
     maos-server.py library list      the family's games and apps
@@ -17,6 +19,8 @@ and a web server in front (Caddy, see server/README.md) gives it HTTPS.
                                      a package, or a bare game file wrapped into a .mgame
     maos-server.py library remove <id>.mgame|.mapp
     maos-server.py serve [--host 127.0.0.1] [--port 8787] [--admin-port 8788]
+    maos-server logs [-f]            the service's log (installed command only: journalctl)
+    maos-server update [--force]     the latest server from GitHub (installed command only)
 
 The owner's API (--admin-port, this machine only) is used by the PC app
 "maOS Serveur" (tools/server-app), through SSH. Everything it does can also
@@ -28,6 +32,7 @@ Data (MAOS_DATA, default /var/lib/maos-server):
     consoles/<console>/previous/...  the copy each upload replaced
     consoles/<console>/deleted/...   saves deleted on the console
     consoles/<console>/profiles.json the console's profiles (names, colours)
+    consoles/<console>/seen.json     {"seen": last call, "upload": last save received} (ISO times)
     library/<id>.mgame, <id>.mapp     the family's games and apps (docs/PACKAGES.md), for every console
 
 API, every call with "Authorization: Bearer <key>":
@@ -56,11 +61,14 @@ import shutil
 import sys
 import tempfile
 import threading
+import time
+import urllib.error
+import urllib.request
 import zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import unquote
 
-VERSION = 5                        # the PC app offers an update when its copy is newer
+VERSION = 6                        # the PC app offers an update when its copy is newer
 DATA = os.environ.get("MAOS_DATA", "/var/lib/maos-server")
 MAX_SAVE = 32 * 1024 * 1024        # a save state is a few MB at most
 MAX_PROFILES = 256 * 1024
@@ -130,6 +138,43 @@ def console_dir(name):
 
 def stamp():
     return datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+
+
+# ------------------------------------------------------------ Last seen ----
+# When each console last called and last sent a save (the server's clock: a
+# save's own time is the console's). Written at most once a minute per
+# console for a plain call.
+
+seen_written = {}                    # console -> time.monotonic() of the last write
+
+
+def seen_file(name):
+    return os.path.join(console_dir(name), "seen.json")
+
+
+def read_seen(name):
+    try:
+        with open(seen_file(name), encoding="utf-8") as f:
+            seen = json.load(f)
+        return seen if isinstance(seen, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def note_seen(name, upload=False):
+    now = time.monotonic()
+    if not upload and now - seen_written.get(name, -3600) < 60:
+        return
+    seen_written[name] = now
+    with lock:
+        seen = read_seen(name)
+        seen["seen"] = datetime.datetime.now().isoformat(timespec="seconds")
+        if upload:
+            seen["upload"] = seen["seen"]
+        try:
+            write_atomic(seen_file(name), json.dumps(seen).encode("utf-8"))
+        except OSError:
+            pass                     # never fail a console's call for this
 
 
 # -------------------------------------------------------------- Library ----
@@ -234,6 +279,9 @@ PLATFORMS = {
     ".nes": ("nes", "Nintendo - Nintendo Entertainment System"),
     ".gb": ("gb", "Nintendo - Game Boy"),
     ".gbc": ("gbc", "Nintendo - Game Boy Color"),
+    ".gba": ("gba", "Nintendo - Game Boy Advance"),
+    ".sfc": ("snes", "Nintendo - Super Nintendo Entertainment System"),
+    ".smc": ("snes", "Nintendo - Super Nintendo Entertainment System"),
     ".md": ("md", "Sega - Mega Drive - Genesis"),
     ".gen": ("md", "Sega - Mega Drive - Genesis"),
     ".bin": ("md", "Sega - Mega Drive - Genesis"),
@@ -337,6 +385,8 @@ def wrap_rom(data, filename, pid=None, name=None, title=None, cover=None, log=pr
     crcs = ["%08X" % (zlib.crc32(data) & 0xFFFFFFFF)]
     if ext == ".nes" and len(data) > 16 and data[:3] == b"NES":   # the 16-byte header the database may leave out
         crcs.append("%08X" % (zlib.crc32(data[16:]) & 0xFFFFFFFF))
+    if ext in (".sfc", ".smc") and len(data) % 1024 == 512:       # a copier's 512-byte header, likewise
+        crcs.append("%08X" % (zlib.crc32(data[512:]) & 0xFFFFFFFF))
     log("Looking for the game (CRC32 %s)" % " / ".join(crcs))
     db_title = dat_field(dat_block(database("no-intro", system, log), crcs), "name")
     if db_title:
@@ -473,6 +523,7 @@ class Handler(BaseHTTPRequestHandler):
             self.close_connection = True
             self.fail(401, "unknown console")
             return None
+        note_seen(console)
         path = self.path.split("?", 1)[0]
         if not path.startswith("/v1/"):
             self.fail(404, "not found")
@@ -557,6 +608,7 @@ class Handler(BaseHTTPRequestHandler):
                 os.makedirs(os.path.dirname(prev), exist_ok=True)
                 shutil.copy2(f, prev)
             write_atomic(f, data, mtime)
+        note_seen(console, upload=True)
         return self.reply(200, {"ok": True})
 
     def do_DELETE(self):
@@ -676,6 +728,27 @@ def console_files(name):
     return {"saves": saves, "deleted": deleted, "profiles": profiles}
 
 
+def consoles_summary():
+    """Every console, linked or only with saves left: one line each."""
+    known = read_consoles()
+    names = set(known)
+    croot = os.path.join(DATA, "consoles")
+    if os.path.isdir(croot):
+        names |= {n for n in os.listdir(croot) if CONSOLE.match(n)}
+    out = []
+    for n in sorted(names):
+        files = console_files(n)
+        saves = files["saves"]
+        seen = read_seen(n)
+        out.append({"name": n, "linked": n in known, "added": known.get(n, {}).get("added"),
+                    "saves": len(saves), "size": sum(f["size"] for f in saves),
+                    "last": max([f["mtime"] for f in saves] or [0]),
+                    "profiles": len(files["profiles"]) or len({f["profile"] for f in saves}),
+                    "deleted": len(files["deleted"]),
+                    "seen": seen.get("seen"), "upload": seen.get("upload")})
+    return out
+
+
 class AdminHandler(Handler):
     """The owner's page (see above). Same replies as Handler, other routes."""
 
@@ -712,18 +785,7 @@ class AdminHandler(Handler):
         if p[:1] == ["api"] and self.library_get(p[1:]):
             return
         if p == ["api", "consoles"]:
-            known = read_consoles()
-            names = set(known)
-            croot = os.path.join(DATA, "consoles")
-            if os.path.isdir(croot):
-                names |= {n for n in os.listdir(croot) if CONSOLE.match(n)}
-            out = []
-            for n in sorted(names):
-                files = console_files(n)["saves"]
-                out.append({"name": n, "linked": n in known, "added": known.get(n, {}).get("added"),
-                            "saves": len(files), "size": sum(f["size"] for f in files),
-                            "last": max([f["mtime"] for f in files] or [0])})
-            return self.reply(200, out)
+            return self.reply(200, consoles_summary())
         if len(p) == 4 and p[:2] == ["api", "consoles"] and p[3] == "files":
             if self.console(p[2]):
                 self.reply(200, console_files(p[2]))
@@ -855,21 +917,242 @@ def cmd_remove(args):
           % (args.console, console_dir(args.console)))
 
 
-def cmd_list(args):
-    consoles = read_consoles()
+def size_label(n):
+    for unit in ("B", "KB", "MB", "GB"):
+        if n < 1024 or unit == "GB":
+            return ("%d %s" if unit == "B" else "%.1f %s") % (n, unit)
+        n /= 1024
+
+
+def ago(when):
+    """'3 min ago', '2 h ago', '5 days ago' for an ISO time or a ms timestamp; 'never' for none."""
+    if not when:
+        return "never"
+    try:
+        t = when / 1000 if isinstance(when, (int, float)) else datetime.datetime.fromisoformat(when).timestamp()
+    except ValueError:
+        return "?"
+    s = max(0, time.time() - t)
+    if s < 90:
+        return "just now"
+    if s < 90 * 60:
+        return "%d min ago" % (s // 60)
+    if s < 36 * 3600:
+        return "%d h ago" % (s // 3600)
+    return "%d days ago" % (s // 86400)
+
+
+def service_ports():
+    """The ports the installed service listens on (its unit file), else the defaults."""
+    ports = {"port": 8787, "admin_port": 8788}
+    try:
+        with open("/etc/systemd/system/maos-server.service", encoding="utf-8") as f:
+            unit = f.read()
+        for k, flag in (("port", "--port"), ("admin_port", "--admin-port")):
+            m = re.search(r"%s[ =](\d+)" % flag, unit)
+            if m:
+                ports[k] = int(m.group(1))
+    except OSError:
+        pass
+    return ports
+
+
+def probe(url, timeout=3):
+    """(HTTP status, JSON body or None), or (None, the error) when nothing answers."""
+    local = url.startswith("http://127.0.0.1:")
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({})) if local else urllib.request.build_opener()
+    try:
+        with opener.open(url, timeout=timeout) as r:
+            code, data = r.status, r.read()
+    except urllib.error.HTTPError as e:
+        code, data = e.code, e.read()
+    except (urllib.error.URLError, OSError) as e:
+        return None, str(getattr(e, "reason", e))
+    try:
+        return code, json.loads(data)
+    except ValueError:
+        return code, None
+
+
+def systemd_state(unit):
+    """'active', 'inactive', 'failed'... or None without systemd."""
+    if not shutil.which("systemctl"):
+        return None
+    import subprocess
+    r = subprocess.run(["systemctl", "is-active", unit], capture_output=True, text=True)
+    return r.stdout.strip() or None
+
+
+def service_state():
+    """What the running service says: {"systemd", "public", "version", "ports"}."""
+    ports = service_ports()
+    code, _ = probe("http://127.0.0.1:%d/v1/hello" % ports["port"])
+    vcode, v = probe("http://127.0.0.1:%d/api/version" % ports["admin_port"])
+    return {"systemd": systemd_state("maos-server"), "ports": ports,
+            "public": code == 401,       # it answers, and refuses a call without a key
+            "version": v.get("version") if vcode == 200 and isinstance(v, dict) else None}
+
+
+def library_report():
+    """The packages, and the files of library/ that are not valid ones (with why)."""
+    items, broken = library_items(), []
+    root = library_dir()
+    good = {i["file"] for i in items}
+    for f in sorted(os.listdir(root)) if os.path.isdir(root) else []:
+        if f.startswith(".") or f in good or not os.path.isfile(os.path.join(root, f)):
+            continue
+        try:
+            read_package(os.path.join(root, f), f)
+        except ValueError as e:
+            broken.append({"file": f, "error": str(e)})
+    return items, broken
+
+
+def dir_size(root):
+    total = 0
+    for base, _, files in os.walk(root):
+        for f in files:
+            try:
+                total += os.lstat(os.path.join(base, f)).st_size
+            except OSError:
+                pass
+    return total
+
+
+def print_consoles(consoles):
     if not consoles:
-        print("No console yet: maos-server.py add <name>")
-    for name, c in sorted(consoles.items()):
-        print("%-24s added %s" % (name, c.get("added", "?")))
+        print("  No console yet: maos-server add <name>")
+    for c in consoles:
+        state = "" if c["linked"] else "  (key removed)"
+        print("  %-16s %3d saves  %2d profiles  %9s   seen %-13s backup %s%s"
+              % (c["name"], c["saves"], c["profiles"], size_label(c["size"]),
+                 ago(c["seen"]), ago(c["upload"]), state))
+
+
+def cmd_list(args):
+    print_consoles(consoles_summary())
+
+
+def cmd_status(args):
+    svc = service_state()
+    consoles = consoles_summary()
+    items, broken = library_report()
+    usage = shutil.disk_usage(DATA) if os.path.isdir(DATA) else None
+    data_size = dir_size(DATA)
+    if args.json:
+        print(json.dumps({"version": VERSION, "data": DATA, "service": svc, "consoles": consoles,
+                          "library": {"items": items, "broken": broken},
+                          "disk": {"data": data_size, "free": usage.free if usage else None}}, indent=2))
+        return
+    if svc["version"] is None:
+        running = "not answering" + (" (systemd: %s)" % svc["systemd"] if svc["systemd"] else "")
+    elif svc["version"] != VERSION:
+        running = "running version %s, this file is %d: sudo systemctl restart maos-server" % (svc["version"], VERSION)
+    else:
+        running = "running" + ("" if svc["public"] else ", but port %d does not answer" % svc["ports"]["port"])
+    print("maOS server %d, data in %s" % (VERSION, DATA))
+    print("Service    %s" % running)
+    print("Consoles   %d linked" % sum(c["linked"] for c in consoles))
+    print_consoles(consoles)
+    games = [i for i in items if i["kind"] == "game"]
+    print("Library    %d games, %d apps, %s%s"
+          % (len(games), len(items) - len(games), size_label(sum(i["size"] for i in items)),
+             "  (%d broken file(s): maos-server check)" % len(broken) if broken else ""))
+    print("Disk       %s of data, %s free" % (size_label(data_size), size_label(usage.free) if usage else "?"))
+
+
+def caddy_site():
+    """The address Caddy serves this server at, or None."""
+    try:
+        with open("/etc/caddy/Caddyfile", encoding="utf-8") as f:
+            text = f.read()
+    except OSError:
+        return None
+    port = service_ports()["port"]
+    for m in re.finditer(r"(?m)^([^\s#{}][^{\n]*?)\s*\{([^}]*)\}", text):
+        if re.search(r"reverse_proxy\s+(127\.0\.0\.1|localhost):%d\b" % port, m.group(2)):
+            return m.group(1).split()[0].split(",")[0]
+    return None
+
+
+def cmd_check(args):
+    """Each check: OK, WARN (works, but look at it) or FAIL (something does not work)."""
+    results = []
+
+    def say(level, what, hint=""):
+        results.append(level)
+        print("%-4s  %s%s" % (level, what, ("\n      " + hint) if hint and level != "OK" else ""))
+
+    # Data
+    if not os.path.isdir(DATA):
+        say("FAIL", "no data folder %s" % DATA, "sudo sh install.sh")
+    else:
+        mode = os.stat(DATA).st_mode & 0o777
+        say("OK" if mode & 0o077 == 0 else "WARN", "data folder %s (%o)" % (DATA, mode),
+            "" if mode & 0o077 == 0 else "others can read it: sudo chmod 700 %s" % DATA)
+        try:
+            consoles = read_consoles()
+            mode = os.stat(consoles_file()).st_mode & 0o777 if os.path.exists(consoles_file()) else 0o600
+            say("OK" if mode & 0o077 == 0 else "WARN", "consoles.json: %d console(s)" % len(consoles),
+                "" if mode & 0o077 == 0 else "others can read the key hashes: chmod 600 %s" % consoles_file())
+        except (OSError, ValueError) as e:
+            say("FAIL", "consoles.json unreadable: %s" % e, "no console can connect until it is fixed")
+        usage = shutil.disk_usage(DATA)
+        say("OK" if usage.free > 1024 ** 3 else "WARN", "disk: %s free" % size_label(usage.free),
+            "" if usage.free > 1024 ** 3 else "uploads fail once the disk is full")
+        stale = []
+        for base, _, files in os.walk(DATA):
+            stale += [os.path.join(base, f) for f in files
+                      if f.startswith(".up-") and time.time() - os.path.getmtime(os.path.join(base, f)) > 3600]
+        if stale:
+            say("WARN", "%d unfinished upload(s) left (%s)" % (len(stale), size_label(sum(map(os.path.getsize, stale)))),
+                "safe to delete: " + ", ".join(stale[:3]) + (" ..." if len(stale) > 3 else ""))
+
+    # Service
+    svc = service_state()
+    if svc["systemd"] is not None:
+        say("OK" if svc["systemd"] == "active" else "FAIL", "service maos-server: %s" % svc["systemd"],
+            "" if svc["systemd"] == "active" else "sudo systemctl restart maos-server; maos-server logs")
+    say("OK" if svc["public"] else "FAIL", "consoles' port 127.0.0.1:%d %s"
+        % (svc["ports"]["port"], "answers" if svc["public"] else "does not answer"))
+    if svc["version"] is None:
+        say("FAIL", "owner's port 127.0.0.1:%d does not answer" % svc["ports"]["admin_port"],
+            "the PC app needs it (serve --admin-port)")
+    else:
+        say("OK" if svc["version"] == VERSION else "WARN", "running version %s, installed %d" % (svc["version"], VERSION),
+            "" if svc["version"] == VERSION else "sudo systemctl restart maos-server")
+
+    # HTTPS, as the consoles see it
+    site = caddy_site()
+    if site is None:
+        say("WARN" if os.path.exists("/etc/caddy/Caddyfile") else "OK",
+            "no Caddy site sends to port %d" % svc["ports"]["port"],
+            "fine if another web server gives it HTTPS")
+    else:
+        url = (site if "://" in site else "https://" + site).rstrip("/") + "/v1/hello"
+        code, err = probe(url, timeout=8)
+        say("OK" if code == 401 else "FAIL", "%s %s" % (url, "answers" if code == 401 else
+            "answers %s" % code if code else "unreachable: %s" % err),
+            "" if code == 401 else "the consoles cannot back up (DNS, certificate, firewall, Caddy: systemctl status caddy)")
+
+    # Consoles and library
+    for c in consoles_summary():
+        if c["linked"] and c["upload"] is None and c["saves"] == 0:
+            say("WARN", "console %s never backed up" % c["name"], "linked on the console? Paramètres › Serveur")
+    items, broken = library_report()
+    say("OK", "library: %d package(s)" % len(items))
+    for b in broken:
+        say("WARN", "library/%s is left out: %s" % (b["file"], b["error"]))
+
+    failed = results.count("FAIL")
+    print("\n%s" % ("All good." if not failed and "WARN" not in results else
+                    "%d failed, %d warning(s)." % (failed, results.count("WARN"))))
+    sys.exit(1 if failed else 0)
 
 
 def known_console(name):
     if name not in read_consoles() and not os.path.isdir(console_dir(name)):
         sys.exit("No console named %s (maos-server list)." % name)
-
-
-def size_label(n):
-    return "%d Ko" % max(1, round(n / 1024)) if n < 1024 * 1024 else ("%.1f Mo" % (n / 1048576)).replace(".", ",")
 
 
 def when_label(ms):
@@ -973,7 +1256,11 @@ def main():
     r = sub.add_parser("remove", help="forget a console's key")
     r.add_argument("console")
     r.set_defaults(fn=cmd_remove)
-    sub.add_parser("list", help="known consoles").set_defaults(fn=cmd_list)
+    sub.add_parser("list", help="known consoles: saves, last contact, last backup").set_defaults(fn=cmd_list)
+    st = sub.add_parser("status", help="the whole picture: service, consoles, library, disk")
+    st.add_argument("--json", action="store_true", help="for a script")
+    st.set_defaults(fn=cmd_status)
+    sub.add_parser("check", help="health checks (exit code 1 if one fails)").set_defaults(fn=cmd_check)
     sv = sub.add_parser("saves", help="a console's saves, and those deleted on it")
     sv.add_argument("console")
     sv.set_defaults(fn=cmd_saves)
@@ -983,7 +1270,7 @@ def main():
     u.set_defaults(fn=cmd_undelete)
     lib = sub.add_parser("library", help="the family's games and apps").add_subparsers(dest="what", required=True)
     lib.add_parser("list", help="what every console sees under \"Sur le serveur\"").set_defaults(fn=cmd_library_list)
-    la = lib.add_parser("add", help="a package (.mgame, .mapp) or a game file (.nes .gb .gbc .md .sms .gg .nds, or a zip)")
+    la = lib.add_parser("add", help="a package (.mgame, .mapp) or a game file (.nes .gb .gbc .gba .sfc .smc .md .sms .gg .nds, or a zip)")
     la.add_argument("file", help="the file, or - for stdin (with --filename)")
     la.add_argument("--filename", help="its name, when it comes from stdin")
     la.add_argument("--id", help="a game's id (lowercase, digits, -); default: from the file name")

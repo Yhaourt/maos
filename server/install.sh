@@ -5,6 +5,12 @@
 #   sudo sh install.sh saves.example.org    the same, with HTTPS by Caddy
 #                                           (the name must point to this machine)
 #
+# Alone (no maos-server.py beside it, e.g. downloaded by itself), it fetches
+# the server from GitHub: the repository is private, so it needs a read-only
+# token (MAOS_GITHUB_TOKEN, kept in /etc/maos-server/github-token for
+# "maos-server update"). MAOS_REPO and MAOS_REF choose another copy or branch.
+# See server/README.md, "Install on a server alone".
+#
 # Then, for each console: sudo maos-server add <console>, and the console
 # plugged in: tools/link-server.sh (Linux, macOS) or tools/link-server.ps1
 # (Windows), or the PC app (see server/README.md).
@@ -13,22 +19,86 @@ set -eu
 [ "$(id -u)" = 0 ] || { echo "Run it with sudo."; exit 1; }
 DOMAIN="${1:-}"
 HERE="$(cd "$(dirname "$0")" && pwd)"
+CONF=/etc/maos-server
 
-command -v python3 >/dev/null || { apt-get update && apt-get install -y python3; }
+# python3 runs it; curl fetches it ("maos-server update").
+command -v python3 >/dev/null && command -v curl >/dev/null || { apt-get update && apt-get install -y python3 curl; }
+
+# Where the server comes from, kept for "maos-server update".
+install -d -m 700 "$CONF"
+[ -f "$CONF/source" ] && . "$CONF/source"
+REPO="${MAOS_REPO:-${REPO:-maattisc/maos}}"
+REF="${MAOS_REF:-${REF:-main}}"
+
+if [ -f "$0" ] && [ -f "$HERE/maos-server.py" ]; then
+  SRC="$HERE/maos-server.py"
+else
+  TMP="$(mktemp -d)"
+  trap 'rm -rf "$TMP"' EXIT
+  TOKEN="${MAOS_GITHUB_TOKEN:-$(cat "$CONF/github-token" 2>/dev/null || true)}"
+  echo "Downloading the server from github.com/$REPO ($REF)..."
+  if ! curl -fsSL ${TOKEN:+-H "Authorization: Bearer $TOKEN"} -H "Accept: application/vnd.github.raw" \
+      -o "$TMP/maos-server.py" "https://api.github.com/repos/$REPO/contents/server/maos-server.py?ref=$REF"; then
+    if [ -z "$TOKEN" ]; then
+      echo "Download failed. The repository is private: give a read-only token, e.g."
+      echo "  sudo MAOS_GITHUB_TOKEN=github_pat_... sh install.sh $DOMAIN"
+    else
+      echo "Download failed: is the token valid (Contents: read-only on $REPO), and the branch $REF right?"
+    fi
+    exit 1
+  fi
+  SRC="$TMP/maos-server.py"
+fi
+grep -q '^VERSION = ' "$SRC" || { echo "$SRC is not the maOS server."; exit 1; }
+printf 'REPO=%s\nREF=%s\n' "$REPO" "$REF" > "$CONF/source"
+if [ -n "${MAOS_GITHUB_TOKEN:-}" ]; then
+  ( umask 077; printf '%s\n' "$MAOS_GITHUB_TOKEN" > "$CONF/github-token" )
+fi
 
 # Its own user; data that only it reads.
 id maos-server >/dev/null 2>&1 || useradd --system --home /var/lib/maos-server --shell /usr/sbin/nologin maos-server
 install -d -o maos-server -g maos-server -m 700 /var/lib/maos-server
 install -d -m 755 /opt/maos-server
-install -m 755 "$HERE/maos-server.py" /opt/maos-server/maos-server.py
+install -m 755 "$SRC" /opt/maos-server/maos-server.py
 
-# "maos-server <command>" runs as that user, on the same data. The files given
-# to "library add" are read here (as root) and handed over, so they can sit
-# anywhere, a home folder too.
+# "maos-server <command>" runs as that user, on the same data. "logs" reads
+# the service's journal (journalctl's options pass through: -f, --since ...).
+# The files given to "library add" are read here (as root) and handed over,
+# so they can sit anywhere, a home folder too.
 cat > /usr/local/bin/maos-server <<'EOF'
 #!/bin/sh
 [ "$(id -u)" = 0 ] || exec sudo "$0" "$@"
 run() { sudo -u maos-server MAOS_DATA=/var/lib/maos-server python3 /opt/maos-server/maos-server.py "$@"; }
+# "update": the latest server from GitHub (as /etc/maos-server/source says),
+# installed by its own install.sh, then checked. --force: even if not newer.
+if [ "${1:-}" = update ]; then
+  . /etc/maos-server/source
+  token="$(cat /etc/maos-server/github-token 2>/dev/null || true)"
+  tmp="$(mktemp -d)"
+  trap 'rm -rf "$tmp"' EXIT
+  for f in install.sh maos-server.py; do
+    curl -fsSL ${token:+-H "Authorization: Bearer $token"} -H "Accept: application/vnd.github.raw" \
+      -o "$tmp/$f" "https://api.github.com/repos/$REPO/contents/server/$f?ref=$REF" || {
+      echo "Cannot download $f from github.com/$REPO ($REF)."
+      [ -n "$token" ] || echo "The repository is private: echo github_pat_... | sudo tee /etc/maos-server/github-token"
+      exit 1; }
+  done
+  have="$(sed -n 's/^VERSION = \([0-9]*\).*/\1/p' /opt/maos-server/maos-server.py)"
+  new="$(sed -n 's/^VERSION = \([0-9]*\).*/\1/p' "$tmp/maos-server.py")"
+  [ -n "$new" ] || { echo "The downloaded file is not the maOS server."; exit 1; }
+  if [ "${2:-}" != --force ] && [ "$new" -le "${have:-0}" ]; then
+    echo "Up to date (version $have)."; exit 0
+  fi
+  echo "Version ${have:-?} -> $new"
+  sh "$tmp/install.sh" || exit 1
+  sleep 1                                  # the restarted service starts listening
+  /usr/local/bin/maos-server check
+  exit $?
+fi
+if [ "${1:-}" = logs ]; then
+  shift
+  exec journalctl -u maos-server -n 100 --no-pager "$@"
+fi
 if [ "${1:-}" = library ] && [ "${2:-}" = add ] && [ -n "${3:-}" ] && [ "$3" != - ]; then
   file="$3"; shift 3
   [ -r "$file" ] || { echo "Cannot read $file"; exit 1; }
@@ -74,7 +144,7 @@ EOF
 systemctl daemon-reload
 systemctl enable maos-server >/dev/null 2>&1
 systemctl restart maos-server
-echo "maOS server running on 127.0.0.1:8787 (systemctl status maos-server)."
+echo "maOS server running on 127.0.0.1:8787 (maos-server status, maos-server check)."
 
 [ -n "$DOMAIN" ] || { echo "No domain given: HTTPS stays as it is (a web server must send https to 127.0.0.1:8787, see server/README.md)."; exit 0; }
 
