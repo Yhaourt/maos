@@ -1331,11 +1331,19 @@ def probe(url, timeout=3):
 
 
 def systemd_state(unit):
-    """'active', 'inactive', 'failed'... or None without systemd."""
+    """'active', 'inactive', 'failed'... or None without systemd or without
+    that unit (a server started by hand, or in a container: nothing to say)."""
     if not shutil.which("systemctl"):
         return None
     import subprocess
-    r = subprocess.run(["systemctl", "is-active", unit], capture_output=True, text=True)
+    try:
+        load = subprocess.run(["systemctl", "show", "-p", "LoadState", "--value", unit],
+                              capture_output=True, text=True, timeout=10).stdout.strip()
+        if load in ("", "not-found"):
+            return None
+        r = subprocess.run(["systemctl", "is-active", unit], capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        return None
     return r.stdout.strip() or None
 
 
