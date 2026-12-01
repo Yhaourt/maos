@@ -4,6 +4,23 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-12-01 — A phone linked again takes its console back
+
+**Decided** (server version 9, shell 0.4.59): each console tells the server
+which phone it is (header `X-Maos-Device` on every call, and in the QR
+pairing): a hash of the serial number (readable by maOS as the device owner,
+it survives a reset), else of Android's id for maOS, never the number itself.
+The server keeps it in the console's own folder (`consoles/<name>/device`),
+so it outlives a removed key. When a QR code is redeemed by a phone already
+known, the server gives that console its entry back (name, saves, profiles)
+with the new key, whatever name the code was made for; the admin page then
+says "Déjà connue : « … » est reliée à nouveau". Server version 9 also fixes
+`maos-server update`: the QR linking had come without a new version number,
+so servers on 8 kept the older code.
+**Why:** the owner added the family console a second time (as
+`maos-redmi-note-7`, next to `maos-1`). They kept `maos-redmi-note-7` and
+removed `maos-1`'s key (its saves stay on the server).
+
 ## 2026-12-01 — The signing key in the repository's secrets; the domain stays in history
 
 **Decided:** the owner put maOS's signing key in the repository's secrets

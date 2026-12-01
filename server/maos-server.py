@@ -78,7 +78,7 @@ import zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import unquote
 
-VERSION = 8                        # the PC app offers an update when its copy is newer
+VERSION = 9                        # the PC app offers an update when its copy is newer
 DATA = os.environ.get("MAOS_DATA", "/var/lib/maos-server")
 MAX_SAVE = 32 * 1024 * 1024        # a save state is a few MB at most
 MAX_PROFILES = 256 * 1024
@@ -144,6 +144,51 @@ def console_for(key):
 
 def console_dir(name):
     return os.path.join(DATA, "consoles", name)
+
+
+# ---------------------------------------------------------------- Phone ----
+# Each console tells which phone it is (header X-Maos-Device: a hash of the
+# phone's serial number, never the number itself). Kept in the console's own
+# folder, so it outlives a removed key: a phone linked again by QR code takes
+# its earlier entry back (name, saves) instead of becoming a second console.
+
+DEVICE = re.compile(r"^[0-9a-f]{16,64}$")
+
+
+def device_file(name):
+    return os.path.join(console_dir(name), "device")
+
+
+def read_device(name):
+    try:
+        with open(device_file(name), encoding="utf-8") as f:
+            return f.read().strip()
+    except OSError:
+        return ""
+
+
+def note_device(name, device):
+    """Remember the phone a console calls from (written only when it changes)."""
+    if not DEVICE.match(device or "") or read_device(name) == device:
+        return
+    try:
+        write_atomic(device_file(name), device.encode("utf-8"))
+    except OSError:
+        pass                         # never fail a console's call for this
+
+
+def console_of_device(device):
+    """The console already known for this phone, or None: a linked one first,
+    else the one seen last (its key may have been removed)."""
+    if not DEVICE.match(device or ""):
+        return None
+    root = os.path.join(DATA, "consoles")
+    names = [n for n in (os.listdir(root) if os.path.isdir(root) else [])
+             if CONSOLE.match(n) and read_device(n) == device]
+    if not names:
+        return None
+    linked = read_consoles()
+    return max(names, key=lambda n: (n in linked, read_seen(n).get("seen", "")))
 
 
 def stamp():
@@ -591,6 +636,7 @@ class Handler(BaseHTTPRequestHandler):
             self.fail(401, "unknown console")
             return None
         note_seen(console)
+        note_device(console, self.headers.get("X-Maos-Device", "").strip().lower())
         path = self.path.split("?", 1)[0]
         if not path.startswith("/v1/"):
             self.fail(404, "not found")
@@ -1013,15 +1059,18 @@ def new_pairing(name):
 
 
 def pairing_state(pid):
-    """"waiting", "done" or "expired" (also for an unknown id)."""
+    """("waiting" | "done" | "expired", the console linked): also "expired" for an unknown id."""
     p = next((p for p in read_pairings() if p.get("id") == pid), None)
     if not p:
-        return "expired"
-    return "done" if p.get("done") else "waiting" if p.get("expires", 0) > time.time() else "expired"
+        return "expired", None
+    state = "done" if p.get("done") else "waiting" if p.get("expires", 0) > time.time() else "expired"
+    return state, p.get("linked") if p.get("done") else None
 
 
-def redeem_pairing(code):
-    """(console, key) for a valid code (used up), else None."""
+def redeem_pairing(code, device=None):
+    """(console, key) for a valid code (used up), else None. A phone already
+    known (device, see "Phone") gets its earlier console back, whatever name
+    the code was made for: no second entry for the same phone."""
     wanted, now = key_hash(code or ""), time.time()
     with lock:
         pairs = read_pairings()
@@ -1029,14 +1078,17 @@ def redeem_pairing(code):
                   and hmac.compare_digest(p.get("hash", ""), wanted)), None)
         if not p:
             return None
+        name = console_of_device(device) or p["console"]
         key = secrets.token_urlsafe(32)
         consoles = read_consoles()
-        added = consoles.get(p["console"], {}).get("added") or datetime.datetime.now().isoformat(timespec="seconds")
-        consoles[p["console"]] = {"key": key_hash(key), "added": added}
+        added = consoles.get(name, {}).get("added") or datetime.datetime.now().isoformat(timespec="seconds")
+        consoles[name] = {"key": key_hash(key), "added": added}
         write_consoles(consoles)
-        p["done"], p["hash"] = True, ""
+        p["done"], p["hash"], p["linked"] = True, "", name
         write_pairings(pairs)
-    return p["console"], key
+    os.makedirs(console_dir(name), exist_ok=True)
+    note_device(name, device)
+    return name, key
 
 
 def pairing_link(base, code):
@@ -1253,7 +1305,7 @@ class PublicHandler(AdminHandler):
         if self.blocked():
             return self.fail(429, "too many tries: wait 10 minutes")
         args = self.json_body() or {}
-        got = redeem_pairing(str(args.get("code", "")))
+        got = redeem_pairing(str(args.get("code", "")), str(args.get("device", "")).strip().lower())
         if not got:
             self.refused()
             return self.fail(401, "code used or expired: make a new one")
@@ -1423,7 +1475,8 @@ class PublicHandler(AdminHandler):
             link = pairing_link(base, code)
             return self.reply(200, {"id": pid, "url": link, "svg": qr_svg(link), "minutes": PAIR_MINUTES})
         if method == "GET" and len(p) == 3 and p[:2] == ["api", "pair"]:
-            return self.reply(200, {"state": pairing_state(p[2])})
+            state, linked = pairing_state(p[2])
+            return self.reply(200, {"state": state, "console": linked})
         if method == "POST" and p == ["api", "consoles"]:
             return self.fail(403, "a console is linked by its QR code (its key never shows on a screen)")
         # The rest: the owner API's own routes.
@@ -2337,10 +2390,12 @@ async function showPair(name) {
   const poll = async () => {
     if (tab !== "consoles" || !view || view.pair !== name) return;
     let st = "waiting";
-    try { st = (await api("GET", "pair/" + enc(r.id))).state; } catch (e) { /* retry */ }
+    let linked = name;
+    try { const s = await api("GET", "pair/" + enc(r.id)); st = s.state; linked = s.console || name; } catch (e) { /* retry */ }
     const el = document.getElementById("pair-state");
     if (!el) return;
-    if (st === "done") { toast("« " + name + " » est reliée."); view = { console: name }; return showConsole(name); }
+    // A phone already known takes its earlier console back (its name may differ).
+    if (st === "done") { toast(linked === name ? "« " + name + " » est reliée." : "Déjà connue : « " + linked + " » est reliée à nouveau."); view = { console: linked }; return showConsole(linked); }
     if (st === "expired") { el.innerHTML = 'Le code a expiré. <button class="small" id="again">Nouveau code</button>'; document.getElementById("again").onclick = () => showPair(name); return; }
     setTimeout(poll, 2500);
   };

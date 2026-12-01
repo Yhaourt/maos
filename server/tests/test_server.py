@@ -485,13 +485,13 @@ class PairingTest(ServerCase):
 
     def test_code_gives_a_key_once(self):
         pid, code = m.new_pairing("salon")
-        self.assertEqual(m.pairing_state(pid), "waiting")
+        self.assertEqual(m.pairing_state(pid), ("waiting", None))
         status, _, body = self.pair(code)
         self.assertEqual(status, 200)
         got = json.loads(body)
         self.assertEqual(got["console"], "salon")
         self.assertEqual(self.v1("GET", "hello", got["key"])[0], 200)
-        self.assertEqual(m.pairing_state(pid), "done")
+        self.assertEqual(m.pairing_state(pid), ("done", "salon"))
         self.assertEqual(self.pair(code)[0], 401)                        # once
         with open(m.pair_file()) as f:
             self.assertNotIn(code, f.read())
@@ -504,13 +504,40 @@ class PairingTest(ServerCase):
         self.assertEqual(self.v1("GET", "hello", old)[0], 401)
         self.assertEqual(self.v1("GET", "saves/leo/zelda.srm", new)[2], b"one")
 
+    PHONE = "0123456789abcdef0123456789abcdef"
+
+    def test_same_phone_gets_its_console_back(self):
+        old = self.console("salon")
+        self.put_save(old, "leo/zelda.srm", b"one")
+        self.v1("GET", "hello", old, headers={"X-Maos-Device": self.PHONE})      # the phone, noted
+        m.remove_console("salon")                                               # its key removed
+        pid, code = m.new_pairing("redmi")                                      # added again, other name
+        got = json.loads(call("POST", self.pub + "/v1/pair", {"code": code, "device": self.PHONE})[2])
+        self.assertEqual(got["console"], "salon")
+        self.assertEqual(self.v1("GET", "saves/leo/zelda.srm", got["key"])[2], b"one")
+        self.assertNotIn("redmi", m.read_consoles())
+        self.assertEqual(m.pairing_state(pid), ("done", "salon"))
+
+    def test_new_phone_gets_the_code_name(self):
+        self.v1("GET", "hello", self.console("salon"), headers={"X-Maos-Device": self.PHONE})
+        _, code = m.new_pairing("chambre")
+        got = json.loads(call("POST", self.pub + "/v1/pair", {"code": code, "device": "fedcba9876543210"})[2])
+        self.assertEqual(got["console"], "chambre")
+        self.assertEqual(m.read_device("chambre"), "fedcba9876543210")
+
+    def test_bad_phone_id_ignored(self):
+        key = self.console("salon")
+        self.v1("GET", "hello", key, headers={"X-Maos-Device": "../../etc"})
+        self.assertEqual(m.read_device("salon"), "")
+        self.assertIsNone(m.console_of_device("../../etc"))
+
     def test_expired_and_bad_codes(self):
         pid, code = m.new_pairing("salon")
         pairs = m.read_pairings()
         pairs[0]["expires"] = time.time() - 1
         m.write_pairings(pairs)
         self.assertEqual(self.pair(code)[0], 401)
-        self.assertEqual(m.pairing_state(pid), "expired")
+        self.assertEqual(m.pairing_state(pid), ("expired", None))
         with self.assertRaises(ValueError):
             m.new_pairing("../x")
         self.assertEqual(call("POST", self.pub + "/v1/pair", b"not json")[0], 401)
