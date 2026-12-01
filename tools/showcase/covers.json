@@ -1,0 +1,76 @@
+{
+ "tobu-tobu-girl": {
+  "name": "Tobu Tobu Girl",
+  "platform": "GAME BOY",
+  "colors": [
+   "#ffb36b",
+   "#ff7a45"
+  ],
+  "icon": "<svg viewBox=\"0 0 40 40\" fill=\"none\"><path d=\"M20 2l12 14h-7v10H15V16H8z\" fill=\"white\" opacity=\".95\"/><rect x=\"15\" y=\"30\" width=\"10\" height=\"3.5\" rx=\"1.75\" fill=\"white\" opacity=\".8\"/><rect x=\"15\" y=\"36\" width=\"10\" height=\"3\" rx=\"1.5\" fill=\"white\" opacity=\".55\"/></svg>"
+ },
+ "thwaite": {
+  "name": "Thwaite",
+  "platform": "NES",
+  "colors": [
+   "#6f7fb8",
+   "#2c3a66"
+  ],
+  "icon": "<svg viewBox=\"0 0 40 40\" fill=\"none\" stroke=\"white\" stroke-width=\"3.6\" stroke-linecap=\"round\"><path d=\"M20 4v8M20 28v8M4 20h8M28 20h8M8.7 8.7l5.6 5.6M25.7 25.7l5.6 5.6M8.7 31.3l5.6-5.6M25.7 14.3l5.6-5.6\"/><circle cx=\"20\" cy=\"20\" r=\"3.4\" fill=\"white\" stroke=\"none\"/></svg>"
+ },
+ "old-towers": {
+  "name": "Old Towers",
+  "platform": "MEGA DRIVE",
+  "colors": [
+   "#6aa8ff",
+   "#2f5fd0"
+  ],
+  "icon": "<svg viewBox=\"0 0 40 40\" fill=\"none\"><rect x=\"4\" y=\"14\" width=\"10\" height=\"24\" rx=\"2\" fill=\"white\" opacity=\".8\"/><path d=\"M4 14V9h2.5v2.5h2V9h2v2.5h2V9H14v5z\" fill=\"white\" opacity=\".8\"/><rect x=\"16\" y=\"6\" width=\"10\" height=\"32\" rx=\"2\" fill=\"white\"/><path d=\"M16 6V1h2.5v2.5h2V1h2v2.5h2V1H26v5z\" fill=\"white\"/><rect x=\"28\" y=\"18\" width=\"9\" height=\"20\" rx=\"2\" fill=\"white\" opacity=\".65\"/><rect x=\"19\" y=\"28\" width=\"4\" height=\"10\" rx=\"2\" fill=\"#2f5fd0\"/></svg>"
+ },
+ "ucity": {
+  "name": "µCity",
+  "platform": "GAME BOY COLOR",
+  "colors": [
+   "#a0a9b8",
+   "#5d6778"
+  ],
+  "icon": "<svg viewBox=\"0 0 40 40\" fill=\"none\"><rect x=\"2\" y=\"16\" width=\"11\" height=\"24\" rx=\"2.5\" fill=\"white\" opacity=\".8\"/><rect x=\"15\" y=\"2\" width=\"11\" height=\"38\" rx=\"2.5\" fill=\"white\"/><rect x=\"28\" y=\"10\" width=\"10\" height=\"30\" rx=\"2.5\" fill=\"white\" opacity=\".9\"/></svg>"
+ },
+ "concentration-room": {
+  "name": "Concentration Room",
+  "platform": "NES",
+  "colors": [
+   "#ff9ad5",
+   "#d65db1"
+  ],
+  "icon": "<svg viewBox=\"0 0 40 40\" fill=\"none\"><rect x=\"2\" y=\"6\" width=\"16\" height=\"22\" rx=\"4\" fill=\"white\" opacity=\".95\" transform=\"rotate(-8 10 17)\"/><rect x=\"22\" y=\"12\" width=\"16\" height=\"22\" rx=\"4\" fill=\"white\" transform=\"rotate(8 30 23)\"/><circle cx=\"30\" cy=\"23\" r=\"3.4\" fill=\"#d65db1\"/></svg>",
+  "size": 52
+ },
+ "libbet": {
+  "name": "Libbet and the Magic Floor",
+  "platform": "GAME BOY",
+  "colors": [
+   "#a7dd6f",
+   "#5aa83a"
+  ],
+  "icon": "<svg viewBox=\"0 0 40 40\" fill=\"none\"><rect x=\"0\" y=\"0\" width=\"12\" height=\"12\" rx=\"3\" fill=\"white\"/><rect x=\"14\" y=\"0\" width=\"12\" height=\"12\" rx=\"3\" fill=\"white\" opacity=\".5\"/><rect x=\"28\" y=\"0\" width=\"12\" height=\"12\" rx=\"3\" fill=\"white\"/><rect x=\"0\" y=\"14\" width=\"12\" height=\"12\" rx=\"3\" fill=\"white\" opacity=\".5\"/><rect x=\"14\" y=\"14\" width=\"12\" height=\"12\" rx=\"3\" fill=\"white\"/><rect x=\"28\" y=\"14\" width=\"12\" height=\"12\" rx=\"3\" fill=\"white\" opacity=\".5\"/><rect x=\"0\" y=\"28\" width=\"12\" height=\"12\" rx=\"3\" fill=\"white\"/><rect x=\"14\" y=\"28\" width=\"12\" height=\"12\" rx=\"3\" fill=\"white\" opacity=\".5\"/><rect x=\"28\" y=\"28\" width=\"12\" height=\"12\" rx=\"3\" fill=\"white\"/></svg>",
+  "size": 46
+ },
+ "waternet": {
+  "name": "Waternet",
+  "platform": "GAME BOY",
+  "colors": [
+   "#5ee0e6",
+   "#18a6b8"
+  ],
+  "icon": "<svg viewBox=\"0 0 40 40\" fill=\"none\"><path d=\"M20 2C20 2 7 17 7 26a13 13 0 0 0 26 0C33 17 20 2 20 2z\" fill=\"white\" opacity=\".95\"/><path d=\"M14 27a6 6 0 0 0 6 6\" stroke=\"#18a6b8\" stroke-width=\"3\" stroke-linecap=\"round\"/></svg>"
+ },
+ "2048": {
+  "name": "2048",
+  "platform": "GAME BOY",
+  "colors": [
+   "#f6c25b",
+   "#e39a2b"
+  ],
+  "icon": "<svg viewBox=\"0 0 40 40\" fill=\"none\"><rect width=\"40\" height=\"40\" rx=\"8\" fill=\"white\" opacity=\".95\"/><rect x=\"7\" y=\"7\" width=\"12\" height=\"12\" rx=\"3\" fill=\"#e39a2b\"/><rect x=\"21\" y=\"7\" width=\"12\" height=\"12\" rx=\"3\" fill=\"#e39a2b\" opacity=\".45\"/><rect x=\"7\" y=\"21\" width=\"12\" height=\"12\" rx=\"3\" fill=\"#e39a2b\" opacity=\".45\"/><rect x=\"21\" y=\"21\" width=\"12\" height=\"12\" rx=\"3\" fill=\"#e39a2b\" opacity=\".75\"/></svg>"
+ }
+}

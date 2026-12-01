@@ -25,6 +25,7 @@ by cable (`docs/CRDROID.md`). Why it is built this way: `docs/DECISIONS.md`.
 | `tools/push.ps1` | Sends game and app packages and the console's config.json to the console |
 | `tools/fetch-libs.ps1` | Downloads the libraries the shell builds with (LibretroDroid) |
 | `tools/boot/`     | Draws maOS's start-up screens (splash, boot animation)       |
+| `tools/showcase/capture.py` | Captures maOS's real screens for the showcase (the console in 3D), with a stand-in console; `covers.json`: its box art |
 | `tools/magisk-grant/` | Once per rooted phone: lets maOS use root, even after a reinstall |
 | `docs/REBUILD.md` | Rebuild a console from a bare phone, step by step            |
 | `docs/DECISIONS.md` | Why maOS is the way it is: every decision, newest first     |
