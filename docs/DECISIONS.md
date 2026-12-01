@@ -20,6 +20,20 @@ so servers on 8 kept the older code.
 **Why:** the owner added the family console a second time (as
 `maos-redmi-note-7`, next to `maos-1`). They kept `maos-redmi-note-7` and
 removed `maos-1`'s key (its saves stay on the server).
+## 2026-12-01 — The signing key in the repository's secrets; the domain stays in history
+
+**Decided:** the owner put maOS's signing key in the repository's secrets
+(`MAOS_KEYSTORE_B64`, `MAOS_KEYSTORE_PASSWORD`, set from the PC without
+showing them): `release.yml` published `shell-v0.4.58`, and its certificate
+(SHA-256 `55720e0c…e501`) is the same as `shell-v0.4.57`'s, signed on the
+PC, so consoles accept it; the family console installed it. Whoever controls
+the owner's GitHub account can now publish an update consoles accept.
+The family server's domain, written in an entry of this morning while the
+repository was private, stays in the public history (removed from the
+files since): rewriting the history would break every copy and open pull
+request, and the domain alone opens nothing (one key per console, one-time
+QR codes for the admin page).
+**Why:** the owner's choices, to publish without the PC.
 
 ## 2026-12-01 — Releases without a PC
 
