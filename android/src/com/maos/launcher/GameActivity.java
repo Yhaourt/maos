@@ -174,8 +174,8 @@ public class GameActivity extends Activity implements LifecycleOwner {
         data.setSavesDirectory(srm.getParentFile().getAbsolutePath());
         // Low-latency sound, except for the DS: a heavier game, a bigger buffer
         // smooths the sound when a frame comes late.
-        data.setPreferLowLatencyAudio(!"melonds".equals(core));
-        if ("melonds".equals(core)) {
+        data.setPreferLowLatencyAudio(!core.startsWith("melonds"));
+        if (core.startsWith("melonds")) {          // melonds, melondsds (melonDS DS)
             // The DS: its two screens one above the other in the middle (the
             // controls stay on the sides), the lower one touched with a finger,
             // started straight into the game (no DS BIOS or firmware needed).

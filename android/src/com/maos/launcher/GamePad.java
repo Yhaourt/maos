@@ -70,7 +70,7 @@ final class GamePad extends View {
     GamePad(Context ctx, String core, Listener listener) {
         super(ctx);
         this.listener = listener;
-        touchThrough = "melonds".equals(core);
+        touchThrough = core != null && core.startsWith("melonds");
         shoulders = touchThrough
                 ? new Button[] { new Button("L", KeyEvent.KEYCODE_BUTTON_L1), new Button("R", KeyEvent.KEYCODE_BUTTON_R1) }
                 : new Button[0];
