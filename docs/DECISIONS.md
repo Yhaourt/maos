@@ -4,6 +4,28 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-12-01 — A console links itself by reading the server's QR code
+
+**Decided** (shell 0.4.58, server version 8): the server's web page
+(Consoles › Ajouter une console, or "Relier à nouveau") and `maos-server
+pair <console>` show a QR code of `https://<server>/pair#<code>`: a
+one-time code, 10 minutes, stored hashed (`pairing.json`). On the console,
+Paramètres › Serveur › "Relier avec un QR code" opens `ScanActivity` (the
+camera full screen, back or front with Y, B cancels; ZXing core 3.5.3,
+Apache-2.0, in `tools/fetch-libs.ps1`), which reads it; `Backup.pairAsync`
+trades the code for the console's key (`POST /v1/pair`, no key needed,
+sign-in tries limited like the page's) and links as by cable. A name
+already known gets a new key, its saves stay. The page waits and says when
+the console is linked. A device owner maOS gives itself the camera
+permission (`Owner.prepare`).
+**Why:** the owner asked to link a console without a computer. The key
+still never shows on any screen (only a code that works once); linking by
+cable stays.
+**Replaces:** "linking by cable only" (2026-11-30, server CLI).
+**Not tested yet** on the console (no Windows here to build and install the
+APK): the CI compiles it; the camera, the decoding and the pairing round
+trip need a try on the Redmi.
+
 ## 2026-12-01 — Automatic checks (CI) and the server's tests
 
 **Decided:** `.github/workflows/ci.yml` runs on every pull request and on

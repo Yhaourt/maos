@@ -14,6 +14,7 @@ and a web server in front (Caddy, see server/README.md) gives it HTTPS.
     maos-server.py check [--notify]  health checks (exit code 1 if one fails); --notify: alert on change
     maos-server.py notify [<url>|test|off]   where alerts go (ntfy or any address taking a POST)
     maos-server.py admin-link [--url https://...]   a one-time link (QR code) to the web page, for a phone
+    maos-server.py pair <console> [--url ...]       a QR code the console scans to link itself (no cable)
     maos-server.py admin-web [on|off|<id>]   the web page: on, off, sign a device out; none: show
     maos-server.py saves <console>   its saves, and those deleted on it
     maos-server.py undelete <console> <when>/<profile>/<file>   put a deleted save back
@@ -38,9 +39,11 @@ Data (MAOS_DATA, default /var/lib/maos-server):
     consoles/<console>/seen.json     {"seen": last call, "upload": last save received} (ISO, with offset)
     notify.json, check-state.json    where alerts go; the problems the last alert told
     admin.json                       the web page: on/off, one-time links and sessions (hashed)
+    pairing.json                     consoles' pairing codes (hashed, 10 minutes, once)
     library/<id>.mgame, <id>.mapp     the family's games and apps (docs/PACKAGES.md), for every console
 
 API, every call with "Authorization: Bearer <key>":
+    POST   /v1/pair  (no key)              body {"code"}: a pairing code (QR) -> {"console", "key"}
     GET    /v1/hello                       {"console": name}
     GET    /v1/saves                       {"files": [{"path", "size", "mtime"}]}
     GET    /v1/saves/<profile>/<file>      the file
@@ -966,6 +969,98 @@ class AdminHandler(Handler):
                 os.remove(tmp)
 
 
+# -------------------------------------------------------------- Pairing ----
+# A console linked by its camera, without a cable (Paramètres › Serveur ›
+# "Relier avec un QR code"): the owner asks for a code (the web page's
+# "Ajouter une console", or maos-server pair <console>), shown as a QR code
+# of https://<server>/pair#<code>, valid 10 minutes, once. The console reads
+# it and trades the code for its key (POST /v1/pair): the key itself is
+# never shown anywhere. A name already known gets a new key (its saves stay).
+
+PAIR_MINUTES = 10
+
+
+def pair_file():
+    return os.path.join(DATA, "pairing.json")
+
+
+def read_pairings():
+    try:
+        with open(pair_file(), encoding="utf-8") as f:
+            pairs = json.load(f)
+        return pairs if isinstance(pairs, list) else []
+    except (OSError, ValueError):
+        return []
+
+
+def write_pairings(pairs):
+    write_atomic(pair_file(), json.dumps(pairs, indent=2).encode("utf-8"))
+    os.chmod(pair_file(), 0o600)
+
+
+def new_pairing(name):
+    """(pairing id, code) for a console to link by QR code."""
+    if not CONSOLE.match(name or ""):
+        raise ValueError("A console name: lowercase letters, digits and -, like salon or console-lea.")
+    code = secrets.token_urlsafe(16)
+    pid = secrets.token_hex(4)
+    with lock:
+        now = time.time()
+        pairs = [p for p in read_pairings() if p.get("expires", 0) > now - 86400]
+        pairs.append({"id": pid, "hash": key_hash(code), "console": name, "expires": now + PAIR_MINUTES * 60, "done": False})
+        write_pairings(pairs)
+    return pid, code
+
+
+def pairing_state(pid):
+    """"waiting", "done" or "expired" (also for an unknown id)."""
+    p = next((p for p in read_pairings() if p.get("id") == pid), None)
+    if not p:
+        return "expired"
+    return "done" if p.get("done") else "waiting" if p.get("expires", 0) > time.time() else "expired"
+
+
+def redeem_pairing(code):
+    """(console, key) for a valid code (used up), else None."""
+    wanted, now = key_hash(code or ""), time.time()
+    with lock:
+        pairs = read_pairings()
+        p = next((p for p in pairs if not p.get("done") and p.get("expires", 0) > now
+                  and hmac.compare_digest(p.get("hash", ""), wanted)), None)
+        if not p:
+            return None
+        key = secrets.token_urlsafe(32)
+        consoles = read_consoles()
+        added = consoles.get(p["console"], {}).get("added") or datetime.datetime.now().isoformat(timespec="seconds")
+        consoles[p["console"]] = {"key": key_hash(key), "added": added}
+        write_consoles(consoles)
+        p["done"], p["hash"] = True, ""
+        write_pairings(pairs)
+    return p["console"], key
+
+
+def pairing_link(base, code):
+    return base.rstrip("/") + "/pair#" + code
+
+
+def qr_svg(text):
+    """The QR code of text as SVG (qrencode, installed by install.sh), or None."""
+    if not shutil.which("qrencode"):
+        return None
+    import subprocess
+    try:
+        r = subprocess.run(["qrencode", "-t", "SVG", "-m", "2", "-o", "-", text], capture_output=True, timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return r.stdout.decode("utf-8") if r.returncode == 0 and r.stdout.startswith(b"<?xml") else None
+
+
+PAIR_PAGE = """<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>maOS Serveur</title><body style="font-family:system-ui,sans-serif;background:#f4f5f8;color:#1d2028;text-align:center;padding:15vh 24px">
+<h1 style="font-size:24px">Ce code est pour une console maOS</h1>
+<p style="color:#6b7080;max-width:420px;margin:0 auto">Sur la console : Paramètres › Serveur › Relier avec un QR code, puis montrez-lui ce code.</p></body>"""
+
+
 # ------------------------------------------------------------ Web admin ----
 # The owner's page in a browser, a phone's above all: https://<server>/admin,
 # through Caddy like the consoles' API. Off until "maos-server admin-link",
@@ -1141,13 +1236,29 @@ class PublicHandler(AdminHandler):
         return path if path == "/admin" or path.startswith("/admin/") else None
 
     def do_GET(self):
+        if self.path.split("?", 1)[0] in ("/pair", "/pair/"):
+            return self.static(PAIR_PAGE.encode("utf-8"), "text/html; charset=utf-8")
         return self.web("GET") if self.web_path() else Handler.do_GET(self)
 
     def do_HEAD(self):
         return self.do_GET()
 
     def do_POST(self):
+        if self.path.split("?", 1)[0] == "/v1/pair":
+            return self.pair()
         return self.web("POST") if self.web_path() else self.fail(404, "not found")
+
+    def pair(self):
+        """A console trades a pairing code (its QR code) for its key."""
+        if self.blocked():
+            return self.fail(429, "too many tries: wait 10 minutes")
+        args = self.json_body() or {}
+        got = redeem_pairing(str(args.get("code", "")))
+        if not got:
+            self.refused()
+            return self.fail(401, "code used or expired: make a new one")
+        note_seen(got[0])
+        return self.reply(200, {"console": got[0], "key": got[1]})
 
     def do_PUT(self):
         return self.web("PUT") if self.web_path() else Handler.do_PUT(self)
@@ -1301,8 +1412,20 @@ class PublicHandler(AdminHandler):
                     os.remove(notify_file())
                 return self.reply(200, {"ok": True})
             return self.fail(400, "action: ntfy, test or off")
+        if method == "POST" and p == ["api", "pair"]:
+            base = site_base()
+            if not base:
+                return self.fail(409, "the server's address is unknown: sudo maos-server admin-link --url https://...")
+            try:
+                pid, code = new_pairing(str((self.json_body() or {}).get("name", "")))
+            except ValueError as e:
+                return self.fail(400, str(e))
+            link = pairing_link(base, code)
+            return self.reply(200, {"id": pid, "url": link, "svg": qr_svg(link), "minutes": PAIR_MINUTES})
+        if method == "GET" and len(p) == 3 and p[:2] == ["api", "pair"]:
+            return self.reply(200, {"state": pairing_state(p[2])})
         if method == "POST" and p == ["api", "consoles"]:
-            return self.fail(403, "a console is linked by cable (its key never shows on a screen)")
+            return self.fail(403, "a console is linked by its QR code (its key never shows on a screen)")
         # The rest: the owner API's own routes.
         return getattr(AdminHandler, "do_" + method)(self)
 
@@ -1850,6 +1973,25 @@ def cmd_admin_link(args):
         print("(For a QR code: sudo apt install qrencode)")
 
 
+def cmd_pair(args):
+    base = (args.url or site_base() or "").rstrip("/")
+    if not re.match(r"^https?://[^/\s]+$", base):
+        sys.exit("The server's https address? maos-server pair <console> --url https://saves.example.org")
+    try:
+        _, code = new_pairing(args.console)
+    except ValueError as e:
+        sys.exit(str(e))
+    link = pairing_link(base, code)
+    import subprocess
+    if shutil.which("qrencode"):
+        subprocess.run(["qrencode", "-t", "ANSIUTF8", "-m", "2", link])
+    print("On the console: Paramètres › Serveur › Relier avec un QR code, then show it this (%d minutes, once)."
+          % PAIR_MINUTES)
+    print(link)
+    if not shutil.which("qrencode"):
+        print("(For a QR code: sudo apt install qrencode)")
+
+
 def cmd_admin_web(args):
     if args.what in ("on", "off"):
         with lock:
@@ -1900,6 +2042,10 @@ def main():
     ck = sub.add_parser("check", help="health checks (exit code 1 if one fails)")
     ck.add_argument("--notify", action="store_true", help="alert (maos-server notify) when the problems change")
     ck.set_defaults(fn=cmd_check)
+    pa = sub.add_parser("pair", help="a QR code a console scans to link itself (no cable); a known name gets a new key")
+    pa.add_argument("console")
+    pa.add_argument("--url", help="the server's https address, when Caddy's cannot be read")
+    pa.set_defaults(fn=cmd_pair)
     al = sub.add_parser("admin-link", help="a one-time link (QR code) that signs a phone into the web page")
     al.add_argument("--url", help="the server's https address, when Caddy's cannot be read")
     al.set_defaults(fn=cmd_admin_link)
@@ -2139,6 +2285,7 @@ async function showState() {
 
 async function showConsoles() {
   if (view && view.console) return showConsole(view.console);
+  if (view && view.pair) return showPair(view.pair);
   wait();
   let list;
   try { list = await api("GET", "consoles"); } catch (e) { return; }
@@ -2147,8 +2294,57 @@ async function showConsoles() {
     '<div class="row tap" data-c="' + esc(c.name) + '"><div class="main"><div class="t">' + esc(c.name) + (c.linked ? '' : ' <span style="color:var(--text-3)">(retirée)</span>') + '</div>' +
     '<div class="s' + (c.linked && old(c.seen, 7) ? ' bad' : '') + '">Vu ' + when(c.seen) + ' · ' + c.saves + ' sauvegarde' + (c.saves > 1 ? 's' : '') + '</div></div><span class="chev">›</span></div>').join("")
     : '<div class="empty">Aucune console reliée</div>') + '</div>' +
-    '<p class="muted">Relier une console : elle se branche en USB à un ordinateur (ou au serveur), voir <code>server/README.md</code>.</p>');
+    '<div style="margin-top:16px"><button class="primary wide" id="add-console">Ajouter une console</button></div>' +
+    '<p class="muted">La console lit un QR code avec sa caméra : rien à brancher.</p>');
   app.querySelectorAll("[data-c]").forEach(el => el.onclick = () => { view = { console: el.dataset.c }; showConsole(el.dataset.c); });
+  document.getElementById("add-console").onclick = () => askName();
+}
+
+// A new console: its name, then its QR code.
+function askName() {
+  shell('<button class="back" id="back">‹ Consoles</button><h2>Ajouter une console</h2><div class="card block">' +
+    '<p>Son nom, en minuscules, sans espace : <b>salon</b>, <b>chambre-lea</b>…</p>' +
+    '<input id="name" autocomplete="off" autocapitalize="none" spellcheck="false" style="width:100%;height:48px;border-radius:14px;border:1px solid var(--line);padding:0 14px;font:inherit;margin-bottom:12px">' +
+    '<p id="name-error" class="s" style="color:var(--danger-text)" hidden></p>' +
+    '<button class="primary wide" id="go">Afficher son QR code</button></div>');
+  document.getElementById("back").onclick = () => { view = null; showConsoles(); };
+  const input = document.getElementById("name");
+  input.focus();
+  document.getElementById("go").onclick = () => {
+    const name = input.value.trim().toLowerCase().replace(/\s+/g, "-");
+    if (!/^[a-z0-9][a-z0-9-]{0,31}$/.test(name)) {
+      const e = document.getElementById("name-error"); e.hidden = false;
+      e.textContent = "Des lettres sans accent, des chiffres et des tirets seulement.";
+      return;
+    }
+    showPair(name);
+  };
+}
+
+// The QR code a console scans (Paramètres › Serveur › Relier avec un QR code); waits for it.
+async function showPair(name) {
+  wait();
+  let r;
+  try { r = await api("POST", "pair", { name }); } catch (e) { toast(e.message, true); view = null; return showConsoles(); }
+  view = { pair: name };
+  const qr = r.svg ? '<img alt="QR code" style="width:100%;max-width:300px;display:block;margin:8px auto 16px;image-rendering:pixelated" src="data:image/svg+xml;base64,' +
+    btoa(unescape(encodeURIComponent(r.svg))) + '">' : '<p><code>' + esc(r.url) + '</code></p><p>(Pour un QR code : <code>sudo apt install qrencode</code> sur le serveur.)</p>';
+  shell('<button class="back" id="back">‹ Consoles</button><h2>Relier « ' + esc(name) + ' »</h2><div class="card block" style="text-align:center">' + qr +
+    '<ol style="text-align:left"><li>Sur la console, avec le profil admin : <b>Paramètres › Serveur</b>.</li>' +
+    '<li>Touchez <b>Relier avec un QR code</b>, puis montrez-lui ce code.</li></ol>' +
+    '<p id="pair-state"><b>En attente de la console…</b> (valable ' + r.minutes + ' minutes, une seule fois)</p></div>');
+  document.getElementById("back").onclick = () => { view = null; showConsoles(); };
+  const poll = async () => {
+    if (tab !== "consoles" || !view || view.pair !== name) return;
+    let st = "waiting";
+    try { st = (await api("GET", "pair/" + enc(r.id))).state; } catch (e) { /* retry */ }
+    const el = document.getElementById("pair-state");
+    if (!el) return;
+    if (st === "done") { toast("« " + name + " » est reliée."); view = { console: name }; return showConsole(name); }
+    if (st === "expired") { el.innerHTML = 'Le code a expiré. <button class="small" id="again">Nouveau code</button>'; document.getElementById("again").onclick = () => showPair(name); return; }
+    setTimeout(poll, 2500);
+  };
+  setTimeout(poll, 2500);
 }
 
 async function showConsole(name) {
@@ -2173,9 +2369,11 @@ async function showConsole(name) {
     return '<div class="row"><div class="main"><div class="t">' + esc(d[0]) + '</div><div class="s">' + esc(profileName(files.profiles, s.profile)) + ' · supprimée ' + stamp(s.deleted) + '</div></div>' +
       '<button class="small" data-undelete="' + esc(s.path) + '">Remettre</button></div>';
   }).join("") + '</div><p class="muted">Remise, une sauvegarde revient sur la console avec Paramètres › Serveur › Récupérer.</p>';
-  if (c.linked) html += '<div style="margin-top:24px"><button class="danger wide" id="remove">Retirer cette console</button></div>';
+  html += '<div style="margin-top:24px" class="btns"><button class="wide" id="relink">Relier à nouveau (QR code)</button>' +
+    (c.linked ? '<button class="danger wide" id="remove">Retirer cette console</button>' : '') + '</div>';
   shell(html);
   document.getElementById("back").onclick = () => { view = null; showConsoles(); };
+  document.getElementById("relink").onclick = () => showPair(name);
   app.querySelectorAll("[data-undelete]").forEach(b => b.onclick = async () => {
     b.disabled = true;
     try { await api("POST", "consoles/" + enc(name) + "/undelete", { path: b.dataset.undelete }); toast("Remise sur le serveur."); }

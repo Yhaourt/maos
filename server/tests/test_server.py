@@ -477,6 +477,65 @@ class WebPageTest(ServerCase):
         self.assertIn("Les consoles peuvent joindre le service", [r["fr"][0] for r in results])
 
 
+# ---------------------------------------------------------------- Pairing ----
+
+class PairingTest(ServerCase):
+    def pair(self, code):
+        return call("POST", self.pub + "/v1/pair", {"code": code})
+
+    def test_code_gives_a_key_once(self):
+        pid, code = m.new_pairing("salon")
+        self.assertEqual(m.pairing_state(pid), "waiting")
+        status, _, body = self.pair(code)
+        self.assertEqual(status, 200)
+        got = json.loads(body)
+        self.assertEqual(got["console"], "salon")
+        self.assertEqual(self.v1("GET", "hello", got["key"])[0], 200)
+        self.assertEqual(m.pairing_state(pid), "done")
+        self.assertEqual(self.pair(code)[0], 401)                        # once
+        with open(m.pair_file()) as f:
+            self.assertNotIn(code, f.read())
+
+    def test_known_name_gets_a_new_key_saves_stay(self):
+        old = self.console("salon")
+        self.put_save(old, "leo/zelda.srm", b"one")
+        _, code = m.new_pairing("salon")
+        new = json.loads(self.pair(code)[2])["key"]
+        self.assertEqual(self.v1("GET", "hello", old)[0], 401)
+        self.assertEqual(self.v1("GET", "saves/leo/zelda.srm", new)[2], b"one")
+
+    def test_expired_and_bad_codes(self):
+        pid, code = m.new_pairing("salon")
+        pairs = m.read_pairings()
+        pairs[0]["expires"] = time.time() - 1
+        m.write_pairings(pairs)
+        self.assertEqual(self.pair(code)[0], 401)
+        self.assertEqual(m.pairing_state(pid), "expired")
+        with self.assertRaises(ValueError):
+            m.new_pairing("../x")
+        self.assertEqual(call("POST", self.pub + "/v1/pair", b"not json")[0], 401)
+
+    def test_tries_limited(self):
+        for i in range(10):
+            self.pair("bad%d" % i)
+        _, code = m.new_pairing("salon")
+        self.assertEqual(self.pair(code)[0], 429)
+
+    def test_from_the_web_page(self):
+        c = self.sign_in()
+        status, _, body = self.web("POST", "pair", {"name": "chambre"}, cookie=c)
+        self.assertEqual(status, 200, body)
+        r = json.loads(body)
+        self.assertTrue(r["url"].startswith(self.pub + "/pair#"))
+        if shutil.which("qrencode"):
+            self.assertIn("<svg", r["svg"])
+        self.assertEqual(json.loads(self.web("GET", "pair/" + r["id"], cookie=c, change=False)[2])["state"], "waiting")
+        self.pair(r["url"].split("#", 1)[1])
+        self.assertEqual(json.loads(self.web("GET", "pair/" + r["id"], cookie=c, change=False)[2])["state"], "done")
+        self.assertEqual(self.web("POST", "pair", {"name": "Bad Name"}, cookie=c)[0], 400)
+        self.assertEqual(call("GET", self.pub + "/pair")[0], 200)          # a phone that opened the link
+
+
 # ------------------------------------------------------------- HTTP bytes ----
 
 class ConnectionTest(ServerCase):
@@ -635,6 +694,12 @@ class CliTest(unittest.TestCase):
                            env=dict(os.environ, MAOS_DATA=self.data))
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(sorted(os.listdir(os.path.join(self.data, "library"))), ["petit-jeu.mgame"])
+
+    def test_pair(self):
+        r = self.run_cli("pair", "salon", "--url", "https://saves.example.org")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("https://saves.example.org/pair#", r.stdout)
+        self.assertNotEqual(self.run_cli("pair", "Bad Name", "--url", "https://x.org").returncode, 0)
 
     def test_admin_link_needs_an_address(self):
         self.assertNotEqual(self.run_cli("admin-link").returncode, 0)

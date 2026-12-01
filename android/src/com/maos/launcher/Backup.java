@@ -27,11 +27,14 @@ import org.json.JSONObject;
  * when the console is linked to one. Optional: without a server nothing
  * happens and saves stay on the console only.
  *
- * Linked by cable from a PC (tools/link-server.ps1), never from the screen:
+ * Linked by its camera (ScanActivity reads the server's QR code, a one-time
+ * code that pairAsync trades for the key: POST /v1/pair), or by cable
+ * (tools/link-server.sh or .ps1):
  *   adb shell am start -n com.maos.launcher/.MainActivity
  *       --es maos_server_url https://... --es maos_server_key <key>
  *   adb shell am start -n com.maos.launcher/.MainActivity --ez maos_server_forget true
- * The key stays in maOS's private settings; the interface never sees it.
+ * The key is never shown and stays in maOS's private settings; the interface
+ * never sees it.
  *
  * Backup: every save file of every profile (saves/<profile>/, top level)
  * that the server does not have, or has older, is sent; after each game,
@@ -81,6 +84,59 @@ final class Backup {
                 .remove("serverConsole").remove("serverLast").apply();
         error = "";
         backupAsync();
+    }
+
+    /** The code of the server's QR code (ScanActivity) traded for this console's
+     *  key; then linked as by cable. Says how it went as maosServerEvent with
+     *  "paired" (the console's name) or "pairError" ("expired", "wait", "network"). */
+    void pairAsync(String url, String code) {
+        worker.execute(() -> {
+            try {
+                byte[] body = new JSONObject().put("code", code).toString().getBytes(StandardCharsets.UTF_8);
+                JSONObject got = new JSONObject(new String(post(url + "/v1/pair", body), StandardCharsets.UTF_8));
+                link(url, got.getString("key"));
+                emitPair("paired", got.optString("console"));
+            } catch (HttpError e) {
+                emitPair("pairError", e.code == 401 ? "expired" : e.code == 429 ? "wait" : "network");
+            } catch (Exception e) {
+                Log.w("maOS", "server: pairing: " + e);
+                emitPair("pairError", "network");
+            }
+        });
+    }
+
+    private void emitPair(String field, String value) {
+        try {
+            JSONObject o = new JSONObject(state());
+            o.put(field, value);
+            listener.onEvent(o.toString());
+        } catch (Exception ignored) { /* nothing to tell */ }
+    }
+
+    /** A POST without the console's key (it has none yet): the pairing. */
+    private static byte[] post(String url, byte[] body) throws Exception {
+        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+        try {
+            c.setConnectTimeout(15000);
+            c.setReadTimeout(30000);
+            c.setRequestMethod("POST");
+            c.setRequestProperty("Content-Type", "application/json");
+            c.setDoOutput(true);
+            c.setFixedLengthStreamingMode(body.length);
+            try (OutputStream out = c.getOutputStream()) {
+                out.write(body);
+            }
+            int code = c.getResponseCode();
+            if (code / 100 != 2) throw new HttpError(code);
+            ByteArrayOutputStream buf = new ByteArrayOutputStream();
+            try (InputStream in = c.getInputStream()) {
+                byte[] b = new byte[4096];
+                for (int n; (n = in.read(b)) > 0; ) buf.write(b, 0, n);
+            }
+            return buf.toByteArray();
+        } finally {
+            c.disconnect();
+        }
     }
 
     void forget() {

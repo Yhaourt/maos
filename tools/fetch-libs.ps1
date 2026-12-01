@@ -6,6 +6,7 @@
 #   LibretroDroid (GPL-3.0): the libretro emulators inside maOS (see
 #   docs/DECISIONS.md, "Emulators built into maOS"), and what it needs:
 #   Kotlin's standard library, Kotlin coroutines, AndroidX Lifecycle.
+#   ZXing core (Apache-2.0): reads the server's QR code (ScanActivity).
 #
 #   powershell -ExecutionPolicy Bypass -File tools/fetch-libs.ps1
 
@@ -29,6 +30,7 @@ $files = [ordered]@{
   'core-common-2.1.0.jar'                = "$G/androidx/arch/core/core-common/2.1.0/core-common-2.1.0.jar"
   'core-runtime-2.1.0.aar'               = "$G/androidx/arch/core/core-runtime/2.1.0/core-runtime-2.1.0.aar"
   'annotation-1.1.0.jar'                 = "$G/androidx/annotation/annotation/1.1.0/annotation-1.1.0.jar"
+  'zxing-core-3.5.3.jar'                 = "$M/com/google/zxing/core/3.5.3/core-3.5.3.jar"
 }
 
 $known = @{}

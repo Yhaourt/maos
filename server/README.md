@@ -71,6 +71,23 @@ sudo maos-server update --force   # even if not newer
 
 Nothing else changes: data, keys and Caddy stay.
 
+## Link a console with its camera (no cable)
+
+On the server's web page: **Consoles › Ajouter une console**, give it a name
+(`salon`); a QR code shows. On the console, with the admin profile:
+**Paramètres › Serveur › Relier avec un QR code › Scanner**, and show it the
+code. The console trades the code for its key: nothing to type, and the key
+is never shown anywhere. The code works once, for 10 minutes. Without the
+page, on the server:
+
+```sh
+sudo maos-server pair salon          # the QR code in the terminal
+```
+
+A name already known gets a new key (its saves stay): "Relier à nouveau" on
+the console's page. Needs shell 0.4.58+ on the console; the cable ways below
+still work.
+
 ## Without Windows: the commands
 
 On the server (over SSH from Linux, macOS, or any computer):
