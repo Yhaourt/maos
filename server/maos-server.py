@@ -10,10 +10,17 @@ and a web server in front (Caddy, see server/README.md) gives it HTTPS.
     maos-server.py add <console>     new console: prints its key (shown once)
     maos-server.py remove <console>  the console's key stops working (its saves stay)
     maos-server.py list              known consoles
+    maos-server.py saves <console>   its saves, and those deleted on it
+    maos-server.py undelete <console> <when>/<profile>/<file>   put a deleted save back
+    maos-server.py library list      the family's games and apps
+    maos-server.py library add <file> [--id --name --title --cover]
+                                     a package, or a bare game file wrapped into a .mgame
+    maos-server.py library remove <id>.mgame|.mapp
     maos-server.py serve [--host 127.0.0.1] [--port 8787] [--admin-port 8788]
 
 The owner's API (--admin-port, this machine only) is used by the PC app
-"maOS Serveur" (tools/server-app), through SSH.
+"maOS Serveur" (tools/server-app), through SSH. Everything it does can also
+be done over SSH with the commands above, from any computer.
 
 Data (MAOS_DATA, default /var/lib/maos-server):
     consoles.json                    {"<console>": {"key": sha256 of the key, "added": ...}}
@@ -53,7 +60,7 @@ import zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import unquote
 
-VERSION = 4                        # the PC app offers an update when its copy is newer
+VERSION = 5                        # the PC app offers an update when its copy is newer
 DATA = os.environ.get("MAOS_DATA", "/var/lib/maos-server")
 MAX_SAVE = 32 * 1024 * 1024        # a save state is a few MB at most
 MAX_PROFILES = 256 * 1024
@@ -189,6 +196,206 @@ def library_file(file):
         return None
     path = os.path.join(library_dir(), file)
     return path if os.path.isfile(path) else None
+
+
+def library_add(tmp, file):
+    """A package file (any path) joins the library under its name, checked first."""
+    item = read_package(tmp, file)
+    os.makedirs(library_dir(), exist_ok=True)
+    dest = os.path.join(library_dir(), file)
+    if os.path.dirname(os.path.abspath(tmp)) == os.path.abspath(library_dir()):
+        os.replace(tmp, dest)
+    else:
+        shutil.copyfile(tmp, dest + ".part")
+        os.replace(dest + ".part", dest)
+    item["size"] = os.path.getsize(dest)
+    return item
+
+
+def library_remove(file):
+    """A package leaves the library, kept aside in library-removed/."""
+    path = library_file(file)
+    if not path:
+        raise ValueError("no such package: " + str(file))
+    gone = os.path.join(DATA, "library-removed", stamp(), file)
+    os.makedirs(os.path.dirname(gone), exist_ok=True)
+    os.replace(path, gone)
+
+
+# --------------------------------------------------------------- Packing ----
+# A bare game file becomes a game package (.mgame, docs/PACKAGES.md), the
+# same way as tools/pack-game.ps1: recognised by its CRC32 in the libretro
+# database's No-Intro list (its exact title), year and players from the same
+# database, box art, title screen and screenshot from libretro-thumbnails.
+# The database lists are cached in DATA/cache. Without network, the game
+# goes without (its name from the file).
+
+PLATFORMS = {
+    ".nes": ("nes", "Nintendo - Nintendo Entertainment System"),
+    ".gb": ("gb", "Nintendo - Game Boy"),
+    ".gbc": ("gbc", "Nintendo - Game Boy Color"),
+    ".md": ("md", "Sega - Mega Drive - Genesis"),
+    ".gen": ("md", "Sega - Mega Drive - Genesis"),
+    ".bin": ("md", "Sega - Mega Drive - Genesis"),
+    ".sms": ("sms", "Sega - Master System - Mark III"),
+    ".gg": ("gg", "Sega - Game Gear"),
+    ".nds": ("nds", "Nintendo - Nintendo DS"),
+}
+DATABASE = os.environ.get("MAOS_DATABASE", "https://raw.githubusercontent.com/libretro/libretro-database/master/metadat")
+THUMBNAILS = os.environ.get("MAOS_THUMBNAILS", "https://raw.githubusercontent.com/libretro-thumbnails")
+MAX_ROM = 512 * 1024 * 1024
+
+
+def fetch(url, timeout=30):
+    """The bytes at url, or None (no network, not found)."""
+    import urllib.request
+    import urllib.error
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "maos-server/%d" % VERSION})
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return r.read()
+    except (urllib.error.URLError, OSError, ValueError):
+        return None
+
+
+def database(kind, system, log):
+    """A libretro .dat list (no-intro, releaseyear, maxusers), cached; '' without network."""
+    from urllib.parse import quote
+    cache = os.path.join(DATA, "cache")
+    path = os.path.join(cache, "%s - %s.dat" % (kind, system))
+    if not os.path.isfile(path):
+        log("  downloading the database: %s (%s)" % (kind, system))
+        data = fetch("%s/%s/%s" % (DATABASE, kind, quote(system + ".dat")), timeout=120)
+        if data is None:
+            log("  database unreachable: %s" % kind)
+            return ""
+        os.makedirs(cache, exist_ok=True)
+        write_atomic(path, data)
+    with open(path, encoding="utf-8", errors="replace") as f:
+        return f.read()
+
+
+def dat_block(text, crcs):
+    """The 'game ( ... )' block holding one of the checksums, up to it."""
+    low = text.lower()
+    for crc in crcs:
+        at = low.find("crc " + crc.lower())
+        if at >= 0:
+            start = text.rfind("game (", 0, at)
+            return text[start:at] if start >= 0 else None
+    return None
+
+
+def dat_blocks_by_title(text, base):
+    """The blocks of the same game in its other versions: same title, any region."""
+    out, low, needle, at = [], text.lower(), ('"' + base + " (").lower(), 0
+    while base:
+        at = low.find(needle, at)
+        if at < 0:
+            break
+        start = text.rfind("game (", 0, at)
+        end = text.find("\n)", at)
+        end = len(text) if end < 0 else end
+        out.append(text[max(start, 0):end])
+        at = end
+    return out
+
+
+def dat_field(block, field):
+    if not block:
+        return None
+    m = re.search(r'(?m)^\s*' + field + r'\s+(?:"([^"]*)"|(\S+))', block)
+    return None if not m else (m.group(1) if m.group(1) is not None else m.group(2))
+
+
+def wrap_rom(data, filename, pid=None, name=None, title=None, cover=None, log=print):
+    """A bare game (or a zip holding one) as a .mgame: (file name, package bytes, game.json)."""
+    import io
+    import zlib
+    from urllib.parse import quote
+    if filename.lower().endswith(".zip"):
+        try:
+            with zipfile.ZipFile(io.BytesIO(data)) as z:
+                games = [n for n in z.namelist() if os.path.splitext(n)[1].lower() in PLATFORMS]
+                if len(games) != 1:
+                    raise ValueError("the zip must hold exactly one game file (found %d)" % len(games))
+                filename, data = os.path.basename(games[0]), z.read(games[0])
+        except zipfile.BadZipFile:
+            raise ValueError("not a zip")
+    ext = os.path.splitext(filename)[1].lower()
+    if ext not in PLATFORMS:
+        raise ValueError("%s: not a game file maOS knows (%s)" % (filename, " ".join(sorted(PLATFORMS))))
+    if not data or len(data) > MAX_ROM:
+        raise ValueError("empty, or too big (512 MB at most)")
+    platform, system = PLATFORMS[ext]
+    if ext in (".gen", ".bin"):
+        ext = ".md"
+    pid = pid or re.sub(r"[^a-z0-9]+", "-", os.path.splitext(filename)[0].lower()).strip("-")
+    if not re.match(r"^[a-z0-9][a-z0-9-]{0,63}$", pid or ""):
+        raise ValueError("the id must be lowercase letters, digits and dashes (got '%s')" % pid)
+
+    crcs = ["%08X" % (zlib.crc32(data) & 0xFFFFFFFF)]
+    if ext == ".nes" and len(data) > 16 and data[:3] == b"NES":   # the 16-byte header the database may leave out
+        crcs.append("%08X" % (zlib.crc32(data[16:]) & 0xFFFFFFFF))
+    log("Looking for the game (CRC32 %s)" % " / ".join(crcs))
+    db_title = dat_field(dat_block(database("no-intro", system, log), crcs), "name")
+    if db_title:
+        log("  recognised: " + db_title)
+    elif title:
+        db_title = title
+        log("  not recognised; using the title given: " + title)
+    else:
+        log("  not recognised (give --title for the pictures, --name for the name)")
+    base = re.sub(r"\s*\[[^\]]*\]", "", re.sub(r"\s*\([^)]*\)", "", db_title)).strip() if db_title else None
+
+    def info_field(kind, field):
+        text = database(kind, system, log)
+        v = dat_field(dat_block(text, crcs), field)
+        for b in ([] if v else dat_blocks_by_title(text, base)):
+            v = dat_field(b, field)
+            if v:
+                break
+        return v
+
+    info = {"format": 1, "id": pid, "name": None, "platform": platform, "rom": pid + ext}
+    if db_title:
+        year, users = info_field("releaseyear", "releaseyear"), info_field("maxusers", "users")
+        if year:
+            info["year"] = year
+        if users and users.isdigit():
+            info["players"] = "1 à %s" % users if int(users) > 1 else "1"
+    if name:
+        info["name"] = name
+    elif base:
+        info["name"] = re.sub(r"^(.+), (The|A|An)$", r"\2 \1", base)    # "Legend of Zelda, The" -> "The Legend of Zelda"
+    else:
+        info["name"] = " ".join(w.capitalize() for w in pid.split("-"))
+
+    pictures = {}
+    if cover:
+        pictures["cover.png"] = cover
+        log("  box art: your own")
+    if db_title:
+        repo = system.replace(" ", "_")
+        thumb = re.sub(r'[&*/:`<>?\\|"]', "_", db_title) + ".png"         # libretro-thumbnails' rule for names
+        for entry, folder, what in (("cover.png", "Named_Boxarts", "box art"), ("title.png", "Named_Titles", "title screen"),
+                                    ("snap.png", "Named_Snaps", "screenshot")):
+            if entry in pictures:
+                continue
+            png = fetch("%s/%s/master/%s/%s" % (THUMBNAILS, quote(repo), folder, quote(thumb)))
+            if png and png[:8] == b"\x89PNG\r\n\x1a\n":
+                pictures[entry] = png
+            log("  %s: %s" % (what, "found" if entry in pictures else "none"))
+    if "cover.png" not in pictures and "title.png" in pictures:       # the title screen stands in for the box art
+        pictures["cover.png"] = pictures["title.png"]
+
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("game.json", json.dumps(info, ensure_ascii=False, separators=(",", ":")))
+        z.writestr(info["rom"], data)
+        for k, v in pictures.items():
+            z.writestr(k, v)
+    return pid + ".mgame", out.getvalue(), info
 
 
 # ------------------------------------------------------------------- HTTP ----
@@ -407,6 +614,34 @@ def file_info(path, rel):
     return {"path": rel, "size": st.st_size, "mtime": st.st_mtime_ns // 1_000_000}
 
 
+def area_file(name, area, rel):
+    """A file of a console's saves/, previous/ or deleted/, or None."""
+    bits = str(rel).split("/")
+    if area not in ("saves", "previous", "deleted") or len(bits) != (3 if area == "deleted" else 2):
+        return None
+    if area == "deleted" and not re.match(r"^\d{8}-\d{6}$", bits[0]):
+        return None
+    if not all(safe(b) for b in bits):
+        return None
+    f = os.path.join(console_dir(name), area, *bits)
+    return f if os.path.isfile(f) else None
+
+
+def undelete(name, rel):
+    """A deleted save (deleted/<when>/<profile>/<file>) goes back to saves/: a
+    console that lacks it gets it with "Récupérer"."""
+    f = area_file(name, "deleted", rel)
+    if not f:
+        raise ValueError("no such deleted save: " + str(rel))
+    _, profile, file = rel.split("/")
+    dest = os.path.join(console_dir(name), "saves", profile, file)
+    with lock:
+        if os.path.exists(dest):
+            raise FileExistsError("a save with this name is already there")
+        os.makedirs(os.path.dirname(dest), exist_ok=True)
+        os.replace(f, dest)
+
+
 def console_files(name):
     """Its saves, the copies they replaced and the deleted ones."""
     base = console_dir(name)
@@ -466,16 +701,7 @@ class AdminHandler(Handler):
         return name
 
     def area_file(self, name, area, rel):
-        """A file of a console's saves/, previous/ or deleted/, or None."""
-        bits = rel.split("/")
-        if area not in ("saves", "previous", "deleted") or len(bits) != (3 if area == "deleted" else 2):
-            return None
-        if area == "deleted" and not re.match(r"^\d{8}-\d{6}$", bits[0]):
-            return None
-        if not all(safe(b) for b in bits):
-            return None
-        f = os.path.join(console_dir(name), area, *bits)
-        return f if os.path.isfile(f) else None
+        return area_file(name, area, rel)
 
     def do_GET(self):
         if not self.allowed(False):
@@ -534,16 +760,14 @@ class AdminHandler(Handler):
                 return self.fail(400, str(e))
         # Put a deleted save back: a console that lacks it gets it with "Récupérer".
         if len(p) == 4 and p[:2] == ["api", "consoles"] and p[3] == "undelete":
-            f = self.console(p[2]) and self.area_file(p[2], "deleted", args.get("path", ""))
-            if not f:
-                return self.fail(404, "no such file")
-            _, profile, name = args["path"].split("/")
-            dest = os.path.join(console_dir(p[2]), "saves", profile, name)
-            with lock:
-                if os.path.exists(dest):
-                    return self.fail(409, "a save with this name is already there")
-                os.makedirs(os.path.dirname(dest), exist_ok=True)
-                os.replace(f, dest)
+            if not self.console(p[2]):
+                return
+            try:
+                undelete(p[2], args.get("path", ""))
+            except FileExistsError as e:
+                return self.fail(409, str(e))
+            except ValueError as e:
+                return self.fail(404, str(e))
             return self.reply(200, {"ok": True})
         self.fail(404, "not found")
 
@@ -562,21 +786,22 @@ class AdminHandler(Handler):
             path = library_file(p[2])
             if not path:
                 return self.fail(404, "no such package")
-            gone = os.path.join(DATA, "library-removed", stamp(), p[2])
-            os.makedirs(os.path.dirname(gone), exist_ok=True)
-            os.replace(path, gone)
+            library_remove(p[2])
             return self.reply(200, {"ok": True})
         self.fail(404, "not found")
 
     # A package joins the library (or replaces the one of the same name): PUT
     # /api/library/<id>.mgame|.mapp, body the package. Checked before it is kept.
+    # A bare game: PUT /api/library/rom/<file name>[?id=&name=&title=], body the
+    # game file (or a zip holding one): the server makes its .mgame (wrap_rom).
     def do_PUT(self):
         if not self.allowed(True):
             return
         p = self.parts()
-        if len(p) != 3 or p[:2] != ["api", "library"] or not PACKAGE.match(p[2]):
+        rom = len(p) == 4 and p[:3] == ["api", "library", "rom"] and os.path.splitext(p[3])[1].lower() in set(PLATFORMS) | {".zip"}
+        if not rom and (len(p) != 3 or p[:2] != ["api", "library"] or not PACKAGE.match(p[2])):
             self.close_connection = True
-            return self.fail(404, "a package: <id>.mgame or <id>.mapp")
+            return self.fail(404, "a package: <id>.mgame or <id>.mapp, or rom/<game file>")
         try:
             n = int(self.headers.get("Content-Length", ""))
         except ValueError:
@@ -595,10 +820,14 @@ class AdminHandler(Handler):
                         raise ValueError("upload cut short")
                     out.write(chunk)
                     left -= len(chunk)
-            item = read_package(tmp, p[2])
-            os.replace(tmp, os.path.join(library_dir(), p[2]))
-            item["size"] = n
-            return self.reply(200, item)
+            if rom:
+                from urllib.parse import parse_qs
+                q = {k: v[0] for k, v in parse_qs(self.path.split("?", 1)[1] if "?" in self.path else "").items()}
+                with open(tmp, "rb") as fh:
+                    file, package, _ = wrap_rom(fh.read(), p[3], q.get("id"), q.get("name"), q.get("title"), log=lambda m: None)
+                write_atomic(tmp, package)
+                return self.reply(200, library_add(tmp, file))
+            return self.reply(200, library_add(tmp, p[2]))
         except ValueError as e:
             return self.fail(400, str(e))
         finally:
@@ -613,7 +842,7 @@ def cmd_add(args):
         key = add_console(args.console)
     except ValueError as e:
         sys.exit(str(e))
-    print("Console %s added. Its key (shown once, give it to tools/link-server.ps1):" % args.console)
+    print("Console %s added. Its key (shown once, for tools/link-server.sh or .ps1):" % args.console)
     print(key)
 
 
@@ -632,6 +861,96 @@ def cmd_list(args):
         print("No console yet: maos-server.py add <name>")
     for name, c in sorted(consoles.items()):
         print("%-24s added %s" % (name, c.get("added", "?")))
+
+
+def known_console(name):
+    if name not in read_consoles() and not os.path.isdir(console_dir(name)):
+        sys.exit("No console named %s (maos-server list)." % name)
+
+
+def size_label(n):
+    return "%d Ko" % max(1, round(n / 1024)) if n < 1024 * 1024 else ("%.1f Mo" % (n / 1048576)).replace(".", ",")
+
+
+def when_label(ms):
+    return datetime.datetime.fromtimestamp(ms / 1000).strftime("%Y-%m-%d %H:%M") if ms else "?"
+
+
+def cmd_library_list(args):
+    items = library_items()
+    if not items:
+        print("The library is empty: maos-server library add <game file or package>")
+    for it in items:
+        extra = " · ".join(str(x) for x in (it.get("platform") or it["kind"], it.get("year")) if x)
+        print("%-28s %-34s %-16s %s" % (it["file"], it["name"][:34], extra, size_label(it["size"])))
+
+
+def cmd_library_add(args):
+    src = args.file
+    try:
+        if src == "-":
+            if not args.filename:
+                sys.exit("From stdin, give --filename (its name tells the game type).")
+            data, filename = sys.stdin.buffer.read(MAX_ROM + 1), args.filename
+        else:
+            with open(src, "rb") as f:
+                data = f.read(MAX_ROM + 1)
+            filename = args.filename or os.path.basename(src)
+        cover = None
+        if args.cover:
+            with open(args.cover, "rb") as f:
+                cover = f.read()
+        if PACKAGE.match(filename) and not (args.id or args.name or args.title or cover):
+            file, package = filename, data         # a package, as it is
+        else:
+            if os.path.splitext(filename)[1].lower() in (".mgame", ".mapp"):
+                sys.exit("A package is added as it is (named <id>.mgame or <id>.mapp), without --id/--name/--title/--cover.")
+            file, package, _ = wrap_rom(data, filename, args.id, args.name, args.title, cover)
+        os.makedirs(library_dir(), exist_ok=True)
+        fd, tmp = tempfile.mkstemp(dir=library_dir(), prefix=".up-")
+        with os.fdopen(fd, "wb") as f:
+            f.write(package)
+        try:
+            item = library_add(tmp, file)
+        finally:
+            if os.path.exists(tmp):
+                os.remove(tmp)
+    except (OSError, ValueError) as e:
+        sys.exit(str(e))
+    print("Added: %s (%s), %s. Every console sees it under \"Sur le serveur\"." % (item["name"], item["file"], size_label(item["size"])))
+
+
+def cmd_library_remove(args):
+    try:
+        library_remove(args.file)
+    except ValueError as e:
+        sys.exit(str(e) + " (maos-server library list)")
+    print("%s left the library (kept in %s). Consoles that installed it keep it."
+          % (args.file, os.path.join(DATA, "library-removed")))
+
+
+def cmd_saves(args):
+    known_console(args.console)
+    f = console_files(args.console)
+    if not f["saves"]:
+        print("No save from %s yet." % args.console)
+    for s in f["saves"]:
+        print("%-44s %10s  %s%s" % (s["path"], size_label(s["size"]), when_label(s["mtime"]),
+                                    "  (previous copy kept)" if s.get("previous") else ""))
+    if f["deleted"]:
+        print("\nDeleted on the console (maos-server undelete %s <path>):" % args.console)
+        for d in f["deleted"]:
+            print("  %-44s %10s" % (d["path"], size_label(d["size"])))
+    print("\nFiles: %s" % console_dir(args.console))
+
+
+def cmd_undelete(args):
+    known_console(args.console)
+    try:
+        undelete(args.console, args.path)
+    except (ValueError, FileExistsError) as e:
+        sys.exit(str(e))
+    print("Put back. On the console: Paramètres › Serveur › Récupérer.")
 
 
 def cmd_serve(args):
@@ -655,6 +974,26 @@ def main():
     r.add_argument("console")
     r.set_defaults(fn=cmd_remove)
     sub.add_parser("list", help="known consoles").set_defaults(fn=cmd_list)
+    sv = sub.add_parser("saves", help="a console's saves, and those deleted on it")
+    sv.add_argument("console")
+    sv.set_defaults(fn=cmd_saves)
+    u = sub.add_parser("undelete", help="put back a save deleted on a console")
+    u.add_argument("console")
+    u.add_argument("path", help="<when>/<profile>/<file>, as maos-server saves lists it")
+    u.set_defaults(fn=cmd_undelete)
+    lib = sub.add_parser("library", help="the family's games and apps").add_subparsers(dest="what", required=True)
+    lib.add_parser("list", help="what every console sees under \"Sur le serveur\"").set_defaults(fn=cmd_library_list)
+    la = lib.add_parser("add", help="a package (.mgame, .mapp) or a game file (.nes .gb .gbc .md .sms .gg .nds, or a zip)")
+    la.add_argument("file", help="the file, or - for stdin (with --filename)")
+    la.add_argument("--filename", help="its name, when it comes from stdin")
+    la.add_argument("--id", help="a game's id (lowercase, digits, -); default: from the file name")
+    la.add_argument("--name", help="the name shown; default: the database title")
+    la.add_argument("--title", help="exact No-Intro title, when the game is not recognised (for its pictures)")
+    la.add_argument("--cover", help="a box art of your own (PNG)")
+    la.set_defaults(fn=cmd_library_add)
+    lr = lib.add_parser("remove", help="take a package out (kept aside)")
+    lr.add_argument("file", help="<id>.mgame or <id>.mapp")
+    lr.set_defaults(fn=cmd_library_remove)
     s = sub.add_parser("serve", help="answer the consoles")
     s.add_argument("--host", default="127.0.0.1")
     s.add_argument("--port", type=int, default=8787)

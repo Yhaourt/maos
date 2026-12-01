@@ -4,6 +4,32 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-12-01 — The server does everything; the PC app is one way to drive it
+
+**Decided** (server version 5): every job of the PC app can be done on the
+server with `maos-server`, over SSH from any computer: `library add` (a
+package as it is, or a bare game file made into a `.mgame` on the server:
+CRC32 in the libretro database, year, players, box art, title screen,
+screenshot, the same way as `tools/pack-game.ps1`; database lists cached in
+`/var/lib/maos-server/cache`), `library list`, `library remove`, `saves
+<console>`, `undelete <console> <path>`. The installed command reads the
+files given to `library add` as root and hands them over, so they can sit in
+a home folder. The owner API gains `PUT /api/library/rom/<file name>`: the
+server wraps the bare game itself. `tools/link-server.sh` links a console
+from Linux or macOS, or from the server itself with the console plugged in
+(`maos-server add <console> | tail -n 1 | sh tools/link-server.sh <url>`:
+the key is never shown).
+**Why:** the owner asked how someone with only a server and no Windows would
+manage it. The logic lives in one place, the server; the app and the
+commands are two ways to reach it.
+**Kept:** linking by cable only (the key never goes through the console's
+screen). **Next:** the PC app can send bare games to the new route and
+drop its own wrapping.
+Tested here against a local copy of the database: a recognised Game Boy
+game (title, year through another region, players, box art, title screen),
+an unknown one with `--name`, a cover of its own, files in a folder the
+service user cannot read, the API route, saves and undelete.
+
 ## 2026-11-30 — DS speed: melonDS's options really on; no free games left
 
 **Decided** (shell 0.4.51, UI 0.9.74): the DS options were given as

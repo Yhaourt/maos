@@ -24,6 +24,7 @@ by cable (`docs/CRDROID.md`). Why it is built this way: `docs/DECISIONS.md`.
 | `tools/pack-app.ps1` | Makes a custom app package (.mapp): a web app's name, address, colours, drawing |
 | `tools/push.ps1` | Sends game and app packages and the console's config.json to the console |
 | `tools/fetch-libs.ps1` | Downloads the libraries the shell builds with (LibretroDroid) |
+| `tools/link-server.sh` | Links the plugged-in console to the household's server from Linux or macOS (`.ps1`: Windows) |
 | `tools/boot/`     | Draws maOS's start-up screens (splash, boot animation)       |
 | `tools/magisk-grant/` | Once per rooted phone: lets maOS use root, even after a reinstall |
 | `docs/REBUILD.md` | Rebuild a console from a bare phone, step by step            |

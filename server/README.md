@@ -7,6 +7,11 @@ maOS works the same and saves stay on the console.
 Each household runs its own: it only answers the consoles it knows (one key
 per console) and never serves anything to anyone else.
 
+Everything is done by the server itself: its `maos-server` command (over
+SSH, from any computer) and its owner API (127.0.0.1:8788, through an SSH
+tunnel). The Windows app below is a remote control for them; without
+Windows, the commands do the same (see "Without Windows").
+
 ## The PC app: maOS Serveur
 
 `maOS-Serveur.exe` does everything from a Windows PC, with the PC's own ssh
@@ -48,17 +53,49 @@ sudo sh install.sh                     # without: a web server must send https t
 It runs as the `maos-server` service (Python 3, nothing else to install),
 with its data in `/var/lib/maos-server`. Run the same command again to update.
 
-## Consoles by hand
+## Without Windows: the commands
+
+On the server (over SSH from Linux, macOS, or any computer):
 
 ```sh
-sudo maos-server add salon        # prints the key, once
+sudo maos-server add salon        # a console: prints its key, once
 sudo maos-server list
 sudo maos-server remove salon     # its key stops working; its saves stay
+
+sudo maos-server library add ~/Zelda.nes           # a game file (or a zip holding one): made into a .mgame
+sudo maos-server library add ~/Zelda.nes --name "Zelda" --cover ~/zelda.png
+sudo maos-server library add ~/elon.mapp           # a package, as it is
+sudo maos-server library list
+sudo maos-server library remove zelda.mgame        # kept aside in library-removed/
+
+sudo maos-server saves salon                       # its saves, and those deleted on the console
+sudo maos-server undelete salon 20261130-201500/leo/zelda.srm
 ```
 
-Then, the console plugged in: `tools/link-server.ps1 -Url https://saves.example.org`
-asks for the key and sends it (`-Forget` unlinks). Paramètres › Serveur
-(admin) on the console shows the server, its name and the last backup.
+A game file is made into a `.mgame` the way `tools/pack-game.ps1` does it:
+recognised by its CRC32 in the libretro database (its exact title, year and
+players), its box art, title screen and screenshot from libretro-thumbnails.
+The database lists are downloaded once into `/var/lib/maos-server/cache`.
+Not recognised (a homebrew, a hack): `--title` (the exact No-Intro title, for
+the pictures) and `--name`. Files can sit anywhere, a home folder too.
+
+**Linking a console** needs the console plugged in over USB to a computer
+with adb (the server itself works too):
+
+```sh
+sh tools/link-server.sh https://saves.example.org      # asks for the key
+sudo maos-server add salon | tail -n 1 | sh tools/link-server.sh https://saves.example.org
+                                                       # on the server, the console plugged into it: the key is never shown
+sh tools/link-server.sh --forget
+```
+
+On Windows without the app: `tools/link-server.ps1 -Url https://saves.example.org`
+(`-Forget` unlinks). Paramètres › Serveur (admin) on the console shows the
+server, its name and the last backup.
+
+The owner API takes a bare game too, for the PC app or a script through the
+tunnel: `PUT /api/library/rom/<file name>[?id=&name=&title=]`, body the game
+file, header `X-Maos-Admin: 1`.
 
 ## What it does
 
