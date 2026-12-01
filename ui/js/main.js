@@ -227,11 +227,11 @@
 
   setTimeout(function () {
     $('boot').classList.add('done');
-    setTimeout(function () { $('boot').hidden = true; }, 700);   // gone: its pulse stops for good
+    setTimeout(function () { $('boot').hidden = true; }, 700);   // gone for good
     $('home').classList.add('ready');
     // maOS started: a new version is kept (shell 0.4.44+). A version that
     // breaks before this line is replaced by the previous one (Updater, "Trial").
     if (bridge && bridge.ready) bridge.ready();
-  }, 1400);
+  }, 1900);                            // the logo's start animation (maos.css, "Boot") ends at 1.6 s
 })();
 

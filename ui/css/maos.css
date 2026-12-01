@@ -83,24 +83,49 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   font-size: 9vh;
   font-weight: 500;
   letter-spacing: -0.03em;
-  animation: boot-in 1.1s var(--ease) both;
 }
 .boot-logo { gap: 0.3em; }
 .boot-word b { font-weight: 500; color: var(--accent); }
 /* maOS logo: four buttons like a gamepad's, the top one in the accent blue. */
 .maos-logo { flex: none; fill: var(--text); }
 .maos-logo-a { fill: var(--accent); }
-.boot-logo .maos-logo { width: 0.92em; height: 0.92em; }
+.boot-logo .maos-logo { width: 0.92em; height: 0.92em; overflow: visible; }
+
+/* The start, a little like the Switch's "click": the three dark buttons spin
+   in and settle (0-0.95 s), the blue one drops from above into its place with
+   a small bounce (0.75-1.3 s), the logo gives a short press (1.3 s), and the
+   name slides in beside it (from 1.05 s). main.js keeps the boot screen up
+   for 1.9 s. */
+.boot-logo .maos-logo-ring {
+  transform-box: view-box;
+  transform-origin: 50% 50%;
+  animation: boot-spin 0.95s cubic-bezier(.2, .85, .25, 1) both;
+}
 .boot-logo .maos-logo-a {
   transform-box: fill-box;
   transform-origin: center;
-  animation: boot-pulse 1.4s var(--ease) infinite;
+  animation: boot-drop 0.55s 0.75s cubic-bezier(.3, 1.45, .55, 1) both;
 }
-@keyframes boot-in {
-  from { opacity: 0; transform: scale(0.94); }
+.boot-logo .maos-logo { animation: boot-click 0.28s 1.28s ease-out both; }
+.boot-word { animation: boot-word 0.6s 1.05s var(--ease) both; }
+@keyframes boot-spin {
+  from { transform: rotate(-270deg) scale(0.45); opacity: 0; }
+  35% { opacity: 1; }
+  to { transform: none; opacity: 1; }
+}
+@keyframes boot-drop {
+  from { transform: translateY(-280%) scale(0.5); opacity: 0; }
+  45% { opacity: 1; }
+  to { transform: none; opacity: 1; }
+}
+@keyframes boot-click { 45% { transform: scale(0.9); } }
+@keyframes boot-word {
+  from { opacity: 0; transform: translateX(-0.35em); }
   to { opacity: 1; transform: none; }
 }
-@keyframes boot-pulse { 50% { transform: scale(0.7); opacity: 0.6; } }
+@media (prefers-reduced-motion: reduce) {
+  .boot-logo .maos-logo-ring, .boot-logo .maos-logo-a, .boot-logo .maos-logo, .boot-word { animation: none; }
+}
 
 /* --------------------------------------------------------------- Home ---- */
 

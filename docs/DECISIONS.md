@@ -4,6 +4,16 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-12-01 — The logo's start animation
+
+**Decided** (UI 0.9.77): at maOS's start, a little like the Switch's
+"click": the three dark buttons spin in (three quarters of a turn, growing)
+and settle, the blue one drops from above into its place with a small
+bounce, the logo gives a short press, then "maOS" slides in beside it
+(about 1.6 s; the boot screen stays 1.9 s instead of 1.4 s). Replaces the
+blue button's pulse. No animation when the system asks for reduced motion.
+**Why:** the owner asked for it.
+
 ## 2026-12-01 — Game Boy Advance and Super Nintendo
 
 **Decided** (shell 0.4.57, UI 0.9.76): `.gba` games run with libretro's
