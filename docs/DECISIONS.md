@@ -4,6 +4,33 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-12-01 — Game profile (root) and tools/perf.ps1
+
+**Decided** (shell 0.4.55–0.4.56): `tools/perf.ps1` measures a game while it
+is played (images per second and frames dropped from SurfaceFlinger's
+timestats, sound underruns, the game's busiest threads, clocks,
+temperatures, memory). While a game runs, maOS applies a root "game
+profile" and undoes it when back (and at its start): the app in front
+(the game) gets a minimum boost (`top-app` uclamp 40), the GPU keeps at
+least its middle power level, the schedulers climb without delay. crDroid's
+power service (libperfmgr) writes its own values back after every touch,
+so the profile locks the few files it sets (read-only for that service,
+not for root) and unlocks them in the undo. Its "sustained performance"
+mode would cap the big cores at 1.4 GHz on this phone: not used. The
+kernel ignores minimum clocks written by hand (they stay at 633/1113 MHz);
+the boost does that job for the game's threads.
+In-game saves (SRAM) are also written every 30 s when they changed, as
+melonDS DS keeps them in memory until the pause menu or quitting.
+**Measured** (SoulSilver, 5 min of play): 61.4 images/s on average, lowest
+54 over 10 s, the emulation thread at 60–89 % of a big core at its top
+clock (2.2 GHz), 47–58 °C (no thermal throttling). The dips are the
+emulation itself reaching the limit of one core in heavier moments: clocks
+are already at their maximum, so the profile cannot add much there. The
+sound counter stayed at 0 although cuts are heard: LibretroDroid's own
+buffer hides them from Android's count, so that column does not catch them.
+**Next levers:** the emulator's own cost (melonDS DS against the old core,
+its options), not the phone's settings.
+
 ## 2026-12-01 — Orientations (discussion with the owner)
 
 **Decided** (directions, not built yet unless said): maOS turns old phones
