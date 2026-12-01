@@ -41,7 +41,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: shellcheck
-        run: shellcheck -S warning server/install.sh tools/link-server.sh tools/magisk-grant/maos-root.sh tools/check-js.sh tools/ci-android.sh
+        run: shellcheck -S warning server/install.sh tools/link-server.sh tools/magisk-grant/maos-root.sh tools/check-js.sh tools/ci-android.sh .github/prune-releases.sh
+      - name: The interface's version, said the same in both files
+        run: |
+          v=$(python3 -c "import json; print(json.load(open('ui/version.json'))['version'])")
+          grep -q "MAOS_VERSION = '$v'" ui/version.js
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -64,7 +68,7 @@ jobs:
             tools/server-app/MaosServer.cs
 
   android:
-    name: Android shell (compile)
+    name: Android shell (compile, package)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -78,5 +82,5 @@ jobs:
         with:
           path: android/libs
           key: android-libs-${{ hashFiles('tools/libs.sha256') }}
-      - name: Compile
-        run: sh tools/ci-android.sh
+      - name: Compile and package (not signed)
+        run: sh tools/ci-android.sh --apk

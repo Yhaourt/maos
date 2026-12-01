@@ -115,16 +115,30 @@ ANDROID_HOME=~/Android/Sdk sh tools/ci-android.sh
 
 ## Publish a new version
 
-UI (most changes):
+No PC needed: raise the version on main and `.github/workflows/release.yml`
+builds and publishes it; consoles install it by themselves (or Paramètres ›
+Système › Vérifier).
+
+- **Interface** (most changes): the same version in `ui/version.json` and
+  `ui/version.js` (the CI checks they agree) -> release `v<version>`.
+- **Android shell**: `versionName` and `versionCode` in
+  `android/AndroidManifest.xml` -> release `shell-v<version>`, the APK built
+  on Linux (`tools/ci-android.sh --apk`) and signed with the maOS key.
+
+The signing key never leaves the repository's encrypted secrets. Set them
+once, from the PC that holds `android/keystore/` (GitHub CLI logged in):
+
+```powershell
+[Convert]::ToBase64String([IO.File]::ReadAllBytes("android\keystore\maos.jks")) | gh secret set MAOS_KEYSTORE_B64 --repo maattisc/maos
+Get-Content android\keystore\password.txt -Raw | gh secret set MAOS_KEYSTORE_PASSWORD --repo maattisc/maos
+```
+
+(Or on GitHub: Settings › Secrets and variables › Actions › New repository
+secret, the same two names.) Without them the interface is still published,
+and the shell waits for the PC as before:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File release.ps1 -Version 0.2.0 -Notes "What changed"
-```
-
-Android shell (raise `versionName` and `versionCode` in `android/AndroidManifest.xml`,
-commit `android/`, then):
-
-```powershell
 powershell -ExecutionPolicy Bypass -File build.ps1 -Publish
 ```
 

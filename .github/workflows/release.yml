@@ -1,0 +1,113 @@
+# Publishes maOS without a PC: when main carries a version that has no
+# release yet, it is built and published, and consoles install it by
+# themselves (Paramètres › Système › Vérifier, or on their own).
+#
+#   The interface: ui/version.json (and ui/version.js) -> release "v<version>",
+#   asset maos-ui-<version>.zip (as release.ps1).
+#   The Android shell: android/AndroidManifest.xml's versionName -> release
+#   "shell-v<version>", asset maos-shell-<version>.apk, signed with the maOS
+#   key (as build.ps1 -Publish). Needs two repository secrets, set once from
+#   the PC that holds android/keystore/ (README.md, "Publish a new version"):
+#   MAOS_KEYSTORE_B64 and MAOS_KEYSTORE_PASSWORD. Without them, the shell is
+#   left for build.ps1 -Publish.
+#
+# Only the 5 newest releases of each kind are kept (tags stay), as
+# tools/prune-releases.ps1. Run by hand from the Actions tab too.
+name: Release
+
+on:
+  push:
+    branches: [main]
+    paths: ['ui/**', 'android/**', 'tools/libs.sha256', 'tools/fetch-libs.ps1', 'tools/magisk-grant/**', 'tools/ci-android.sh']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  ui:
+    name: Interface
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Version
+        id: v
+        run: |
+          v=$(python3 -c "import json; print(json.load(open('ui/version.json'))['version'])")
+          grep -q "MAOS_VERSION = '$v'" ui/version.js || { echo "::error::ui/version.js does not say $v"; exit 1; }
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v$v" >/dev/null 2>&1; then
+            echo "v$v is already published."
+            echo "new=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "new=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Publish
+        if: steps.v.outputs.new == 'true'
+        run: |
+          v=${{ steps.v.outputs.version }}
+          (cd ui && zip -qr "$RUNNER_TEMP/maos-ui-$v.zip" .)
+          gh release create "v$v" "$RUNNER_TEMP/maos-ui-$v.zip" --target "$GITHUB_SHA" \
+            --title "maOS $v" --notes "maOS $v"
+      - name: Keep the 5 newest
+        if: steps.v.outputs.new == 'true'
+        run: sh .github/prune-releases.sh v
+
+  shell:
+    name: Android shell
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      HAS_KEY: ${{ secrets.MAOS_KEYSTORE_B64 != '' && secrets.MAOS_KEYSTORE_PASSWORD != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Version
+        id: v
+        run: |
+          v=$(python3 -c "import xml.etree.ElementTree as E; print(E.parse('android/AndroidManifest.xml').getroot().get('{http://schemas.android.com/apk/res/android}versionName'))")
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/shell-v$v" >/dev/null 2>&1; then
+            echo "shell-v$v is already published."
+            echo "new=false" >> "$GITHUB_OUTPUT"
+          elif [ "$HAS_KEY" != true ]; then
+            echo "::notice::shell-v$v is not published: no signing key in the repository's secrets (MAOS_KEYSTORE_B64, MAOS_KEYSTORE_PASSWORD). build.ps1 -Publish does it from the PC."
+            echo "new=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "new=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-java@v4
+        if: steps.v.outputs.new == 'true'
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Android SDK pieces
+        if: steps.v.outputs.new == 'true'
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34" "build-tools;34.0.0" >/dev/null
+      - name: Build and sign
+        if: steps.v.outputs.new == 'true'
+        env:
+          MAOS_KEYSTORE_B64: ${{ secrets.MAOS_KEYSTORE_B64 }}
+          MAOS_KEYSTORE_PASSWORD: ${{ secrets.MAOS_KEYSTORE_PASSWORD }}
+        run: |
+          export MAOS_KEYSTORE="$RUNNER_TEMP/maos.jks"
+          printf '%s' "$MAOS_KEYSTORE_B64" | base64 -d > "$MAOS_KEYSTORE"
+          sh tools/ci-android.sh --apk
+          rm -f "$MAOS_KEYSTORE"
+      - name: Publish
+        if: steps.v.outputs.new == 'true'
+        run: |
+          v=${{ steps.v.outputs.version }}
+          cp build-ci/maos.apk "$RUNNER_TEMP/maos-shell-$v.apk"
+          gh release create "shell-v$v" "$RUNNER_TEMP/maos-shell-$v.apk" --target "$GITHUB_SHA" --latest=false \
+            --title "maOS shell $v" --notes "Android shell: rooted consoles install it by themselves."
+          sh .github/prune-releases.sh shell-v
+          # A release made here does not start other workflows by itself: the
+          # site's installer takes the new APK.
+          gh workflow run installer.yml --ref main

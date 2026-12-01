@@ -4,6 +4,24 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-12-01 — Releases without a PC
+
+**Decided:** `.github/workflows/release.yml` publishes from main: a version
+in `ui/version.json`/`ui/version.js` with no `v<version>` release yet is
+zipped and published (as `release.ps1`); a `versionName` in
+`android/AndroidManifest.xml` with no `shell-v<version>` release is built on
+Linux (`tools/ci-android.sh --apk`: the same packaging as `build.ps1`), signed
+with the maOS key from two repository secrets (`MAOS_KEYSTORE_B64`,
+`MAOS_KEYSTORE_PASSWORD`), published, and the site's installer rebuilt. The 5
+newest releases of each kind stay (`.github/prune-releases.sh`). Every pull
+request now also packages the APK (unsigned). UI 0.9.78 carries the "Relier
+avec un QR code" button (a console runs the interface it downloaded, not the
+one inside its APK, so the button needs a UI release).
+**Why:** the owner wants maOS not to depend on the Windows PC.
+**Cost:** the signing key is stored (encrypted) by GitHub: whoever can push
+to main can publish a shell that consoles install. `release.ps1` and
+`build.ps1 -Publish` still work from the PC.
+
 ## 2026-12-01 — A console links itself by reading the server's QR code
 
 **Decided** (shell 0.4.58, server version 8): the server's web page

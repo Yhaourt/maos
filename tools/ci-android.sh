@@ -1,10 +1,12 @@
 #!/bin/sh
-# ci-android.sh: compiles the Android shell on Linux, as build.ps1 does on
-# Windows, up to Android bytecode (d8), without packaging or signing. For the
-# CI (.github/workflows/ci.yml): a Java error, a missing resource or a
-# privileged permission crDroid would refuse is caught before a release.
+# ci-android.sh: builds the Android shell on Linux, as build.ps1 does on
+# Windows. Without arguments, up to Android bytecode (d8): what the CI checks
+# on every pull request (.github/workflows/ci.yml). With --apk, the whole APK,
+# signed with the maOS key when MAOS_KEYSTORE (the .jks file) and
+# MAOS_KEYSTORE_PASSWORD are set: what .github/workflows/release.yml
+# publishes, so no PC is needed for a release.
 #
-#   ANDROID_HOME=~/Android/Sdk sh tools/ci-android.sh
+#   ANDROID_HOME=~/Android/Sdk sh tools/ci-android.sh [--apk]
 #
 # The libraries are those of tools/fetch-libs.ps1, checked against
 # tools/libs.sha256 (a file that does not match is refused).
@@ -91,3 +93,38 @@ step "Android bytecode (d8)"
 "$bt/d8" --release --lib "$jar" --min-api 29 --output "$out/dex" "$out/classes.jar" $(echo "$cp" | tr ':' '\n' | tail -n +2)
 ls -l "$out"/dex/*.dex
 echo "The Android shell compiles."
+[ "${1:-}" = --apk ] || exit 0
+
+step "Packaging (as build.ps1: code, emulator libraries, the interface, the root keeper)"
+stage="$out/stage"
+mkdir -p "$stage/assets"
+cp -r ui "$stage/assets/ui"
+cp tools/magisk-grant/maos-root.sh "$stage/assets/maos-root.sh"
+cp "$out"/dex/*.dex "$stage/"
+for abi in arm64-v8a armeabi-v7a; do                 # phones; old ones may be 32-bit
+  for so in "$out"/aar/*/jni/"$abi"/*.so; do
+    [ -f "$so" ] || continue
+    mkdir -p "$stage/lib/$abi"
+    cp "$so" "$stage/lib/$abi/"
+  done
+done
+cp "$out/base.apk" "$out/unsigned.apk"
+(cd "$stage" && zip -qr "$out/unsigned.apk" .)
+"$bt/zipalign" -f -p 4 "$out/unsigned.apk" "$out/aligned.apk"
+# Never a half APK: its code, the emulators' engine and the interface are in.
+unzip -l "$out/aligned.apk" > "$out/contents.txt"
+for need in classes.dex lib/arm64-v8a/ lib/armeabi-v7a/ assets/ui/index.html assets/ui/version.json assets/maos-root.sh AndroidManifest.xml; do
+  grep -q " $need" "$out/contents.txt" || { echo "The APK lacks $need"; exit 1; }
+done
+echo "APK: $(grep -c ' lib/' "$out/contents.txt") native libraries, $(grep -c ' assets/ui/' "$out/contents.txt") interface files, $(du -k "$out/aligned.apk" | cut -f1) KB"
+
+if [ -z "${MAOS_KEYSTORE:-}" ] || [ -z "${MAOS_KEYSTORE_PASSWORD:-}" ]; then
+  echo "Not signed (MAOS_KEYSTORE, MAOS_KEYSTORE_PASSWORD): $out/aligned.apk"
+  exit 0
+fi
+step "Signing with the maOS key"
+# The key password is the keystore's (build.ps1 makes them the same).
+"$bt/apksigner" sign --ks "$MAOS_KEYSTORE" --ks-key-alias maos --ks-pass env:MAOS_KEYSTORE_PASSWORD \
+  --out "$out/maos.apk" "$out/aligned.apk"
+"$bt/apksigner" verify "$out/maos.apk"
+ls -l "$out/maos.apk"
