@@ -26,7 +26,8 @@ Windows, the commands do the same (see "Without Windows").
   players by itself (libretro database and thumbnails, like `tools/pack-game.ps1`),
   asks to check its name and makes the `.mgame`. "Retirer" takes it off the
   server (kept aside in `library-removed/`); consoles that installed it keep it.
-- **Sauvegardes:** each console's saves by profile (download,
+- **Sauvegardes:** each console's last contact and last save received (in
+  red after 7 days: it no longer backs up), its saves by profile (download,
   previous copy), the saves deleted on the console (put back, download), and
   "Retirer la clé" for a console that should no longer back up.
 - **Serveur:** how ssh reaches it (a `~/.ssh/config` Host or `user@address`)
@@ -143,7 +144,28 @@ as the consoles reach it (the Caddy site that sends to 8787: DNS,
 certificate, firewall), linked consoles that never backed up, unfinished
 uploads left behind and `library/` files that are not valid packages (with
 why). `OK` works, `WARN` works but deserves a look, `FAIL` does not work.
-It fits a cron job: `maos-server check >/dev/null || ...`.
+It also warns about a linked console not seen for more than 7 days.
+
+## Alerts
+
+Every hour, a timer (`maos-server-check.timer`, set up by `install.sh`)
+runs `check --notify`: when something goes wrong, and when it comes back,
+the server sends a short message. Never twice for the same thing.
+
+The simplest is [ntfy](https://ntfy.sh): free, no account. Install the ntfy
+app on the phone, subscribe to a topic name nobody would guess (anyone who
+knows it reads the messages), then on the server:
+
+```sh
+sudo maos-server notify https://ntfy.sh/maos-a-long-name-of-your-own   # sends a test straight away
+sudo maos-server notify test
+sudo maos-server notify            # shows the address
+sudo maos-server notify off
+```
+
+Any address that takes a POST of text works too (a webhook, your own ntfy).
+A failure (`FAIL`) arrives as an urgent notification, a warning as a normal
+one. An alert that could not be sent is tried again at the next run.
 
 ## What it does
 

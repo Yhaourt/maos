@@ -4,6 +4,20 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-12-01 — The server warns its owner; the PC app shows each console's last contact
+
+**Decided** (server version 7): a systemd timer runs `maos-server check
+--notify` every hour; when the problems change (new, or fixed), the server
+POSTs a short text to the address of `maos-server notify <url>` (ntfy by
+default: free, no account, the phone app; any address taking a POST works),
+urgent for a failure. Never twice for the same thing (`check-state.json`);
+an alert not sent is tried again next hour. `check` also warns about a
+linked console not seen for 7 days. Times in `seen.json` now carry their
+offset (a server is often on UTC). The PC app's Sauvegardes shows, per
+console, the last contact and last save received (red after 7 days).
+**Why:** the owner wanted to hear from the server when something breaks
+rather than looking; ntfy needs no mail server, no account and no key.
+
 ## 2026-12-01 — The server does everything; the PC app is one way to drive it
 
 **Decided** (server version 6): every job of the PC app can be done on the
