@@ -9,7 +9,7 @@ direction; never rewrite an old one (mark it superseded instead).
 **Decided:** `.github/workflows/ci.yml` runs on every pull request and on
 main: the server's tests (`server/tests/test_server.py`: 42 tests, Python's
 standard library, a server of its own on free ports, nothing on the
-internet; on Python 3.9 and 3.13) and ruff's error rules; shellcheck on the
+internet; on Python 3.10, Ubuntu 22.04's, and 3.13) and ruff's error rules; shellcheck on the
 shell scripts; the JavaScript's syntax with Node (`tools/check-js.sh`: the
 console's interface, the installer, the scripts inside the pages, the
 server's web page included); the PC app compiled with Mono as C# 5 (what
