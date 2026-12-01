@@ -4,6 +4,24 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-12-01 — Automatic checks (CI) and the server's tests
+
+**Decided:** `.github/workflows/ci.yml` runs on every pull request and on
+main: the server's tests (`server/tests/test_server.py`: 42 tests, Python's
+standard library, a server of its own on free ports, nothing on the
+internet; on Python 3.9 and 3.13) and ruff's error rules; shellcheck on the
+shell scripts; the JavaScript's syntax with Node (`tools/check-js.sh`: the
+console's interface, the installer, the scripts inside the pages, the
+server's web page included); the PC app compiled with Mono as C# 5 (what
+Windows' own compiler takes); the Android shell compiled on Linux up to d8
+(`tools/ci-android.sh`: the same libraries, checked against
+`tools/libs.sha256`, and the privileged-permission guard of `build.ps1`).
+The server takes `MAOS_PORT`/`MAOS_ADMIN_PORT` (its checks, for the tests).
+**Found by the tests:** the web page's API answered its "page off" HTML with
+200 when the page was off; now 404 with a JSON error.
+**Why:** the owner asked for quality. Until now everything was tested by
+hand, then thrown away: nothing stopped a change from breaking the rest.
+
 ## 2026-12-01 — Public again: the site and the web installer come back
 
 **Decided:** the repository is public again; the showcase (`site/`, the

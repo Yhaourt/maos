@@ -99,6 +99,20 @@ kept private (a fork) needs a read-only key:
 2. Paste it alone in `android/keystore/github-token.txt`.
 3. Run `build.ps1 -Install`: the key is sent to the console.
 
+## Checks
+
+Every pull request runs `.github/workflows/ci.yml`: the server's tests
+(`server/tests`, Python's standard library, on the oldest and newest Python),
+shellcheck, the JavaScript's syntax (`tools/check-js.sh`, the inline scripts
+too), the PC app compiled as C# 5 (like Windows' compiler) and the Android
+shell compiled up to d8 (`tools/ci-android.sh`, Linux). By hand:
+
+```sh
+python3 -m unittest discover -s server/tests -v
+sh tools/check-js.sh
+ANDROID_HOME=~/Android/Sdk sh tools/ci-android.sh
+```
+
 ## Publish a new version
 
 UI (most changes):

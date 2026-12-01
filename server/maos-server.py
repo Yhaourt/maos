@@ -208,7 +208,7 @@ def read_package(path, file):
             info = json.loads(z.read("game.json" if kind == "game" else "app.json"))
             cover = z.getinfo("cover.png").file_size if "cover.png" in names else 0
     except (zipfile.BadZipFile, KeyError, ValueError):
-        raise ValueError("not a maOS package (zip with %s)" % ("game.json" if kind == "game" else "app.json"))
+        raise ValueError("not a maOS package (zip with %s)" % ("game.json" if kind == "game" else "app.json")) from None
     if not isinstance(info, dict) or info.get("id") != pid or not info.get("name"):
         raise ValueError("its %s must have the id %s and a name" % ("game.json" if kind == "game" else "app.json", pid))
     if kind == "game" and info.get("rom") not in names:
@@ -376,7 +376,7 @@ def wrap_rom(data, filename, pid=None, name=None, title=None, cover=None, log=pr
                     raise ValueError("the zip must hold exactly one game file (found %d)" % len(games))
                 filename, data = os.path.basename(games[0]), z.read(games[0])
         except zipfile.BadZipFile:
-            raise ValueError("not a zip")
+            raise ValueError("not a zip") from None
     ext = os.path.splitext(filename)[1].lower()
     if ext not in PLATFORMS:
         raise ValueError("%s: not a game file maOS knows (%s)" % (filename, " ".join(sorted(PLATFORMS))))
@@ -1147,6 +1147,8 @@ class PublicHandler(AdminHandler):
         if method in ("PUT", "POST") and not path.startswith("/admin/api/"):
             self.close_connection = True
         if not read_web().get("enabled"):
+            if path.startswith("/admin/api/"):
+                return self.fail(404, "the web page is off: sudo maos-server admin-link")
             return self.static(WEB_OFF.encode("utf-8"), "text/html; charset=utf-8")
         if method == "GET" and path in ("/admin", "/admin/"):
             if path == "/admin":
@@ -1294,8 +1296,11 @@ def ago(when):
 
 
 def service_ports():
-    """The ports the installed service listens on (its unit file), else the defaults."""
+    """The ports the installed service listens on (its unit file, or MAOS_PORT
+    and MAOS_ADMIN_PORT: the tests), else the defaults."""
     ports = {"port": 8787, "admin_port": 8788}
+    if os.environ.get("MAOS_PORT"):
+        return {"port": int(os.environ["MAOS_PORT"]), "admin_port": int(os.environ.get("MAOS_ADMIN_PORT", "0"))}
     try:
         with open("/etc/systemd/system/maos-server.service", encoding="utf-8") as f:
             unit = f.read()
