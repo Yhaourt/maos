@@ -4,6 +4,26 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-12-01 — Orientations (discussion with the owner)
+
+**Decided** (directions, not built yet unless said): maOS turns old phones
+into a retro console **with no required extra cost**. It stays a layer on
+Android (no rebuilt crDroid); Magisk stays the root brick. Root's goal: an
+optimised, reproducible setup, the hard-coded `SystemSetup` settings to
+become data profiles (common, per processor family, per device such as
+`lavender`), with a "game" profile applied while `GameActivity` is open and
+undone after. Casting stays Miracast (no maOS TV; PR #3 to test on the LG
+TV). maOS stays the retro console: new multiplayer games would be a web app
+hosted apart, opened as a `.mapp` and offered by the family server; retro
+for two stays in maOS (Game Boy link over the local network, Gambatte's
+link options, to check on the Android build). The server holds the logic,
+the PC app is a remote (PR #2). The key never goes through the console's
+screen. Phone-as-controller by QR code: later, only with a working TV.
+**Open pull requests** (from that discussion, not merged): #1 screen
+capture for the showcase, #2 server CLI (server version 5), #3 game alone
+on the TV (shell 0.4.53): its version numbers now collide with main (shell
+0.4.54, server 4) and must be renumbered when merged.
+
 ## 2026-12-01 — DS games on melonDS DS; one process per game
 
 **Decided** (shell 0.4.52–0.4.54, UI 0.9.75): DS games run on libretro's
