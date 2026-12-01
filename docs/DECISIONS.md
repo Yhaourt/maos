@@ -4,6 +4,62 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-12-01 — A console links itself by reading the server's QR code
+
+**Decided** (shell 0.4.58, server version 8): the server's web page
+(Consoles › Ajouter une console, or "Relier à nouveau") and `maos-server
+pair <console>` show a QR code of `https://<server>/pair#<code>`: a
+one-time code, 10 minutes, stored hashed (`pairing.json`). On the console,
+Paramètres › Serveur › "Relier avec un QR code" opens `ScanActivity` (the
+camera full screen, back or front with Y, B cancels; ZXing core 3.5.3,
+Apache-2.0, in `tools/fetch-libs.ps1`), which reads it; `Backup.pairAsync`
+trades the code for the console's key (`POST /v1/pair`, no key needed,
+sign-in tries limited like the page's) and links as by cable. A name
+already known gets a new key, its saves stay. The page waits and says when
+the console is linked. A device owner maOS gives itself the camera
+permission (`Owner.prepare`).
+**Why:** the owner asked to link a console without a computer. The key
+still never shows on any screen (only a code that works once); linking by
+cable stays.
+**Replaces:** "linking by cable only" (2026-11-30, server CLI).
+**Not tested yet** on the console (no Windows here to build and install the
+APK): the CI compiles it; the camera, the decoding and the pairing round
+trip need a try on the Redmi.
+
+## 2026-12-01 — Automatic checks (CI) and the server's tests
+
+**Decided:** `.github/workflows/ci.yml` runs on every pull request and on
+main: the server's tests (`server/tests/test_server.py`: 42 tests, Python's
+standard library, a server of its own on free ports, nothing on the
+internet; on Python 3.10, Ubuntu 22.04's, and 3.13) and ruff's error rules; shellcheck on the
+shell scripts; the JavaScript's syntax with Node (`tools/check-js.sh`: the
+console's interface, the installer, the scripts inside the pages, the
+server's web page included); the PC app compiled with Mono as C# 5 (what
+Windows' own compiler takes); the Android shell compiled on Linux up to d8
+(`tools/ci-android.sh`: the same libraries, checked against
+`tools/libs.sha256`, and the privileged-permission guard of `build.ps1`).
+The server takes `MAOS_PORT`/`MAOS_ADMIN_PORT` (its checks, for the tests).
+**Found by the tests:** the web page's API answered its "page off" HTML with
+200 when the page was off; now 404 with a JSON error.
+**Found by a code review** (fixed, each with a test): a body the server did
+not read (a GET with one, a refused upload, a chunked body) was read as the
+next request on the connection, whose answer could reach another client
+behind Caddy: a request with a body is now the last on its connection, and
+chunked bodies get 411. HEAD sent the package or save anyway. A console name
+in the owner API was not checked (`..` reached files outside `consoles/`).
+The web page counted a revoked device's cookie as a failed try, so a house
+sharing one address could be locked out, new sign-in included: only sign-in
+links count now, a stale cookie is cleared. A bare game was held twice in
+memory while wrapped (a big DS game could get the service killed on a 1 GB
+server): it is now streamed from files. The installer ignored the server
+fields on a phone that already had maOS and checked them only half-way
+through an install: they are checked before anything runs and sent by
+"Enregistrer" too. `link-server` said "linked" when the console had not
+received it, and now says how to start again when the key was made but no
+console was plugged in.
+**Why:** the owner asked for quality. Until now everything was tested by
+hand, then thrown away: nothing stopped a change from breaking the rest.
+
 ## 2026-12-01 — Public again: the site and the web installer come back
 
 **Decided:** the repository is public again; the showcase (`site/`, the

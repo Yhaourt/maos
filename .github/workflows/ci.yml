@@ -1,0 +1,82 @@
+# Checks on every pull request and on main: the server's tests, the shell
+# scripts, the JavaScript, the PC app and the Android shell compile.
+# Nothing is published here (the site: installer.yml).
+name: Checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  server:
+    name: Server (Python ${{ matrix.python }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # The oldest Python of a supported Ubuntu (22.04), and the newest.
+        python: ['3.10', '3.13']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Lint (pyflakes errors, bugbear)
+        run: pipx run ruff check --select F,E9,B server/
+      - name: Tests
+        run: python -m unittest discover -s server/tests -v
+
+  scripts:
+    name: Shell scripts and JavaScript
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: shellcheck
+        run: shellcheck -S warning server/install.sh tools/link-server.sh tools/magisk-grant/maos-root.sh tools/check-js.sh tools/ci-android.sh
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: JavaScript syntax
+        run: sh tools/check-js.sh
+
+  pc-app:
+    name: PC app (C# 5, as Windows' compiler)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Mono
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq mono-devel >/dev/null
+      - name: Compile
+        run: |
+          mcs -langversion:5 -nologo -target:winexe -out:/tmp/maOS-Serveur.exe \
+            -r:System.dll -r:System.Core.dll -r:System.Drawing.dll -r:System.Windows.Forms.dll \
+            -r:System.Net.Http.dll -r:System.Web.Extensions.dll -r:System.IO.Compression.dll \
+            -resource:server/maos-server.py,maos-server.py -resource:server/install.sh,install.sh \
+            tools/server-app/MaosServer.cs
+
+  android:
+    name: Android shell (compile)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Android SDK pieces
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34" "build-tools;34.0.0" >/dev/null
+      - uses: actions/cache@v4
+        with:
+          path: android/libs
+          key: android-libs-${{ hashFiles('tools/libs.sha256') }}
+      - name: Compile
+        run: sh tools/ci-android.sh

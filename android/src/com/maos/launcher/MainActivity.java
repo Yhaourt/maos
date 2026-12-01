@@ -286,6 +286,16 @@ public class MainActivity extends Activity {
      * The read-only GitHub key is sent once from the PC by build.ps1:
      *   adb shell am start -n com.maos.launcher/.MainActivity --es maos_github_token <key>
      */
+    private static final int SCAN_SERVER = 7;   // ScanActivity: the server's QR code
+
+    @Override
+    protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request, result, data);
+        if (request == SCAN_SERVER && result == RESULT_OK && data != null) {
+            backup.pairAsync(data.getStringExtra(ScanActivity.EXTRA_URL), data.getStringExtra(ScanActivity.EXTRA_CODE));
+        }
+    }
+
     private void readToken(Intent intent) {
         String token = intent != null ? intent.getStringExtra("maos_github_token") : null;
         if (token != null && !token.trim().isEmpty()) {
@@ -656,6 +666,14 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public String getServer() {
             return backup.state();
+        }
+
+        /** The camera reads the server's QR code (ScanActivity), then the console
+         *  links itself: the result comes as maosServerEvent ("paired" or
+         *  "pairError"). Shell 0.4.58+. */
+        @JavascriptInterface
+        public void scanServer(String key) {
+            if (allowed(key)) runOnUiThread(() -> startActivityForResult(new Intent(MainActivity.this, ScanActivity.class), SCAN_SERVER));
         }
 
         /** Send the saves now. */

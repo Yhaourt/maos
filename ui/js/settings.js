@@ -232,11 +232,19 @@
   function serverState() {
     try { return JSON.parse(bridge.getServer()); } catch (e) { return { linked: false }; }
   }
+  // Shell 0.4.58+: the camera reads the server's QR code (its page: Consoles › Ajouter une console).
+  function scanRow(label) {
+    if (!bridge.scanServer) return '';
+    return '<div class="row"><span class="save-info">' + label +
+      '<small>Sur la page du serveur : Consoles › Ajouter une console</small></span>' +
+      '<button class="pill-btn row-btn" data-action="server-scan">Scanner</button></div>';
+  }
   function renderServer() {
     var s = serverState();
     if (!s.linked) {
       return '<div class="row"><span class="save-info">Aucun serveur' +
-        '<small>Les sauvegardes restent sur la console. Un serveur se relie par câble depuis un PC (server/README.md).</small></span></div>';
+        '<small>Les sauvegardes restent sur la console.' + (bridge.scanServer ? '' : ' Un serveur se relie par câble depuis un ordinateur (server/README.md).') +
+        '</small></span></div>' + scanRow('Relier avec un QR code');
     }
     var state = s.busy ? 'En cours…'
       : s.error === 'key' ? 'Clé refusée : relie la console à nouveau'
@@ -247,12 +255,24 @@
       '<div class="row"><span class="save-info">Sauvegardes<small' + (s.error ? ' class="row-alert"' : '') + '>' + state + '</small></span>' +
         '<button class="pill-btn row-btn" data-action="server-backup"' + (s.busy ? ' disabled' : '') + '>Sauvegarder</button></div>' +
       '<div class="row"><span class="save-info">Récupérer<small>Les sauvegardes et les profils que la console n\'a pas</small></span>' +
-        '<button class="pill-btn row-btn" data-action="server-restore"' + (s.busy ? ' disabled' : '') + '>Récupérer</button></div>';
+        '<button class="pill-btn row-btn" data-action="server-restore"' + (s.busy ? ' disabled' : '') + '>Récupérer</button></div>' +
+      scanRow('Changer de serveur');
   }
   // From the shell (Backup.java): a backup or restore started or ended.
   window.maosServerEvent = function (json) {
     var e;
     try { e = JSON.parse(json); } catch (err) { return; }
+    // Linked by the server's QR code (Backup.pairAsync).
+    if (e.paired) {
+      M.sfx.installed();
+      M.showToast('<span>Console reliée au <b>serveur</b></span>');
+    } else if (e.pairError) {
+      M.haptic(30);
+      M.showToast('<span>' + ({
+        expired: 'Code <b>expiré</b> ou déjà utilisé : affichez-en un nouveau',
+        wait: 'Trop d\'essais : réessaie dans <b>10 minutes</b>'
+      }[e.pairError] || 'Impossible de joindre le <b>serveur</b>') + '</span>');
+    }
     if (restoring && !e.busy) {
       restoring = false;
       if (e.error) { M.haptic(30); M.showToast('<span>Impossible de joindre le <b>serveur</b></span>'); }
@@ -474,6 +494,11 @@
       M.sfx.select();
       M.haptic(10);
       bridge.backupNow(window.maosKey);
+    },
+    'server-scan': function () {
+      M.sfx.select();
+      M.haptic(10);
+      bridge.scanServer(window.maosKey);
     },
     'server-restore': function () {
       M.sfx.select();

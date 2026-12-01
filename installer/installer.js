@@ -257,6 +257,11 @@ function readChoices() {
 
 $('install').addEventListener('click', () => {
   readChoices();
+  // Checked before anything runs: a typo must not stop an install half-way.
+  const bad = serverProblem();
+  $('choices-error').textContent = bad;
+  $('choices-error').hidden = !bad;
+  if (bad) { document.querySelector('details.more').open = true; return; }
   if (phone.maos) saveChoices();
   else install();
 });
@@ -273,6 +278,7 @@ async function saveChoices() {
   };
   done(await runSteps([
     ['Vos choix', writeConfig],
+    ['Relier au serveur de la famille', linkServer],
     ['La console se met à jour', () => sh(`am start -n ${PKG}/.MainActivity --ez maos_reload true`)],
   ], 0, done));
 }
@@ -366,14 +372,26 @@ async function install() {
 // The family's maOS server, if one was given (Plus d'options): its address
 // and the console's key (sudo maos-server add <console> on the server) go to
 // the console over the cable, never on its screen (server/README.md).
+function serverFields() {
+  return { url: $('server-url').value.trim().replace(/\/+$/, ''), key: $('server-key').value.trim() };
+}
+
+// What is wrong with the server's fields, in plain words, or '' (nothing given is fine).
+function serverProblem() {
+  const { url, key } = serverFields();
+  if (!url && !key) return '';
+  if (!/^https:\/\/[A-Za-z0-9.-]+(:\d+)?$/.test(url)) return 'L\'adresse du serveur doit ressembler à https://saves.example.org (Plus d\'options).';
+  if (!/^[\w-]{20,}$/.test(key)) return 'La clé de la console n\'est pas complète : copiez-la en entier depuis le serveur (Plus d\'options).';
+  return '';
+}
+
 async function linkServer() {
-  const url = $('server-url').value.trim().replace(/\/+$/, '');
-  const key = $('server-key').value.trim();
+  const { url, key } = serverFields();
   if (!url && !key) return;
-  if (!/^https:\/\/[^\s'"]+$/.test(url) || !/^[\w-]{20,}$/.test(key)) {
-    throw new Error('l\'adresse du serveur (https://…) ou la clé n\'est pas bonne : corrigez-les dans Plus d\'options, puis Réparer');
-  }
-  await sh(`am start -n ${PKG}/.MainActivity --es maos_server_url '${url}' --es maos_server_key '${key}'`);
+  const bad = serverProblem();
+  if (bad) throw new Error(bad);
+  const out = await sh(`am start -n ${PKG}/.MainActivity --es maos_server_url '${url}' --es maos_server_key '${key}'`);
+  if (/Error/.test(out)) throw new Error('la console n\'a pas reçu le serveur (' + out.split('\n').find((l) => /Error/.test(l)) + ')');
 }
 
 // On a phone that already has Magisk (rooted by its owner), maOS gets root

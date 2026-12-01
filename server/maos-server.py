@@ -14,6 +14,7 @@ and a web server in front (Caddy, see server/README.md) gives it HTTPS.
     maos-server.py check [--notify]  health checks (exit code 1 if one fails); --notify: alert on change
     maos-server.py notify [<url>|test|off]   where alerts go (ntfy or any address taking a POST)
     maos-server.py admin-link [--url https://...]   a one-time link (QR code) to the web page, for a phone
+    maos-server.py pair <console> [--url ...]       a QR code the console scans to link itself (no cable)
     maos-server.py admin-web [on|off|<id>]   the web page: on, off, sign a device out; none: show
     maos-server.py saves <console>   its saves, and those deleted on it
     maos-server.py undelete <console> <when>/<profile>/<file>   put a deleted save back
@@ -38,9 +39,11 @@ Data (MAOS_DATA, default /var/lib/maos-server):
     consoles/<console>/seen.json     {"seen": last call, "upload": last save received} (ISO, with offset)
     notify.json, check-state.json    where alerts go; the problems the last alert told
     admin.json                       the web page: on/off, one-time links and sessions (hashed)
+    pairing.json                     consoles' pairing codes (hashed, 10 minutes, once)
     library/<id>.mgame, <id>.mapp     the family's games and apps (docs/PACKAGES.md), for every console
 
 API, every call with "Authorization: Bearer <key>":
+    POST   /v1/pair  (no key)              body {"code"}: a pairing code (QR) -> {"console", "key"}
     GET    /v1/hello                       {"console": name}
     GET    /v1/saves                       {"files": [{"path", "size", "mtime"}]}
     GET    /v1/saves/<profile>/<file>      the file
@@ -208,7 +211,7 @@ def read_package(path, file):
             info = json.loads(z.read("game.json" if kind == "game" else "app.json"))
             cover = z.getinfo("cover.png").file_size if "cover.png" in names else 0
     except (zipfile.BadZipFile, KeyError, ValueError):
-        raise ValueError("not a maOS package (zip with %s)" % ("game.json" if kind == "game" else "app.json"))
+        raise ValueError("not a maOS package (zip with %s)" % ("game.json" if kind == "game" else "app.json")) from None
     if not isinstance(info, dict) or info.get("id") != pid or not info.get("name"):
         raise ValueError("its %s must have the id %s and a name" % ("game.json" if kind == "game" else "app.json", pid))
     if kind == "game" and info.get("rom") not in names:
@@ -363,24 +366,60 @@ def dat_field(block, field):
     return None if not m else (m.group(1) if m.group(1) is not None else m.group(2))
 
 
-def wrap_rom(data, filename, pid=None, name=None, title=None, cover=None, log=print):
-    """A bare game (or a zip holding one) as a .mgame: (file name, package bytes, game.json)."""
+def crc32_of(src, skip=0):
+    """CRC32 of a game's bytes, or of a file read in chunks (never whole in memory), from byte skip."""
+    if isinstance(src, (bytes, bytearray)):
+        return "%08X" % (zlib.crc32(src[skip:]) & 0xFFFFFFFF)
+    crc = 0
+    with open(src, "rb") as f:
+        f.seek(skip)
+        for chunk in iter(lambda: f.read(1024 * 1024), b""):
+            crc = zlib.crc32(chunk, crc)
+    return "%08X" % (crc & 0xFFFFFFFF)
+
+
+def wrap_rom(src, filename, pid=None, name=None, title=None, cover=None, log=print, out=None):
+    """A bare game (or a zip holding one) as a .mgame: (file name, package, game.json).
+    src: the game's bytes or a file's path; out: a path to write the package to
+    (then package is None), else the package is returned as bytes. With paths,
+    the game is streamed: a 512 MB DS game never sits in memory."""
     import io
-    import zlib
     from urllib.parse import quote
-    if filename.lower().endswith(".zip"):
-        try:
-            with zipfile.ZipFile(io.BytesIO(data)) as z:
-                games = [n for n in z.namelist() if os.path.splitext(n)[1].lower() in PLATFORMS]
-                if len(games) != 1:
-                    raise ValueError("the zip must hold exactly one game file (found %d)" % len(games))
-                filename, data = os.path.basename(games[0]), z.read(games[0])
-        except zipfile.BadZipFile:
-            raise ValueError("not a zip")
+    unpacked = None
+    try:
+        if filename.lower().endswith(".zip"):
+            try:
+                with zipfile.ZipFile(src if isinstance(src, str) else io.BytesIO(src)) as z:
+                    games = [n for n in z.namelist() if os.path.splitext(n)[1].lower() in PLATFORMS]
+                    if len(games) != 1:
+                        raise ValueError("the zip must hold exactly one game file (found %d)" % len(games))
+                    filename = os.path.basename(games[0])
+                    if isinstance(src, str):
+                        fd, unpacked = tempfile.mkstemp(dir=os.path.dirname(os.path.abspath(src)), prefix=".up-")
+                        with os.fdopen(fd, "wb") as fo, z.open(games[0]) as fi:
+                            shutil.copyfileobj(fi, fo, 1024 * 1024)
+                        src = unpacked
+                    else:
+                        src = z.read(games[0])
+            except zipfile.BadZipFile:
+                raise ValueError("not a zip") from None
+        return wrap_game(src, filename, pid, name, title, cover, log, out, quote)
+    finally:
+        if unpacked and os.path.exists(unpacked):
+            os.remove(unpacked)
+
+
+def wrap_game(src, filename, pid, name, title, cover, log, out, quote):
     ext = os.path.splitext(filename)[1].lower()
     if ext not in PLATFORMS:
         raise ValueError("%s: not a game file maOS knows (%s)" % (filename, " ".join(sorted(PLATFORMS))))
-    if not data or len(data) > MAX_ROM:
+    size = len(src) if isinstance(src, (bytes, bytearray)) else os.path.getsize(src)
+    if isinstance(src, (bytes, bytearray)):
+        head = bytes(src[:16])
+    else:
+        with open(src, "rb") as f:
+            head = f.read(16)
+    if not size or size > MAX_ROM:
         raise ValueError("empty, or too big (512 MB at most)")
     platform, system = PLATFORMS[ext]
     if ext in (".gen", ".bin"):
@@ -389,11 +428,11 @@ def wrap_rom(data, filename, pid=None, name=None, title=None, cover=None, log=pr
     if not re.match(r"^[a-z0-9][a-z0-9-]{0,63}$", pid or ""):
         raise ValueError("the id must be lowercase letters, digits and dashes (got '%s')" % pid)
 
-    crcs = ["%08X" % (zlib.crc32(data) & 0xFFFFFFFF)]
-    if ext == ".nes" and len(data) > 16 and data[:3] == b"NES":   # the 16-byte header the database may leave out
-        crcs.append("%08X" % (zlib.crc32(data[16:]) & 0xFFFFFFFF))
-    if ext in (".sfc", ".smc") and len(data) % 1024 == 512:       # a copier's 512-byte header, likewise
-        crcs.append("%08X" % (zlib.crc32(data[512:]) & 0xFFFFFFFF))
+    crcs = [crc32_of(src)]
+    if ext == ".nes" and size > 16 and head[:3] == b"NES":       # the 16-byte header the database may leave out
+        crcs.append(crc32_of(src, 16))
+    if ext in (".sfc", ".smc") and size % 1024 == 512:           # a copier's 512-byte header, likewise
+        crcs.append(crc32_of(src, 512))
     log("Looking for the game (CRC32 %s)" % " / ".join(crcs))
     db_title = dat_field(dat_block(database("no-intro", system, log), crcs), "name")
     if db_title:
@@ -446,13 +485,17 @@ def wrap_rom(data, filename, pid=None, name=None, title=None, cover=None, log=pr
     if "cover.png" not in pictures and "title.png" in pictures:       # the title screen stands in for the box art
         pictures["cover.png"] = pictures["title.png"]
 
-    out = io.BytesIO()
-    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+    import io
+    target = out or io.BytesIO()
+    with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr("game.json", json.dumps(info, ensure_ascii=False, separators=(",", ":")))
-        z.writestr(info["rom"], data)
+        if isinstance(src, (bytes, bytearray)):
+            z.writestr(info["rom"], src)
+        else:
+            z.write(src, info["rom"])                    # streamed from the file
         for k, v in pictures.items():
             z.writestr(k, v)
-    return pid + ".mgame", out.getvalue(), info
+    return pid + ".mgame", (None if out else target.getvalue()), info
 
 
 # ------------------------------------------------------------------- HTTP ----
@@ -463,6 +506,21 @@ class Handler(BaseHTTPRequestHandler):
 
     def log_message(self, fmt, *args):   # one line per call, no key in it
         sys.stderr.write("%s %s\n" % (self.log_date_time_string(), fmt % args))
+
+    def parse_request(self):
+        """A request with a body is the last on its connection: a body a route
+        does not read (a GET with one, a refused upload) would otherwise be
+        read as the next request, and its answer reach the next client behind
+        Caddy. Chunked bodies are refused (every client here sends a length)."""
+        if not super().parse_request():
+            return False
+        if self.headers.get("Transfer-Encoding"):
+            self.close_connection = True
+            self.send_error(411, "Content-Length required")
+            return False
+        if self.headers.get("Content-Length", "0").strip() not in ("", "0"):
+            self.close_connection = True
+        return True
 
     def reply(self, code, body=b"", kind="application/json"):
         if isinstance(body, (dict, list)):
@@ -482,6 +540,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", kind)
         self.send_header("Content-Length", str(os.path.getsize(path)))
         self.end_headers()
+        if self.command == "HEAD":
+            return
         with open(path, "rb") as fh:
             shutil.copyfileobj(fh, self.wfile, 1024 * 1024)
 
@@ -775,7 +835,7 @@ class AdminHandler(Handler):
         return [unquote(p) for p in self.path.split("?", 1)[0].split("/") if p]
 
     def console(self, name):
-        if name not in read_consoles() and not os.path.isdir(console_dir(name)):
+        if not CONSOLE.match(name or "") or (name not in read_consoles() and not os.path.isdir(console_dir(name))):
             self.fail(404, "no such console")
             return None
         return name
@@ -809,7 +869,8 @@ class AdminHandler(Handler):
             self.send_header("Content-Disposition", 'attachment; filename="%s"' % os.path.basename(f))
             self.send_header("Content-Length", str(len(data)))
             self.end_headers()
-            self.wfile.write(data)
+            if self.command != "HEAD":
+                self.wfile.write(data)
             return
         self.fail(404, "not found")
 
@@ -892,16 +953,112 @@ class AdminHandler(Handler):
             if rom:
                 from urllib.parse import parse_qs
                 q = {k: v[0] for k, v in parse_qs(self.path.split("?", 1)[1] if "?" in self.path else "").items()}
-                with open(tmp, "rb") as fh:
-                    file, package, _ = wrap_rom(fh.read(), p[3], q.get("id"), q.get("name"), q.get("title"), log=lambda m: None)
-                write_atomic(tmp, package)
-                return self.reply(200, library_add(tmp, file))
+                fd2, wrapped = tempfile.mkstemp(dir=library_dir(), prefix=".up-")
+                os.close(fd2)
+                try:
+                    file, _, _ = wrap_rom(tmp, p[3], q.get("id"), q.get("name"), q.get("title"), log=lambda m: None, out=wrapped)
+                    return self.reply(200, library_add(wrapped, file))
+                finally:
+                    if os.path.exists(wrapped):
+                        os.remove(wrapped)
             return self.reply(200, library_add(tmp, p[2]))
         except ValueError as e:
             return self.fail(400, str(e))
         finally:
             if os.path.exists(tmp):
                 os.remove(tmp)
+
+
+# -------------------------------------------------------------- Pairing ----
+# A console linked by its camera, without a cable (Paramètres › Serveur ›
+# "Relier avec un QR code"): the owner asks for a code (the web page's
+# "Ajouter une console", or maos-server pair <console>), shown as a QR code
+# of https://<server>/pair#<code>, valid 10 minutes, once. The console reads
+# it and trades the code for its key (POST /v1/pair): the key itself is
+# never shown anywhere. A name already known gets a new key (its saves stay).
+
+PAIR_MINUTES = 10
+
+
+def pair_file():
+    return os.path.join(DATA, "pairing.json")
+
+
+def read_pairings():
+    try:
+        with open(pair_file(), encoding="utf-8") as f:
+            pairs = json.load(f)
+        return pairs if isinstance(pairs, list) else []
+    except (OSError, ValueError):
+        return []
+
+
+def write_pairings(pairs):
+    write_atomic(pair_file(), json.dumps(pairs, indent=2).encode("utf-8"))
+    os.chmod(pair_file(), 0o600)
+
+
+def new_pairing(name):
+    """(pairing id, code) for a console to link by QR code."""
+    if not CONSOLE.match(name or ""):
+        raise ValueError("A console name: lowercase letters, digits and -, like salon or console-lea.")
+    code = secrets.token_urlsafe(16)
+    pid = secrets.token_hex(4)
+    with lock:
+        now = time.time()
+        pairs = [p for p in read_pairings() if p.get("expires", 0) > now - 86400]
+        pairs.append({"id": pid, "hash": key_hash(code), "console": name, "expires": now + PAIR_MINUTES * 60, "done": False})
+        write_pairings(pairs)
+    return pid, code
+
+
+def pairing_state(pid):
+    """"waiting", "done" or "expired" (also for an unknown id)."""
+    p = next((p for p in read_pairings() if p.get("id") == pid), None)
+    if not p:
+        return "expired"
+    return "done" if p.get("done") else "waiting" if p.get("expires", 0) > time.time() else "expired"
+
+
+def redeem_pairing(code):
+    """(console, key) for a valid code (used up), else None."""
+    wanted, now = key_hash(code or ""), time.time()
+    with lock:
+        pairs = read_pairings()
+        p = next((p for p in pairs if not p.get("done") and p.get("expires", 0) > now
+                  and hmac.compare_digest(p.get("hash", ""), wanted)), None)
+        if not p:
+            return None
+        key = secrets.token_urlsafe(32)
+        consoles = read_consoles()
+        added = consoles.get(p["console"], {}).get("added") or datetime.datetime.now().isoformat(timespec="seconds")
+        consoles[p["console"]] = {"key": key_hash(key), "added": added}
+        write_consoles(consoles)
+        p["done"], p["hash"] = True, ""
+        write_pairings(pairs)
+    return p["console"], key
+
+
+def pairing_link(base, code):
+    return base.rstrip("/") + "/pair#" + code
+
+
+def qr_svg(text):
+    """The QR code of text as SVG (qrencode, installed by install.sh), or None."""
+    if not shutil.which("qrencode"):
+        return None
+    import subprocess
+    try:
+        r = subprocess.run(["qrencode", "-t", "SVG", "-m", "2", "-o", "-", text], capture_output=True, timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return r.stdout.decode("utf-8") if r.returncode == 0 and r.stdout.startswith(b"<?xml") else None
+
+
+PAIR_PAGE = """<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>maOS Serveur</title><body style="font-family:system-ui,sans-serif;background:#f4f5f8;color:#1d2028;text-align:center;padding:15vh 24px">
+<h1 style="font-size:24px">Ce code est pour une console maOS</h1>
+<p style="color:#6b7080;max-width:420px;margin:0 auto">Sur la console : Paramètres › Serveur › Relier avec un QR code, puis montrez-lui ce code.</p></body>"""
 
 
 # ------------------------------------------------------------ Web admin ----
@@ -916,7 +1073,7 @@ class AdminHandler(Handler):
 
 WEB_LINK_MINUTES = 10
 WEB_COOKIE = "maos_admin"
-web_failures = {}                    # ip -> [count, first time]: refused logins and sessions
+web_failures = {}                    # ip -> [count, first time]: refused sign-in links
 
 
 def web_file():
@@ -1079,13 +1236,29 @@ class PublicHandler(AdminHandler):
         return path if path == "/admin" or path.startswith("/admin/") else None
 
     def do_GET(self):
+        if self.path.split("?", 1)[0] in ("/pair", "/pair/"):
+            return self.static(PAIR_PAGE.encode("utf-8"), "text/html; charset=utf-8")
         return self.web("GET") if self.web_path() else Handler.do_GET(self)
 
     def do_HEAD(self):
         return self.do_GET()
 
     def do_POST(self):
+        if self.path.split("?", 1)[0] == "/v1/pair":
+            return self.pair()
         return self.web("POST") if self.web_path() else self.fail(404, "not found")
+
+    def pair(self):
+        """A console trades a pairing code (its QR code) for its key."""
+        if self.blocked():
+            return self.fail(429, "too many tries: wait 10 minutes")
+        args = self.json_body() or {}
+        got = redeem_pairing(str(args.get("code", "")))
+        if not got:
+            self.refused()
+            return self.fail(401, "code used or expired: make a new one")
+        note_seen(got[0])
+        return self.reply(200, {"console": got[0], "key": got[1]})
 
     def do_PUT(self):
         return self.web("PUT") if self.web_path() else Handler.do_PUT(self)
@@ -1106,6 +1279,8 @@ class PublicHandler(AdminHandler):
 
     def refused(self):
         ip, now = self.client_ip(), time.time()
+        for old in [k for k, v in web_failures.items() if now - v[1] > 600]:
+            del web_failures[old]
         f = web_failures.get(ip)
         web_failures[ip] = [1, now] if not f or now - f[1] > 600 else [f[0] + 1, f[1]]
 
@@ -1147,6 +1322,8 @@ class PublicHandler(AdminHandler):
         if method in ("PUT", "POST") and not path.startswith("/admin/api/"):
             self.close_connection = True
         if not read_web().get("enabled"):
+            if path.startswith("/admin/api/"):
+                return self.fail(404, "the web page is off: sudo maos-server admin-link")
             return self.static(WEB_OFF.encode("utf-8"), "text/html; charset=utf-8")
         if method == "GET" and path in ("/admin", "/admin/"):
             if path == "/admin":
@@ -1162,12 +1339,14 @@ class PublicHandler(AdminHandler):
             return self.static(web_icon(path[7:]), "image/png", "max-age=86400")
         if not path.startswith("/admin/api/"):
             return self.fail(404, "not found")
-        if self.blocked():
-            self.close_connection = True
-            return self.fail(429, "too many tries: wait 10 minutes")
 
         p = self.parts()                     # ["api", ...]
         if method == "POST" and p == ["api", "login"]:
+            # Only sign-in tries count (a link's token cannot be guessed, but
+            # nobody gets to try forever). A session is never blocked.
+            if self.blocked():
+                self.close_connection = True
+                return self.fail(429, "too many tries: wait 10 minutes")
             args = self.json_body()
             session = redeem_admin_link(args.get("token"), args.get("device")) if args is not None else None
             if not session:
@@ -1185,10 +1364,17 @@ class PublicHandler(AdminHandler):
 
         me = admin_session(self.cookie())
         if not me:
+            # A signed-out or revoked device: its cookie is cleared (it does
+            # not count as a try: the house shares one address).
+            body = json.dumps({"error": "not signed in"}).encode("utf-8")
+            self.send_response(401)
             if self.cookie():
-                self.refused()
-            self.close_connection = method in ("PUT", "POST")
-            return self.fail(401, "not signed in")
+                self.send_header("Set-Cookie", "%s=; Path=/admin; Max-Age=0; HttpOnly; Secure; SameSite=Strict" % WEB_COOKIE)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
         if method != "GET" and not self.allowed(True):
             return
 
@@ -1226,8 +1412,20 @@ class PublicHandler(AdminHandler):
                     os.remove(notify_file())
                 return self.reply(200, {"ok": True})
             return self.fail(400, "action: ntfy, test or off")
+        if method == "POST" and p == ["api", "pair"]:
+            base = site_base()
+            if not base:
+                return self.fail(409, "the server's address is unknown: sudo maos-server admin-link --url https://...")
+            try:
+                pid, code = new_pairing(str((self.json_body() or {}).get("name", "")))
+            except ValueError as e:
+                return self.fail(400, str(e))
+            link = pairing_link(base, code)
+            return self.reply(200, {"id": pid, "url": link, "svg": qr_svg(link), "minutes": PAIR_MINUTES})
+        if method == "GET" and len(p) == 3 and p[:2] == ["api", "pair"]:
+            return self.reply(200, {"state": pairing_state(p[2])})
         if method == "POST" and p == ["api", "consoles"]:
-            return self.fail(403, "a console is linked by cable (its key never shows on a screen)")
+            return self.fail(403, "a console is linked by its QR code (its key never shows on a screen)")
         # The rest: the owner API's own routes.
         return getattr(AdminHandler, "do_" + method)(self)
 
@@ -1294,8 +1492,11 @@ def ago(when):
 
 
 def service_ports():
-    """The ports the installed service listens on (its unit file), else the defaults."""
+    """The ports the installed service listens on (its unit file, or MAOS_PORT
+    and MAOS_ADMIN_PORT: the tests), else the defaults."""
     ports = {"port": 8787, "admin_port": 8788}
+    if os.environ.get("MAOS_PORT"):
+        return {"port": int(os.environ["MAOS_PORT"]), "admin_port": int(os.environ.get("MAOS_ADMIN_PORT", "0"))}
     try:
         with open("/etc/systemd/system/maos-server.service", encoding="utf-8") as f:
             unit = f.read()
@@ -1326,11 +1527,19 @@ def probe(url, timeout=3):
 
 
 def systemd_state(unit):
-    """'active', 'inactive', 'failed'... or None without systemd."""
+    """'active', 'inactive', 'failed'... or None without systemd or without
+    that unit (a server started by hand, or in a container: nothing to say)."""
     if not shutil.which("systemctl"):
         return None
     import subprocess
-    r = subprocess.run(["systemctl", "is-active", unit], capture_output=True, text=True)
+    try:
+        load = subprocess.run(["systemctl", "show", "-p", "LoadState", "--value", unit],
+                              capture_output=True, text=True, timeout=10).stdout.strip()
+        if load in ("", "not-found"):
+            return None
+        r = subprocess.run(["systemctl", "is-active", unit], capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        return None
     return r.stdout.strip() or None
 
 
@@ -1677,36 +1886,43 @@ def cmd_library_list(args):
 
 def cmd_library_add(args):
     src = args.file
+    os.makedirs(library_dir(), exist_ok=True)
+    temps = []                                   # .up- files of this run, removed at the end
+
+    def temp():
+        fd, path = tempfile.mkstemp(dir=library_dir(), prefix=".up-")
+        os.close(fd)
+        temps.append(path)
+        return path
     try:
-        if src == "-":
+        if src == "-":                           # streamed to a file: never whole in memory
             if not args.filename:
                 sys.exit("From stdin, give --filename (its name tells the game type).")
-            data, filename = sys.stdin.buffer.read(MAX_ROM + 1), args.filename
+            src, filename = temp(), args.filename
+            with open(src, "wb") as f:
+                shutil.copyfileobj(sys.stdin.buffer, f, 1024 * 1024)
         else:
-            with open(src, "rb") as f:
-                data = f.read(MAX_ROM + 1)
             filename = args.filename or os.path.basename(src)
+        if os.path.getsize(src) > MAX_PACKAGE:
+            sys.exit("Too big (512 MB at most).")
         cover = None
         if args.cover:
             with open(args.cover, "rb") as f:
                 cover = f.read()
         if PACKAGE.match(filename) and not (args.id or args.name or args.title or cover):
-            file, package = filename, data         # a package, as it is
+            file, package = filename, src          # a package, as it is
         else:
             if os.path.splitext(filename)[1].lower() in (".mgame", ".mapp"):
                 sys.exit("A package is added as it is (named <id>.mgame or <id>.mapp), without --id/--name/--title/--cover.")
-            file, package, _ = wrap_rom(data, filename, args.id, args.name, args.title, cover)
-        os.makedirs(library_dir(), exist_ok=True)
-        fd, tmp = tempfile.mkstemp(dir=library_dir(), prefix=".up-")
-        with os.fdopen(fd, "wb") as f:
-            f.write(package)
-        try:
-            item = library_add(tmp, file)
-        finally:
-            if os.path.exists(tmp):
-                os.remove(tmp)
+            package = temp()
+            file, _, _ = wrap_rom(src, filename, args.id, args.name, args.title, cover, out=package)
+        item = library_add(package, file)
     except (OSError, ValueError) as e:
         sys.exit(str(e))
+    finally:
+        for t in temps:
+            if os.path.exists(t):
+                os.remove(t)
     print("Added: %s (%s), %s. Every console sees it under \"Sur le serveur\"." % (item["name"], item["file"], size_label(item["size"])))
 
 
@@ -1752,6 +1968,25 @@ def cmd_admin_link(args):
     if shutil.which("qrencode"):
         subprocess.run(["qrencode", "-t", "ANSIUTF8", "-m", "2", link])
     print("Scan it with the phone (or open the link) within %d minutes; it works once:" % WEB_LINK_MINUTES)
+    print(link)
+    if not shutil.which("qrencode"):
+        print("(For a QR code: sudo apt install qrencode)")
+
+
+def cmd_pair(args):
+    base = (args.url or site_base() or "").rstrip("/")
+    if not re.match(r"^https?://[^/\s]+$", base):
+        sys.exit("The server's https address? maos-server pair <console> --url https://saves.example.org")
+    try:
+        _, code = new_pairing(args.console)
+    except ValueError as e:
+        sys.exit(str(e))
+    link = pairing_link(base, code)
+    import subprocess
+    if shutil.which("qrencode"):
+        subprocess.run(["qrencode", "-t", "ANSIUTF8", "-m", "2", link])
+    print("On the console: Paramètres › Serveur › Relier avec un QR code, then show it this (%d minutes, once)."
+          % PAIR_MINUTES)
     print(link)
     if not shutil.which("qrencode"):
         print("(For a QR code: sudo apt install qrencode)")
@@ -1807,6 +2042,10 @@ def main():
     ck = sub.add_parser("check", help="health checks (exit code 1 if one fails)")
     ck.add_argument("--notify", action="store_true", help="alert (maos-server notify) when the problems change")
     ck.set_defaults(fn=cmd_check)
+    pa = sub.add_parser("pair", help="a QR code a console scans to link itself (no cable); a known name gets a new key")
+    pa.add_argument("console")
+    pa.add_argument("--url", help="the server's https address, when Caddy's cannot be read")
+    pa.set_defaults(fn=cmd_pair)
     al = sub.add_parser("admin-link", help="a one-time link (QR code) that signs a phone into the web page")
     al.add_argument("--url", help="the server's https address, when Caddy's cannot be read")
     al.set_defaults(fn=cmd_admin_link)
@@ -2046,6 +2285,7 @@ async function showState() {
 
 async function showConsoles() {
   if (view && view.console) return showConsole(view.console);
+  if (view && view.pair) return showPair(view.pair);
   wait();
   let list;
   try { list = await api("GET", "consoles"); } catch (e) { return; }
@@ -2054,8 +2294,57 @@ async function showConsoles() {
     '<div class="row tap" data-c="' + esc(c.name) + '"><div class="main"><div class="t">' + esc(c.name) + (c.linked ? '' : ' <span style="color:var(--text-3)">(retirée)</span>') + '</div>' +
     '<div class="s' + (c.linked && old(c.seen, 7) ? ' bad' : '') + '">Vu ' + when(c.seen) + ' · ' + c.saves + ' sauvegarde' + (c.saves > 1 ? 's' : '') + '</div></div><span class="chev">›</span></div>').join("")
     : '<div class="empty">Aucune console reliée</div>') + '</div>' +
-    '<p class="muted">Relier une console : elle se branche en USB à un ordinateur (ou au serveur), voir <code>server/README.md</code>.</p>');
+    '<div style="margin-top:16px"><button class="primary wide" id="add-console">Ajouter une console</button></div>' +
+    '<p class="muted">La console lit un QR code avec sa caméra : rien à brancher.</p>');
   app.querySelectorAll("[data-c]").forEach(el => el.onclick = () => { view = { console: el.dataset.c }; showConsole(el.dataset.c); });
+  document.getElementById("add-console").onclick = () => askName();
+}
+
+// A new console: its name, then its QR code.
+function askName() {
+  shell('<button class="back" id="back">‹ Consoles</button><h2>Ajouter une console</h2><div class="card block">' +
+    '<p>Son nom, en minuscules, sans espace : <b>salon</b>, <b>chambre-lea</b>…</p>' +
+    '<input id="name" autocomplete="off" autocapitalize="none" spellcheck="false" style="width:100%;height:48px;border-radius:14px;border:1px solid var(--line);padding:0 14px;font:inherit;margin-bottom:12px">' +
+    '<p id="name-error" class="s" style="color:var(--danger-text)" hidden></p>' +
+    '<button class="primary wide" id="go">Afficher son QR code</button></div>');
+  document.getElementById("back").onclick = () => { view = null; showConsoles(); };
+  const input = document.getElementById("name");
+  input.focus();
+  document.getElementById("go").onclick = () => {
+    const name = input.value.trim().toLowerCase().replace(/\s+/g, "-");
+    if (!/^[a-z0-9][a-z0-9-]{0,31}$/.test(name)) {
+      const e = document.getElementById("name-error"); e.hidden = false;
+      e.textContent = "Des lettres sans accent, des chiffres et des tirets seulement.";
+      return;
+    }
+    showPair(name);
+  };
+}
+
+// The QR code a console scans (Paramètres › Serveur › Relier avec un QR code); waits for it.
+async function showPair(name) {
+  wait();
+  let r;
+  try { r = await api("POST", "pair", { name }); } catch (e) { toast(e.message, true); view = null; return showConsoles(); }
+  view = { pair: name };
+  const qr = r.svg ? '<img alt="QR code" style="width:100%;max-width:300px;display:block;margin:8px auto 16px;image-rendering:pixelated" src="data:image/svg+xml;base64,' +
+    btoa(unescape(encodeURIComponent(r.svg))) + '">' : '<p><code>' + esc(r.url) + '</code></p><p>(Pour un QR code : <code>sudo apt install qrencode</code> sur le serveur.)</p>';
+  shell('<button class="back" id="back">‹ Consoles</button><h2>Relier « ' + esc(name) + ' »</h2><div class="card block" style="text-align:center">' + qr +
+    '<ol style="text-align:left"><li>Sur la console, avec le profil admin : <b>Paramètres › Serveur</b>.</li>' +
+    '<li>Touchez <b>Relier avec un QR code</b>, puis montrez-lui ce code.</li></ol>' +
+    '<p id="pair-state"><b>En attente de la console…</b> (valable ' + r.minutes + ' minutes, une seule fois)</p></div>');
+  document.getElementById("back").onclick = () => { view = null; showConsoles(); };
+  const poll = async () => {
+    if (tab !== "consoles" || !view || view.pair !== name) return;
+    let st = "waiting";
+    try { st = (await api("GET", "pair/" + enc(r.id))).state; } catch (e) { /* retry */ }
+    const el = document.getElementById("pair-state");
+    if (!el) return;
+    if (st === "done") { toast("« " + name + " » est reliée."); view = { console: name }; return showConsole(name); }
+    if (st === "expired") { el.innerHTML = 'Le code a expiré. <button class="small" id="again">Nouveau code</button>'; document.getElementById("again").onclick = () => showPair(name); return; }
+    setTimeout(poll, 2500);
+  };
+  setTimeout(poll, 2500);
 }
 
 async function showConsole(name) {
@@ -2080,9 +2369,11 @@ async function showConsole(name) {
     return '<div class="row"><div class="main"><div class="t">' + esc(d[0]) + '</div><div class="s">' + esc(profileName(files.profiles, s.profile)) + ' · supprimée ' + stamp(s.deleted) + '</div></div>' +
       '<button class="small" data-undelete="' + esc(s.path) + '">Remettre</button></div>';
   }).join("") + '</div><p class="muted">Remise, une sauvegarde revient sur la console avec Paramètres › Serveur › Récupérer.</p>';
-  if (c.linked) html += '<div style="margin-top:24px"><button class="danger wide" id="remove">Retirer cette console</button></div>';
+  html += '<div style="margin-top:24px" class="btns"><button class="wide" id="relink">Relier à nouveau (QR code)</button>' +
+    (c.linked ? '<button class="danger wide" id="remove">Retirer cette console</button>' : '') + '</div>';
   shell(html);
   document.getElementById("back").onclick = () => { view = null; showConsoles(); };
+  document.getElementById("relink").onclick = () => showPair(name);
   app.querySelectorAll("[data-undelete]").forEach(b => b.onclick = async () => {
     b.disabled = true;
     try { await api("POST", "consoles/" + enc(name) + "/undelete", { path: b.dataset.undelete }); toast("Remise sur le serveur."); }

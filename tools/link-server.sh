@@ -18,7 +18,12 @@ set -eu
 activity='com.maos.launcher/.MainActivity'
 
 command -v adb >/dev/null 2>&1 || { echo 'adb not found (Android platform-tools: apt install adb, brew install android-platform-tools).'; exit 1; }
-[ "$(adb get-state 2>/dev/null || true)" = device ] || { echo 'No console plugged in (adb get-state).'; exit 1; }
+if [ "$(adb get-state 2>/dev/null || true)" != device ]; then
+  echo 'No console plugged in (adb get-state).'
+  [ -t 0 ] || echo 'Its key was made on the server but not sent: plug the console in, then sudo maos-server remove <console> and run this again.'
+  exit 1
+fi
+adb shell pm path com.maos.launcher 2>/dev/null | grep -q '^package:' || { echo 'maOS is not installed on the phone plugged in.'; exit 1; }
 
 if [ "${1:-}" = --forget ]; then
   adb shell am start -n "$activity" --ez maos_server_forget true >/dev/null 2>&1
@@ -45,6 +50,10 @@ fi
 key="$(printf '%s' "$key" | tr -d ' \r\n\t')"
 printf '%s' "$key" | grep -Eq '^[A-Za-z0-9_-]{20,}$' || { echo 'That does not look like a maOS server key.'; exit 1; }
 
-adb shell am start -n "$activity" --es maos_server_url "$url" --es maos_server_key "$key" >/dev/null 2>&1
+out="$(adb shell am start -n "$activity" --es maos_server_url "$url" --es maos_server_key "$key" 2>&1 || true)"
 key=''
+if printf '%s' "$out" | grep -q 'Error'; then
+  echo "The console did not get it: $(printf '%s' "$out" | grep 'Error' | head -n 1)"
+  exit 1
+fi
 echo "Console linked to $url. It sends its saves now; Paramètres > Serveur shows how it went."

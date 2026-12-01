@@ -32,3 +32,6 @@ android/libs/
 # The PC app maOS Serveur (tools/server-app/build.ps1)
 /dist/
 __pycache__/
+
+# The CI's Android compile (tools/ci-android.sh)
+build-ci/
