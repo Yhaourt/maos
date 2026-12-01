@@ -190,6 +190,9 @@ public class GameActivity extends Activity implements LifecycleOwner {
             });
         }
         byte[] ram = read(srm);
+        // A DS game saved with the old melonds core, which kept its own "<game>.sav"
+        // (same bytes): melonDS DS gets it through maOS, as .srm from now on.
+        if (ram == null && core.startsWith("melonds")) ram = read(new File(srm.getParentFile(), srm.getName().replaceAll("\\.srm$", ".sav")));
         if (ram != null) data.setSaveRAMState(ram);       // the game's own save, this profile's
         retro = new GLRetroView(this, data);
         lifecycle.addObserver(retro);

@@ -4,6 +4,28 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-12-01 — DS games on melonDS DS; one process per game
+
+**Decided** (shell 0.4.52–0.4.54, UI 0.9.75): DS games run on libretro's
+**melonDS DS** core (`melondsds`) instead of the old `melonds`. With the old
+one, Pokémon SoulSilver showed "erreur de communication" at Start as soon as
+a save existed: its save was intact (checked: both blocks' CRC16 right), but
+the old core, finding a `.sav`, set the cartridge up from the file's size and
+lost the infrared chip HeartGold/SoulSilver carts carry (Pokéwalker), which
+the game talks to over the save's line. melonDS DS emulates it (the game
+offers "Connexion au Pokéwalker") and loads the save. melonDS DS gives the
+save to maOS like the other cores (`.srm`); a `.sav` left by the old core is
+used when there is no `.srm` yet (the owner's was copied by hand). Also, the
+game's process now ends with the game (two seconds after, for the core to
+close): a core loaded twice in one process can keep state from the first
+game. `.sav` counts as a save (listed, backed up).
+**Why:** the owner's SoulSilver save would not load.
+**Left:** melonDS DS has its own option names (`melonds_screen_layout1`,
+`melonds_firmware_language`...): the defaults fit (screens one above the
+other); the old core's options are still passed and ignored. The pause
+menu's save made with the old core (`.state`) cannot be loaded by melonDS
+DS. DS speed on melonDS DS still to be felt in play.
+
 ## 2026-11-30 — DS speed: melonDS's options really on; no free games left
 
 **Decided** (shell 0.4.51, UI 0.9.74): the DS options were given as
