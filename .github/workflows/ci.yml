@@ -54,6 +54,21 @@ jobs:
       - name: maOS Admin's browser bricks (codes, zip, packs), checked against the server's rules
         run: node tools/ci/js-test.mjs
 
+  admin-page:
+    name: maOS Admin in a browser (nothing jumps)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Playwright and its Chromium
+        run: |
+          npm install --no-save --no-package-lock playwright@1.63.0
+          npx playwright install --with-deps chromium
+      - name: Every screen, by server and by cable, phone and computer, slow answers
+        run: node tools/ci/admin-steady.mjs
+
   android:
     name: Android shell (compile, package)
     runs-on: ubuntu-latest

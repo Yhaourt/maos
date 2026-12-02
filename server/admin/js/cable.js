@@ -70,7 +70,7 @@ function render() {
   }
   if (!adb) {
     app.innerHTML = head + '<div class="card block"><p>Brancher le téléphone à cet ordinateur avec un câble USB.</p>' +
-      '<button class="primary wide" id="plug">Connecter</button><p id="cable-status" style="margin-top:12px"></p></div>' +
+      '<button class="primary wide" id="plug">Connecter</button><p id="cable-status" style="margin-top:12px;min-height:1.45em"></p></div>' +
       '<h2>Activer le débogage USB</h2><div class="card block"><div class="btns" id="brands">' +
       [['xiaomi', 'Xiaomi, Redmi, Poco'], ['samsung', 'Samsung'], ['other', 'Autre']].map(([b, l]) => '<button class="small" data-brand="' + b + '">' + l + '</button>').join('') +
       '</div><ol id="howto" style="margin-top:12px"></ol></div>';
@@ -110,7 +110,7 @@ function render() {
       '<p>Des jeux à débloquer avec un code, sur la console : Bibliothèque › Activer un code.</p>' +
       '<button class="wide" id="pack">Créer un pack</button></div>' +
       '<h2>Serveur de la famille</h2><div class="card block">' +
-      '<p>Sur la page du serveur : Consoles › Ajouter une console. Puis, sur la console : Paramètres › Serveur › Scanner.</p>' +
+      '<p>Dans maOS Admin du serveur : Consoles › Ajouter une console. Puis, sur la console : Paramètres › Serveur › Scanner.</p>' +
       '<details><summary>Avec une clé</summary>' +
       '<input class="field" id="srv-url" placeholder="https://saves.example.org" autocomplete="off" spellcheck="false" style="margin-top:8px">' +
       '<input class="field" id="srv-key" placeholder="Clé de la console" autocomplete="off" spellcheck="false" style="margin-top:8px">' +
@@ -144,13 +144,18 @@ function render() {
 
 // The install's context (install.js): this phone, the APK and root keeper published beside this page.
 const env = (more) => Object.assign({ sh, push: (blob, path) => adb.push(blob, path), phone, apk: 'files/maos.apk',
-  keeper: '../tools/magisk-grant/maos-root.sh', ask: (t) => { const el = document.getElementById('ask'); if (el) { el.textContent = t; el.hidden = !t; } } }, more);
+  keeper: '../tools/magisk-grant/maos-root.sh', ask: (t) => {
+    // In the place of "Garder le téléphone branché.": nothing moves.
+    const el = document.getElementById('ask');
+    if (el) { el.textContent = t || KEEP; el.style.color = t ? 'var(--accent-text)' : ''; el.style.fontWeight = t ? '600' : ''; }
+  } }, more);
+const KEEP = 'Garder le téléphone branché.';
 
 // Steps one after the other, each ticked; a failure says why, and "Reprendre" goes on from there.
 async function runSteps(title, steps, doneText, from = 0) {
   if (!from) {
-    app.innerHTML = '<h2>' + esc(title) + '</h2><div class="card block"><p>Garder le téléphone branché.</p>' +
-      '<p id="ask" style="color:var(--accent-text);font-weight:600" hidden></p><ol id="steps"></ol><p id="result"></p>' +
+    app.innerHTML = '<h2>' + esc(title) + '</h2><div class="card block"><p id="ask">' + KEEP + '</p>' +
+      '<ol id="steps"></ol><p id="result"></p>' +
       '<div class="btns"><button id="resume" hidden>Reprendre</button><button id="back-console" hidden>Revenir à la console</button></div></div>';
   }
   const list = document.getElementById('steps');
@@ -215,6 +220,8 @@ async function plug() {
 }
 
 async function refresh() {
+  const again = document.getElementById('again');
+  if (again) { again.disabled = true; again.textContent = 'Actualisation…'; }
   try { phone = await readPhone(); render(); } catch (e) { adb = null; render(); status('Le téléphone ne répond plus : le rebrancher.', true); }
 }
 

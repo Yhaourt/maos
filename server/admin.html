@@ -20,6 +20,7 @@
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 [hidden] { display: none !important; }
+html { scrollbar-gutter: stable; }
 html, body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--font); font-size: 16px;
   -webkit-font-smoothing: antialiased; letter-spacing: -0.01em; }
 body { padding: calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 96px); max-width: 640px; margin: 0 auto; }
@@ -35,6 +36,7 @@ h2 { font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: u
 .row .t { font-weight: 500; overflow-wrap: anywhere; }
 .row .s { color: var(--text-2); font-size: 14px; margin-top: 2px; overflow-wrap: anywhere; }
 .row .s.bad { color: var(--danger-text); }
+.sk { display: inline-block; height: .75em; width: 50%; border-radius: 6px; background: var(--surface-2); vertical-align: middle; }
 .row.tap { cursor: pointer; }
 .row.tap:active { background: var(--surface-2); }
 .chev { color: var(--text-3); font-size: 22px; }
@@ -183,12 +185,37 @@ function profileName(profiles, id) { const p = profiles[id]; return p && p.name 
 function shell(html) {
   app.innerHTML = '<header>' + LOGO + '<h1>maOS Admin</h1><span class="host">' + esc(me ? me.host : "") + '</span></header>' + html;
 }
-function wait() { shell('<div class="card"><div class="empty">Chargement…</div></div>'); }
+
+// Every screen shows at once what it showed last (kept on this device), then
+// the fresh data, in place and only if it changed: nothing flashes empty,
+// nothing jumps.
+const CACHE = "maos-admin-screens";
+let screens = {};
+try { screens = JSON.parse(localStorage.getItem(CACHE)) || {}; } catch (e) { screens = {}; }
+let painting = 0;
+async function screen(key, skeleton, load, paint, fail, quiet) {
+  const mine = ++painting;
+  const last = screens[key];
+  if (!quiet) { if (last !== undefined) paint(last); else shell(skeleton); }
+  let data;
+  try { data = await load(); } catch (e) { if (mine === painting && fail) fail(e); return; }
+  if (mine !== painting) return;                     // another screen since
+  if (!quiet && JSON.stringify(data) === JSON.stringify(last)) return;
+  screens[key] = data;
+  try { localStorage.setItem(CACHE, JSON.stringify(screens)); } catch (e) { /* private mode */ }
+  paint(data);
+}
+function forget() { screens = {}; try { localStorage.removeItem(CACHE); } catch (e) { /* private mode */ } }
+// The first time, a skeleton: only what is sure to be there, at its final
+// size (headings, rows of grey bars as tall as real ones); what depends on
+// the data comes below it, so nothing already shown moves.
+const skRows = n => '<div class="card">' + Array.from({ length: n }, () =>
+  '<div class="row"><div class="main"><div class="t"><span class="sk" style="width:45%"></span></div><div class="s"><span class="sk" style="width:65%"></span></div></div></div>').join("") + '</div>';
 
 function render() {
   nav.hidden = !me;
   nav.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.tab === tab));
-  if (!me) return showLogin();
+  if (!me) { painting++; return showLogin(); }
   ({ state: showState, consoles: showConsoles, library: showLibrary, settings: showSettings })[tab]();
 }
 
@@ -199,13 +226,15 @@ function showLogin(message) {
     '<p>puis scanner le QR code affiché.</p></div>';
 }
 
-async function showState(fresh) {
-  wait();
-  const head = '<div class="card big"><div class="ring wait">…</div><div><div class="t">Vérification…</div></div></div>';
-  shell(head);
-  let r;
-  try { r = await api("GET", "check"); } catch (e) { return shell('<div class="card"><div class="empty">' + esc(e.message) + '</div></div>'); }
-  if (tab !== "state") return;
+let allChecks = false;
+function showState(fresh) {
+  const again = document.getElementById("again");
+  if (fresh && again) { again.disabled = true; again.textContent = "Vérification…"; }
+  const skeleton = '<div class="card big"><div class="ring wait">…</div><div><div class="t">Vérification…</div></div></div>';
+  screen("state", skeleton, () => Promise.all([api("GET", "check"), api("GET", "update" + (fresh ? "?fresh=1" : ""))]), paintState,
+    e => shell('<div class="card"><div class="empty">' + esc(french(e)) + '</div></div>'), fresh === true && !!again);
+}
+function paintState([r, u]) {
   const lv = r.results.some(x => x.level === "FAIL") ? "FAIL" : r.results.some(x => x.level === "WARN") ? "WARN" : "OK";
   const nf = r.results.filter(x => x.level === "FAIL").length, nw = r.results.filter(x => x.level === "WARN").length;
   const title = lv === "OK" ? "Tout va bien" : [nf ? plural(nf, "problème", "problèmes") : "", nw ? plural(nw, "point à regarder", "points à regarder") : ""].filter(Boolean).join(", ");
@@ -216,30 +245,36 @@ async function showState(fresh) {
   // Only what needs attention; every check on demand.
   shell('<div class="card big"><div class="ring ' + lv + '">' + (lv === "OK" ? "✓" : "!") + '</div><div><div class="t">' + esc(title) + '</div></div></div>' +
     (issues.length ? '<div class="card" style="margin-top:12px">' + issues.map(line).join("") + '</div>' : '') +
-    '<h2>Serveur</h2><div class="card" id="update-card"><div class="row"><div class="main"><div class="t">Version ' + me.version + '</div><div class="s">…</div></div></div></div>' +
+    '<h2>Serveur</h2><div class="card" id="update-card">' + updateCard(u) + '</div>' +
     '<div style="margin-top:16px" class="btns"><button class="wide" id="again">Vérifier à nouveau</button><button class="wide" id="all">Toutes les vérifications</button></div>' +
-    '<div class="card" id="all-checks" style="margin-top:12px" hidden>' + sorted.map(line).join("") + '</div>' +
+    '<div class="card" id="all-checks" style="margin-top:12px"' + (allChecks ? '' : ' hidden') + '>' + sorted.map(line).join("") + '</div>' +
     installHint());
   document.getElementById("again").onclick = () => showState(true);
-  document.getElementById("all").onclick = () => { document.getElementById("all-checks").hidden ^= true; };
-  showUpdate(undefined, fresh === true);
+  document.getElementById("all").onclick = () => { allChecks = !allChecks; document.getElementById("all-checks").hidden = !allChecks; };
+  bindUpdate(u);
   bindInstall();
 }
 
 // The server's version, the newest on GitHub, and "Mettre à jour" (done by
 // the server itself; the page waits for it to come back on its new version).
-async function showUpdate(message, fresh) {
+async function showUpdate(message) {
+  let u;
+  try { u = await api("GET", "update"); } catch (e) { return; }
   const card = document.getElementById("update-card");
   if (!card) return;
-  let u;
-  try { u = await api("GET", "update" + (fresh ? "?fresh=1" : "")); } catch (e) { return; }
+  card.innerHTML = updateCard(u, message);
+  bindUpdate(u);
+}
+function updateCard(u, message) {
   const newer = u.latest && u.latest > u.version;
   const failed = u.last && u.last.code && !message;
-  card.innerHTML = '<div class="row"><div class="main"><div class="t">Version ' + u.version + (newer ? ' · version ' + u.latest + ' disponible' : u.latest ? ' · à jour' : '') + '</div>' +
+  return '<div class="row"><div class="main"><div class="t">Version ' + u.version + (newer ? ' · version ' + u.latest + ' disponible' : u.latest ? ' · à jour' : '') + '</div>' +
     '<div class="s' + (failed ? ' bad' : '') + '">' + esc(message || (u.pending ? "Mise à jour demandée…" : failed ? "La dernière mise à jour a échoué (" + when(u.last.at) + ")" : "")) + '</div></div>' +
     (newer && u.possible && !u.pending ? '<button class="small primary" id="do-update">Mettre à jour</button>' : '') + '</div>' +
     (newer && !u.possible ? '<div class="block"><p>Une fois sur le serveur : <code>sudo maos-server update</code>. Ensuite, la mise à jour se fera d\'ici.</p></div>' : '') +
     (failed && u.last.log ? '<div class="block"><p><code style="white-space:pre-wrap">' + esc(u.last.log) + '</code></p></div>' : '');
+}
+function bindUpdate(u) {
   const btn = document.getElementById("do-update");
   if (btn) btn.onclick = async () => {
     btn.disabled = true;
@@ -253,19 +288,17 @@ async function waitForUpdate(from, to, started) {
   if (!card || tab !== "state") return;
   let v = null;
   try { v = (await api("GET", "me")).version; } catch (e) { /* restarting */ }
-  if (v && v >= to) { me.version = v; toast("Serveur mis à jour : version " + v); return showState(); }
+  if (v && v >= to) { me.version = v; toast("Serveur mis à jour : version " + v); return showState(true); }
   if (Date.now() - started > 180000) return showUpdate("La mise à jour prend du temps : revenir dans un moment.");
   card.querySelector(".s").textContent = "Mise à jour en cours…";
   setTimeout(() => waitForUpdate(from, to, started), 3000);
 }
 
-async function showConsoles() {
+function showConsoles() {
   if (view && view.console) return showConsole(view.console);
   if (view && view.pair) return showPair(view.pair);
-  wait();
-  let list;
-  try { list = await api("GET", "consoles"); } catch (e) { return; }
-  if (tab !== "consoles") return;
+  screen("consoles", '<h2>Consoles</h2>',
+    () => api("GET", "consoles"), list => {
   shell('<h2>Consoles</h2><div class="card">' + (list.length ? list.map(c =>
     '<div class="row tap" data-c="' + esc(c.name) + '"><div class="main"><div class="t">' + esc(c.name) + (c.linked ? '' : ' <span style="color:var(--text-3)">(retirée)</span>') + '</div>' +
     '<div class="s' + (c.linked && old(c.seen, 7) ? ' bad' : '') + '">' + (c.seen ? 'Vue ' + when(c.seen) : 'Jamais vue') + ' · ' + plural(c.saves, "sauvegarde", "sauvegardes") + '</div></div><span class="chev">›</span></div>').join("")
@@ -273,10 +306,12 @@ async function showConsoles() {
     '<div style="margin-top:16px"><button class="primary wide" id="add-console">Ajouter une console</button></div>');
   app.querySelectorAll("[data-c]").forEach(el => el.onclick = () => { view = { console: el.dataset.c }; showConsole(el.dataset.c); });
   document.getElementById("add-console").onclick = () => askName();
+  });
 }
 
 // A new console: its name, then its QR code.
 function askName() {
+  painting++;
   shell('<button class="back" id="back">‹ Consoles</button><h2>Ajouter une console</h2><div class="card block">' +
     '<p>Nom de la console :</p><input class="field" id="name" placeholder="Salon" autocomplete="off" spellcheck="false" style="margin-bottom:12px">' +
     '<button class="primary wide" id="go">Continuer</button></div>');
@@ -292,15 +327,19 @@ function askName() {
 
 // The QR code a console scans (Paramètres › Serveur › Relier avec un QR code); waits for it.
 async function showPair(name) {
-  wait();
+  const mine = ++painting;
+  shell('<button class="back">‹ Consoles</button><h2>Relier « ' + esc(name) + ' »</h2><div class="card block" style="text-align:center">' +
+    '<div style="width:100%;max-width:300px;aspect-ratio:1;margin:8px auto 16px;border-radius:12px;background:var(--surface-2)"></div>' +
+    '<p>Sur la console, profil admin : <b>Paramètres › Serveur › Scanner</b>, puis montrer ce code.</p><p style="min-height:36px">&nbsp;</p></div>');
   let r;
   try { r = await api("POST", "pair", { name }); } catch (e) { toast(e, true); view = null; return showConsoles(); }
+  if (mine !== painting) return;
   view = { pair: name };
-  const qr = r.svg ? '<img alt="QR code" style="width:100%;max-width:300px;display:block;margin:8px auto 16px;image-rendering:pixelated" src="data:image/svg+xml;base64,' +
+  const qr = r.svg ? '<img alt="QR code" style="width:100%;max-width:300px;aspect-ratio:1;display:block;margin:8px auto 16px;image-rendering:pixelated" src="data:image/svg+xml;base64,' +
     btoa(unescape(encodeURIComponent(r.svg))) + '">' : '<p><code>' + esc(r.url) + '</code></p><p>Pour afficher un QR code : <code>sudo apt install qrencode</code> sur le serveur.</p>';
   shell('<button class="back" id="back">‹ Consoles</button><h2>Relier « ' + esc(name) + ' »</h2><div class="card block" style="text-align:center">' + qr +
     '<p>Sur la console, profil admin : <b>Paramètres › Serveur › Scanner</b>, puis montrer ce code.</p>' +
-    '<p id="pair-state" style="color:var(--text-3)">En attente… Ce code est valable ' + r.minutes + ' minutes.</p></div>');
+    '<p id="pair-state" style="color:var(--text-3);min-height:36px">En attente… Ce code est valable ' + r.minutes + ' minutes.</p></div>');
   document.getElementById("back").onclick = () => { view = null; showConsoles(); };
   const poll = async () => {
     if (tab !== "consoles" || !view || view.pair !== name) return;
@@ -317,12 +356,12 @@ async function showPair(name) {
   setTimeout(poll, 2500);
 }
 
-async function showConsole(name) {
-  wait();
-  let files, list;
-  try { [files, list] = await Promise.all([api("GET", "consoles/" + enc(name) + "/files"), api("GET", "consoles")]); }
-  catch (e) { view = null; return showConsoles(); }
-  if (tab !== "consoles") return;
+function showConsole(name) {
+  screen("console:" + name, '<button class="back">‹ Consoles</button><h2>' + esc(name) + '</h2>' + skRows(1) + '<h2>Sauvegardes</h2>',
+    () => Promise.all([api("GET", "consoles/" + enc(name) + "/files"), api("GET", "consoles")]),
+    ([files, list]) => paintConsole(name, files, list), () => { view = null; showConsoles(); });
+}
+function paintConsole(name, files, list) {
   const c = list.find(x => x.name === name) || { linked: false };
   const saves = files.saves.filter(s => !s.name.endsWith(".png")), deleted = files.deleted.filter(s => !s.name.endsWith(".png"));
   let html = '<button class="back" id="back">‹ Consoles</button><h2>' + esc(name) + '</h2><div class="card">' +
@@ -358,12 +397,12 @@ async function showConsole(name) {
   };
 }
 
-async function showLibrary() {
+function showLibrary() {
   if (view && view.pack) return showPack(view.pack);
-  wait();
-  let r, packs;
-  try { [r, packs] = await Promise.all([api("GET", "library"), api("GET", "packs")]); } catch (e) { return; }
-  if (tab !== "library") return;
+  screen("library", '<div class="btns"><button class="primary wide" disabled>Ajouter un jeu</button></div><h2>Jeux et applis</h2>',
+    () => Promise.all([api("GET", "library"), api("GET", "packs")]), ([r, packs]) => paintLibrary(r, packs));
+}
+function paintLibrary(r, packs) {
   const items = r.items.slice().sort((a, b) => a.name.localeCompare(b.name, "fr"));
   shell('<div class="btns"><button class="primary wide" id="add">Ajouter un jeu</button></div>' +
     '<div id="upload" hidden class="card block" style="margin-top:12px"><p id="upname"></p><div class="progress"><div id="bar"></div></div></div>' +
@@ -395,6 +434,7 @@ async function showLibrary() {
 // ------------------------------------------------------- Packs and codes ----
 
 function showNewPack(items) {
+  painting++;
   view = { newPack: true };
   shell('<button class="back" id="back">‹ Jeux</button><h2>Créer un pack</h2><div class="card block">' +
     '<p>Nom du pack :</p><input class="field" id="pk-name" placeholder="Pour l\'anniversaire de Léo"></div>' +
@@ -425,6 +465,7 @@ function showNewPack(items) {
 
 // The codes, shown once: QR codes and text, to print or copy. The server keeps only their hashes.
 function showCodes(pack, codes, qr) {
+  painting++;
   view = { codes: true };
   shell('<h2>Codes de « ' + esc(pack.name) + ' »</h2>' +
     '<div class="card block"><p><b>Codes affichés une seule fois</b> : les noter maintenant.</p></div>' +
@@ -440,10 +481,11 @@ function showCodes(pack, codes, qr) {
   };
 }
 
-async function showPack(id) {
-  wait();
-  let packs;
-  try { packs = await api("GET", "packs"); } catch (e) { return; }
+function showPack(id) {
+  view = { pack: id };
+  screen("packs", '<button class="back">‹ Jeux</button><h2>Pack</h2>' + skRows(2), () => api("GET", "packs"), packs => paintPack(id, packs));
+}
+function paintPack(id, packs) {
   const p = packs.find(x => x.id === id);
   if (!p) { view = null; return showLibrary(); }
   view = { pack: id };
@@ -497,11 +539,11 @@ document.getElementById("pick").onchange = e => {
   x.send(f);
 };
 
-async function showSettings() {
-  wait();
-  let alerts, sessions;
-  try { [alerts, sessions] = await Promise.all([api("GET", "alerts"), api("GET", "sessions")]); } catch (e) { return; }
-  if (tab !== "settings") return;
+function showSettings() {
+  screen("settings", '<h2>Alertes</h2>',
+    () => Promise.all([api("GET", "alerts"), api("GET", "sessions")]), paintSettings);
+}
+function paintSettings([alerts, sessions]) {
   const topic = alerts.url && /^https:\/\/ntfy\.sh\/(.+)$/.exec(alerts.url);
   let html = '<h2>Alertes</h2><div class="card block">';
   if (!alerts.url) html += '<p>Être prévenu sur ce téléphone quand le serveur a un problème.</p>' +
@@ -525,7 +567,7 @@ async function showSettings() {
   on("test", async () => { try { await api("POST", "alerts", { action: "test" }); toast("Test envoyé."); } catch (e) { toast(e, true); } });
   on("off", async () => { if (!confirm("Ne plus recevoir d'alertes ?")) return; await api("POST", "alerts", { action: "off" }).catch(() => {}); showSettings(); });
   on("copy", async () => { try { await navigator.clipboard.writeText(topic[1]); toast("Nom copié."); } catch (e) { toast(topic[1]); } });
-  on("logout", async () => { if (!confirm("Se déconnecter de cet appareil ?")) return; await api("POST", "logout").catch(() => {}); me = null; render(); });
+  on("logout", async () => { if (!confirm("Se déconnecter de cet appareil ?")) return; await api("POST", "logout").catch(() => {}); forget(); me = null; render(); });
   app.querySelectorAll("[data-revoke]").forEach(b => b.onclick = async () => {
     try { await api("DELETE", "sessions/" + enc(b.dataset.revoke)); } catch (e) { toast(e, true); }
     showSettings();
