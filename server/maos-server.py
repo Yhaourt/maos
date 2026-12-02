@@ -83,7 +83,7 @@ import zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import unquote
 
-VERSION = 12                       # the PC app offers an update when its copy is newer
+VERSION = 13                       # the PC app offers an update when its copy is newer
 DATA = os.environ.get("MAOS_DATA", "/var/lib/maos-server")
 MAX_SAVE = 32 * 1024 * 1024        # a save state is a few MB at most
 MAX_PROFILES = 256 * 1024
@@ -1801,6 +1801,13 @@ class PublicHandler(AdminHandler):
             return self.static(web_page().encode("utf-8"), "text/html; charset=utf-8")
         if method == "GET" and path == "/admin/manifest.json":
             return self.static(json.dumps(WEB_MANIFEST).encode("utf-8"), "application/manifest+json")
+        m = re.match(r"^/admin/js/([a-z0-9-]+\.js)$", path)
+        if method == "GET" and m:                # maOS Admin's scripts (admin/js), beside this file
+            try:
+                with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "admin", "js", m.group(1)), "rb") as f:
+                    return self.static(f.read(), "text/javascript; charset=utf-8")
+            except OSError:
+                return self.fail(404, "no such script")
         if method == "GET" and web_icon(path[7:]):
             return self.static(web_icon(path[7:]), "image/png", "max-age=86400")
         if not path.startswith("/admin/api/"):
