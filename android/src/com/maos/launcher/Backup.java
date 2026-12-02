@@ -105,6 +105,28 @@ final class Backup {
         });
     }
 
+    /** A pack's code no pack on the console opens: asked to the server
+     *  (POST /v1/redeem, docs/MPACK.md). The same answers as Packs.redeem, with
+     *  "server": true and the number of games and apps to install from it;
+     *  null without a server. Called off the UI thread. */
+    String redeem(String code) {
+        if (!linked()) return null;
+        try {
+            byte[] body = new JSONObject().put("code", code).toString().getBytes(StandardCharsets.UTF_8);
+            JSONObject got = new JSONObject(new String(call("POST", "/v1/redeem", body, 0), StandardCharsets.UTF_8));
+            JSONArray items = got.optJSONArray("items");
+            return new JSONObject().put("state", "unlocked").put("id", got.optString("id")).put("name", got.optString("name"))
+                    .put("server", true).put("count", items != null ? items.length() : 0).toString();
+        } catch (HttpError e) {
+            String what = e.code == 409 ? "used" : e.code == 410 ? "expired" : e.code == 429 ? "wait"
+                    : e.code == 404 || e.code == 400 ? "unknown" : "network";
+            return "{\"error\":\"" + what + "\"}";
+        } catch (Exception e) {
+            Log.w("maOS", "server: code: " + e);
+            return "{\"error\":\"network\"}";
+        }
+    }
+
     private void emitPair(String field, String value) {
         try {
             JSONObject o = new JSONObject(state());

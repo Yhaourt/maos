@@ -555,6 +555,113 @@ class MakePackTest(unittest.TestCase):
                 self.mp.make_pack(**args)
 
 
+# --------------------------------------------------------- Packs on the server ----
+
+class ServerPacksTest(ServerCase):
+    def redeem(self, key, code):
+        status, _, body = self.v1("POST", "redeem", key, {"code": code})
+        return status, json.loads(body)
+
+    def files_seen(self, key):
+        return sorted(i["file"] for i in json.loads(self.v1("GET", "library", key)[2])["items"])
+
+    def setUp(self):
+        super().setUp()
+        self.owner("PUT", "library/tetris.mgame", package())
+        self.owner("PUT", "library/zelda.mgame", package("zelda", "Zelda"))
+
+    def test_locked_pack_held_back_until_its_code(self):
+        a, b = self.console("a"), self.console("b")
+        codes = m.create_pack("cadeau", "Un cadeau", ["tetris.mgame"], codes=1, uses=1)
+        self.assertEqual(self.files_seen(a), ["zelda.mgame"])                      # tetris left the library
+        self.assertEqual(self.v1("GET", "library/tetris.mgame", a)[0], 404)       # really held back
+        status, got = self.redeem(a, codes[0].lower().replace("-", " "))
+        self.assertEqual((status, got["state"], got["id"]), (200, "unlocked", "cadeau"))
+        self.assertEqual([i["file"] for i in got["items"]], ["tetris.mgame"])
+        self.assertEqual(self.files_seen(a), ["tetris.mgame", "zelda.mgame"])
+        self.assertEqual(self.v1("GET", "library/tetris.mgame", a)[2], package())
+        self.assertEqual(self.files_seen(b), ["zelda.mgame"])                      # only the console that gave it
+        self.assertEqual(self.redeem(a, codes[0])[0], 200)                         # the same console again: fine
+        self.assertEqual(self.redeem(b, codes[0]), (409, {"error": "used"}))      # the limit is across consoles
+
+    def test_uses_expiry_revoke_unknown(self):
+        a, b, c = self.console("a"), self.console("b"), self.console("c")
+        codes = m.create_pack("deux", "Deux fois", ["tetris.mgame"], codes=2, uses=2, expires="2099-12-31")
+        self.assertEqual(self.redeem(a, codes[0])[0], 200)
+        self.assertEqual(self.redeem(b, codes[0])[0], 200)
+        self.assertEqual(self.redeem(c, codes[0])[0], 409)
+        m.revoke_code("deux", 1)
+        self.assertEqual(self.redeem(c, codes[1]), (404, {"error": "unknown"}))
+        self.assertEqual(self.redeem(c, "MAOS-0000-0000-0000"), (404, {"error": "unknown"}))
+        self.assertEqual(self.redeem(c, "hello"), (400, {"error": "format"}))
+        late = m.create_pack("vieux", "Vieux", ["zelda.mgame"], codes=1, expires="2020-01-01")
+        self.assertEqual(self.redeem(c, late[0]), (410, {"error": "expired"}))
+        summary = m.pack_summary("deux")
+        self.assertEqual(summary["codes"][0]["used_by"], ["a", "b"])
+        self.assertTrue(summary["codes"][1]["revoked"])
+        self.assertEqual(summary["consoles"], ["a", "b"])
+
+    def test_wrong_codes_limited_and_key_needed(self):
+        key = self.console()
+        self.assertEqual(call("POST", self.pub + "/v1/redeem", {"code": "MAOS-0000-0000-0000"})[0], 401)
+        for _ in range(10):
+            self.redeem(key, "MAOS-0000-0000-0000")
+        self.assertEqual(self.redeem(key, "MAOS-0000-0000-0000")[0], 429)
+
+    def test_plain_pack_open_to_all_and_remove(self):
+        key = self.console()
+        m.create_pack("bundle", "Pack libre", ["tetris.mgame"])                  # no codes: no lock
+        self.assertEqual(self.files_seen(key), ["tetris.mgame", "zelda.mgame"])
+        m.remove_pack("bundle")
+        self.assertEqual(sorted(os.listdir(m.library_dir())), ["tetris.mgame", "zelda.mgame"])
+        self.assertEqual(m.pack_ids(), [])
+
+    def test_owner_api_and_web_page(self):
+        status, _, body = self.owner("POST", "packs", {"id": "noel", "name": "Noël", "files": ["zelda.mgame"], "codes": 2})
+        made = json.loads(body)
+        self.assertEqual((status, len(made["codes"]), made["pack"]["locked"]), (200, 2, True))
+        self.assertEqual(len(made["qr"]), 2)
+        listed = json.loads(self.owner("GET", "packs", change=False)[2])
+        self.assertEqual([p["id"] for p in listed], ["noel"])
+        self.assertNotIn("hash", json.dumps(listed))                              # never the hashes either
+        self.assertEqual(json.loads(self.owner("POST", "packs/noel/codes", {"count": 1})[2])["pack"]["codes"][2]["index"], 2)
+        self.assertEqual(self.owner("POST", "packs/noel/revoke", {"index": 0})[0], 200)
+        self.assertEqual(self.owner("POST", "packs", {"id": "x", "name": "X", "files": ["absent.mgame"], "codes": 1})[0], 400)
+        c = self.sign_in()
+        self.assertEqual(self.web("GET", "packs", cookie=c, change=False)[0], 200)
+        self.assertEqual(self.web("DELETE", "packs/noel", cookie=c)[0], 200)
+        self.assertIn("zelda.mgame", os.listdir(m.library_dir()))
+        self.assertEqual(self.owner("GET", "library/tetris.mgame", change=False)[0], 200)   # the owner sees everything
+
+    def test_whole_mpack_from_make_pack(self):
+        spec2 = importlib.util.spec_from_file_location("make_pack", os.path.join(os.path.dirname(os.path.dirname(HERE)), "tools", "make-pack.py"))
+        mp = importlib.util.module_from_spec(spec2)
+        spec2.loader.exec_module(mp)
+        d = tempfile.mkdtemp(dir=self.data)
+        game = os.path.join(d, "mario.mgame")
+        with open(game, "wb") as f:
+            f.write(package("mario", "Mario"))
+        path, codes = mp.make_pack("mario-pack", "Mario", [game], codes=1, out_dir=d)
+        with open(path, "rb") as f:
+            status, _, body = self.owner("PUT", "library/mario-pack.mpack", f.read())
+        self.assertEqual(status, 200, body)
+        key = self.console()
+        self.assertNotIn("mario.mgame", self.files_seen(key))
+        self.assertEqual(self.redeem(key, codes[0])[0], 200)
+        self.assertIn("mario.mgame", self.files_seen(key))
+        self.assertEqual(self.owner("PUT", "library/bad.mpack", b"junk")[0], 400)
+
+    def test_cli(self):
+        env = dict(os.environ, MAOS_DATA=self.data)
+        run = lambda *a: subprocess.run([sys.executable, SERVER] + list(a), env=env, capture_output=True, text=True)
+        r = run("pack", "create", "cli", "tetris.mgame", "--name", "En ligne de commande", "--codes", "1")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        code = [l.strip() for l in r.stdout.splitlines() if l.strip().startswith("MAOS-")][0]
+        self.assertTrue(m.code_matches(code, "cli", m.pack_info("cli")["lock"]["codes"][0]["hash"]))
+        self.assertIn("code 0: 0/1", run("pack", "list").stdout)
+        self.assertEqual(run("pack", "remove", "cli").returncode, 0)
+
+
 # ----------------------------------------------------------------- Update ----
 
 class UpdateTest(ServerCase):

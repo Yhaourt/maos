@@ -162,7 +162,9 @@
     format: 'Ce n\'est pas un code maOS : il ressemble à MAOS-XXXX-XXXX-XXXX.',
     unknown: 'Ce code n\'ouvre rien sur cette console.',
     used: 'Ce code a déjà servi.',
-    expired: 'Ce code a expiré.'
+    expired: 'Ce code a expiré.',
+    wait: 'Trop d\'essais : réessaie dans 10 minutes.',
+    network: 'Impossible de joindre le serveur : réessaie plus tard.'
   };
   function renderCode(result, bad) {
     var locked = [];
@@ -197,8 +199,10 @@
       M.sfx.installed();
       M.haptic(25);
       M.showToast('<span><b>' + M.esc(e.name) + '</b> est débloqué</span>');
-      var more = e.pending && e.pending.length
-        ? ' ' + e.pending.length + ' à installer depuis le serveur, dans la Bibliothèque.' : '';
+      // From the server: its games now show under "Sur le serveur", to install.
+      if (e.server && bridge.serverLibrary) bridge.serverLibrary(window.maosKey);
+      var n = e.server ? e.count : (e.pending || []).length;
+      var more = n ? ' ' + n + ' à installer depuis la Bibliothèque, sous « Sur le serveur ».' : '';
       if (!codePage.hidden) renderCode('Débloqué : <b>' + M.esc(e.name) + '</b>.' + more, false);
       render(true);
     } else {

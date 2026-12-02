@@ -15,6 +15,7 @@ and a web server in front (Caddy, see server/README.md) gives it HTTPS.
     maos-server.py notify [<url>|test|off]   where alerts go (ntfy or any address taking a POST)
     maos-server.py admin-link [--url https://...]   a one-time link (QR code) to the web page, for a phone
     maos-server.py pair <console> [--url ...]       a QR code the console scans to link itself (no cable)
+    maos-server.py pack list|create|codes|revoke|remove   packs and their codes (docs/MPACK.md)
     maos-server.py admin-web [on|off|<id>]   the web page: on, off, sign a device out; none: show
     maos-server.py saves <console>   its saves, and those deleted on it
     maos-server.py undelete <console> <when>/<profile>/<file>   put a deleted save back
@@ -40,10 +41,14 @@ Data (MAOS_DATA, default /var/lib/maos-server):
     notify.json, check-state.json    where alerts go; the problems the last alert told
     admin.json                       the web page: on/off, one-time links and sessions (hashed)
     pairing.json                     consoles' pairing codes (hashed, 10 minutes, once)
+    packs/<id>/                      a pack: pack.json (code hashes), its packages, uses.json
+    consoles/<console>/unlocked.json the packs this console opened with a code
     library/<id>.mgame, <id>.mapp     the family's games and apps (docs/PACKAGES.md), for every console
 
 API, every call with "Authorization: Bearer <key>":
     POST   /v1/pair  (no key)              body {"code"}: a pairing code (QR) -> {"console", "key"}
+    POST   /v1/redeem                      body {"code"}: a pack's code -> {"state", "id", "name", "items"}
+                                           (404 unknown, 409 used, 410 expired, 400 not a code)
     GET    /v1/hello                       {"console": name}
     GET    /v1/saves                       {"files": [{"path", "size", "mtime"}]}
     GET    /v1/saves/<profile>/<file>      the file
@@ -78,7 +83,7 @@ import zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import unquote
 
-VERSION = 10                       # the PC app offers an update when its copy is newer
+VERSION = 11                       # the PC app offers an update when its copy is newer
 DATA = os.environ.get("MAOS_DATA", "/var/lib/maos-server")
 MAX_SAVE = 32 * 1024 * 1024        # a save state is a few MB at most
 MAX_PROFILES = 256 * 1024
@@ -590,13 +595,16 @@ class Handler(BaseHTTPRequestHandler):
         with open(path, "rb") as fh:
             shutil.copyfileobj(fh, self.wfile, 1024 * 1024)
 
-    def library_get(self, parts):
-        """GET library, library/<file>, library/<file>/cover; False when not one of them."""
+    def library_get(self, parts, console=None):
+        """GET library, library/<file>, library/<file>/cover; False when not one of them.
+        A console sees the packs open to it too; the owner (console None), every package."""
         if parts == ["library"]:
-            self.reply(200, {"items": library_items()})
+            self.reply(200, {"items": console_library(console) if console else library_items()})
             return True
         if len(parts) in (2, 3) and parts[0] == "library":
-            path = library_file(parts[1])
+            path = console_package(console, parts[1]) if console else (library_file(parts[1]) or next(
+                (os.path.join(packs_dir(), p, parts[1]) for p in pack_ids()
+                 if PACKAGE.match(parts[1]) and os.path.isfile(os.path.join(packs_dir(), p, parts[1]))), None))
             if not path or (len(parts) == 3 and parts[2] != "cover"):
                 self.fail(404, "no such package")
             elif len(parts) == 2:
@@ -656,7 +664,7 @@ class Handler(BaseHTTPRequestHandler):
         console, parts = r
         if parts == ["hello"]:
             return self.reply(200, {"console": console})
-        if self.library_get(parts):
+        if self.library_get(parts, console):
             return
         if parts == ["saves"]:
             root = os.path.join(console_dir(console), "saves")
@@ -899,6 +907,8 @@ class AdminHandler(Handler):
             return
         if p == ["api", "consoles"]:
             return self.reply(200, consoles_summary())
+        if p == ["api", "packs"]:
+            return self.reply(200, [pack_summary(pid) for pid in pack_ids()])
         if len(p) == 4 and p[:2] == ["api", "consoles"] and p[3] == "files":
             if self.console(p[2]):
                 self.reply(200, console_files(p[2]))
@@ -934,6 +944,26 @@ class AdminHandler(Handler):
                 return self.reply(200, {"name": args.get("name"), "key": add_console(args.get("name"))})
             except ValueError as e:
                 return self.fail(400, str(e))
+        # Packs (docs/MPACK.md): made of library packages; new codes; a code revoked.
+        # The codes are answered once, with their QR codes, and kept nowhere.
+        if p == ["api", "packs"]:
+            try:
+                codes = create_pack(args.get("id"), args.get("name"), args.get("files") or [], int(args.get("codes") or 0),
+                                    int(args.get("uses") or 1), args.get("expires") or None, args.get("show") or "hidden")
+            except (TypeError, ValueError) as e:
+                return self.fail(400, str(e))
+            return self.reply(200, {"pack": pack_summary(args["id"]), "codes": codes, "qr": [qr_svg(c) for c in codes]})
+        if len(p) == 4 and p[:2] == ["api", "packs"] and p[3] in ("codes", "revoke"):
+            if not pack_info(p[2]):
+                return self.fail(404, "no such pack")
+            try:
+                if p[3] == "codes":
+                    codes = new_codes(p[2], int(args.get("count") or 1), int(args.get("uses") or 1))
+                    return self.reply(200, {"pack": pack_summary(p[2]), "codes": codes, "qr": [qr_svg(c) for c in codes]})
+                revoke_code(p[2], int(args.get("index")))
+                return self.reply(200, {"pack": pack_summary(p[2])})
+            except (TypeError, ValueError) as e:
+                return self.fail(400, str(e))
         # Put a deleted save back: a console that lacks it gets it with "Récupérer".
         if len(p) == 4 and p[:2] == ["api", "consoles"] and p[3] == "undelete":
             if not self.console(p[2]):
@@ -957,6 +987,12 @@ class AdminHandler(Handler):
             except ValueError as e:
                 return self.fail(404, str(e))
             return self.reply(200, {"ok": True})
+        if len(p) == 3 and p[:2] == ["api", "packs"]:
+            try:
+                remove_pack(p[2])
+            except ValueError as e:
+                return self.fail(404, str(e))
+            return self.reply(200, {"ok": True})
         # A package leaves the library (kept aside in library-removed/).
         if len(p) == 3 and p[:2] == ["api", "library"]:
             path = library_file(p[2])
@@ -975,9 +1011,9 @@ class AdminHandler(Handler):
             return
         p = self.parts()
         rom = len(p) == 4 and p[:3] == ["api", "library", "rom"] and os.path.splitext(p[3])[1].lower() in set(PLATFORMS) | {".zip"}
-        if not rom and (len(p) != 3 or p[:2] != ["api", "library"] or not PACKAGE.match(p[2])):
+        if not rom and (len(p) != 3 or p[:2] != ["api", "library"] or not (PACKAGE.match(p[2]) or PACK.match(p[2]))):
             self.close_connection = True
-            return self.fail(404, "a package: <id>.mgame or <id>.mapp, or rom/<game file>")
+            return self.fail(404, "a package: <id>.mgame, <id>.mapp or <id>.mpack, or rom/<game file>")
         try:
             n = int(self.headers.get("Content-Length", ""))
         except ValueError:
@@ -1007,6 +1043,8 @@ class AdminHandler(Handler):
                 finally:
                     if os.path.exists(wrapped):
                         os.remove(wrapped)
+            if PACK.match(p[2]):
+                return self.reply(200, add_pack_file(tmp, p[2]))
             return self.reply(200, library_add(tmp, p[2]))
         except ValueError as e:
             return self.fail(400, str(e))
@@ -1058,6 +1096,260 @@ def code_matches(code, pack_id, stored):
     if not m or not norm:
         return False
     return hmac.compare_digest(code_hash(norm, pack_id, int(m.group(1))), stored)
+
+
+# --------------------------------------------------------- Packs on the server ----
+# docs/MPACK.md, step 3. A pack lives in packs/<id>/: pack.json, the packages
+# it carries, cover.png; uses.json: which consoles used which code (the limit
+# is across every console here). Its packages are not in the library that
+# every console sees: a console lists and downloads them only once it has
+# the pack (no lock, or a code given: consoles/<name>/unlocked.json).
+# A pack is made here from library packages (they move into it, and back to
+# the library when the pack is removed), or comes whole as a .mpack.
+
+def packs_dir():
+    return os.path.join(DATA, "packs")
+
+
+def pack_info(pid):
+    """A pack's pack.json, or None."""
+    if not re.match(r"^[a-z0-9][a-z0-9-]{0,63}$", pid or ""):
+        return None
+    try:
+        with open(os.path.join(packs_dir(), pid, "pack.json"), encoding="utf-8") as f:
+            info = json.load(f)
+        return info if isinstance(info, dict) and info.get("id") == pid else None
+    except (OSError, ValueError):
+        return None
+
+
+def pack_ids():
+    root = packs_dir()
+    return sorted(d for d in os.listdir(root) if pack_info(d)) if os.path.isdir(root) else []
+
+
+def read_json(path, default):
+    try:
+        with open(path, encoding="utf-8") as f:
+            v = json.load(f)
+        return v if isinstance(v, type(default)) else default
+    except (OSError, ValueError):
+        return default
+
+
+def unlocked_packs(console):
+    return read_json(os.path.join(console_dir(console), "unlocked.json"), {})
+
+
+def pack_open_to(pid, console):
+    """True when this console gets the pack's packages."""
+    info = pack_info(pid)
+    return bool(info) and (not info.get("lock") or pid in unlocked_packs(console))
+
+
+def pack_items(pid):
+    """The packages a pack carries, as library items."""
+    out = []
+    d = os.path.join(packs_dir(), pid)
+    for f in sorted(os.listdir(d)) if os.path.isdir(d) else []:
+        path = os.path.join(d, f)
+        if PACKAGE.match(f) and os.path.isfile(path):
+            st = os.stat(path)
+            key = "pack:%s/%s" % (pid, f)
+            cached = library_cache.get(key)
+            if not cached or cached[0] != (st.st_size, st.st_mtime_ns):
+                try:
+                    cached = ((st.st_size, st.st_mtime_ns), dict(read_package(path, f), pack=pid))
+                except ValueError:
+                    continue
+                library_cache[key] = cached
+            out.append(cached[1])
+    return out
+
+
+def console_library(console):
+    """What a console sees: the library and the packs open to it."""
+    items = library_items()
+    for pid in pack_ids():
+        if pack_open_to(pid, console):
+            items += pack_items(pid)
+    return items
+
+
+def console_package(console, file):
+    """A package this console may download (library, or a pack open to it), or None."""
+    path = library_file(file)
+    if path or not PACKAGE.match(file or ""):
+        return path
+    for pid in pack_ids():
+        f = os.path.join(packs_dir(), pid, file)
+        if os.path.isfile(f) and pack_open_to(pid, console):
+            return f
+    return None
+
+
+def pack_summary(pid):
+    info = pack_info(pid) or {}
+    lock = info.get("lock") or {}
+    uses = read_json(os.path.join(packs_dir(), pid, "uses.json"), {})
+    codes = [{"index": i, "uses": c.get("uses", 1), "used_by": uses.get(str(i), []), "revoked": bool(c.get("revoked"))}
+             for i, c in enumerate(lock.get("codes", []))]
+    return {"id": pid, "name": info.get("name"), "items": [i["file"] for i in pack_items(pid)],
+            "locked": bool(lock), "show": lock.get("show", "hidden"), "expires": lock.get("expires"), "codes": codes,
+            "consoles": sorted(n for n in os.listdir(os.path.join(DATA, "consoles"))
+                               if pid in unlocked_packs(n)) if os.path.isdir(os.path.join(DATA, "consoles")) else []}
+
+
+def new_codes(pid, count, uses):
+    """count new codes for a pack (its lock made if needed): their text, shown once."""
+    if not 1 <= int(count) <= 100 or not 1 <= int(uses) <= 1000:
+        raise ValueError("1 to 100 codes, used 1 to 1000 times each")
+    made = [make_code() for _ in range(int(count))]
+    with lock:
+        info = pack_info(pid)
+        if not info:
+            raise ValueError("no pack %s" % pid)
+        lk = info.setdefault("lock", {"codes": [], "show": "hidden"})
+        lk.setdefault("codes", [])
+        lk["codes"] += [{"hash": code_hash(c, pid), "uses": int(uses)} for c in made]
+        write_atomic(os.path.join(packs_dir(), pid, "pack.json"), json.dumps(info, ensure_ascii=False, indent=2).encode("utf-8"))
+    return made
+
+
+def create_pack(pid, name, files, codes=0, uses=1, expires=None, show="hidden"):
+    """A pack made of library packages (they move into it); returns the codes made."""
+    if not re.match(r"^[a-z0-9][a-z0-9-]{0,63}$", pid or ""):
+        raise ValueError("a pack's id: lowercase letters, digits and dashes")
+    if not str(name or "").strip():
+        raise ValueError("a pack needs a name")
+    if not files:
+        raise ValueError("a pack gives at least one game or app")
+    if show not in ("hidden", "locked"):
+        raise ValueError("show: hidden or locked")
+    if expires:
+        datetime.date.fromisoformat(expires)
+    paths = [library_file(f) for f in files]
+    if not all(paths):
+        raise ValueError("not in the library: " + ", ".join(f for f, p in zip(files, paths, strict=True) if not p))
+    with lock:
+        d = os.path.join(packs_dir(), pid)
+        if os.path.exists(d):
+            raise ValueError("a pack %s exists already" % pid)
+        os.makedirs(d)
+        for f, path in zip(files, paths, strict=True):
+            os.replace(path, os.path.join(d, f))
+        info = {"format": 1, "id": pid, "name": str(name).strip(), "items": [{"file": f} for f in files]}
+        if codes:
+            info["lock"] = {"codes": [], "show": show}
+            if expires:
+                info["lock"]["expires"] = expires
+        write_atomic(os.path.join(d, "pack.json"), json.dumps(info, ensure_ascii=False, indent=2).encode("utf-8"))
+    return new_codes(pid, codes, uses) if codes else []
+
+
+def add_pack_file(tmp, file):
+    """A whole .mpack (tools/make-pack.py, maOS Admin) joins the server, checked first."""
+    m = PACK.match(file or "")
+    if not m:
+        raise ValueError("a pack is named <id>.mpack (lowercase, digits, -)")
+    pid = m.group(1)
+    part = os.path.join(packs_dir(), "." + pid + ".part")
+    shutil.rmtree(part, ignore_errors=True)
+    os.makedirs(part)
+    try:
+        try:
+            with zipfile.ZipFile(tmp) as z:
+                info = json.loads(z.read("pack.json"))
+                for n in z.namelist():
+                    if n == "cover.png" or PACKAGE.match(n):
+                        with z.open(n) as src, open(os.path.join(part, n), "wb") as dst:
+                            shutil.copyfileobj(src, dst, 1024 * 1024)
+        except (zipfile.BadZipFile, KeyError, ValueError):
+            raise ValueError("not a maOS pack (zip with pack.json)") from None
+        if not isinstance(info, dict) or info.get("format") != 1 or info.get("id") != pid or not info.get("name") \
+                or not isinstance(info.get("items"), list):
+            raise ValueError("its pack.json needs format 1, the id %s, a name and items" % pid)
+        for it in info["items"]:
+            f = it.get("file") if isinstance(it, dict) else None
+            if f:
+                if not os.path.isfile(os.path.join(part, f)):
+                    raise ValueError("%s is missing" % f)
+                read_package(os.path.join(part, f), f)
+        write_atomic(os.path.join(part, "pack.json"), json.dumps(info, ensure_ascii=False, indent=2).encode("utf-8"))
+        with lock:
+            d = os.path.join(packs_dir(), pid)
+            if os.path.exists(d):               # a newer pack of the same id: its uses stay
+                if os.path.exists(os.path.join(d, "uses.json")):
+                    shutil.copy2(os.path.join(d, "uses.json"), os.path.join(part, "uses.json"))
+                gone = os.path.join(DATA, "packs-removed", stamp(), pid)
+                os.makedirs(os.path.dirname(gone), exist_ok=True)
+                os.replace(d, gone)
+            os.replace(part, d)
+    finally:
+        shutil.rmtree(part, ignore_errors=True)
+    return pack_summary(pid)
+
+
+def revoke_code(pid, index):
+    """A code that will open nothing any more (a lost card)."""
+    with lock:
+        info = pack_info(pid)
+        codes = (info or {}).get("lock", {}).get("codes", [])
+        if not 0 <= index < len(codes):
+            raise ValueError("no code %s in %s" % (index, pid))
+        codes[index]["revoked"] = True
+        write_atomic(os.path.join(packs_dir(), pid, "pack.json"), json.dumps(info, ensure_ascii=False, indent=2).encode("utf-8"))
+
+
+def remove_pack(pid):
+    """A pack goes (kept aside); the packages it carries go back to the library."""
+    if not pack_info(pid):
+        raise ValueError("no pack %s" % pid)
+    with lock:
+        d = os.path.join(packs_dir(), pid)
+        os.makedirs(library_dir(), exist_ok=True)
+        for f in os.listdir(d):
+            if PACKAGE.match(f) and not os.path.exists(os.path.join(library_dir(), f)):
+                os.replace(os.path.join(d, f), os.path.join(library_dir(), f))
+        gone = os.path.join(DATA, "packs-removed", stamp(), pid)
+        os.makedirs(os.path.dirname(gone), exist_ok=True)
+        os.replace(d, gone)
+
+
+def redeem_code(console, code):
+    """(HTTP status, answer) for a code a console gives: the pack it opens."""
+    if not normalize_code(code):
+        return 400, {"error": "format"}
+    expired = used = False
+    today = datetime.date.today().isoformat()
+    for pid in pack_ids():
+        info = pack_info(pid)
+        lk = info.get("lock") or {}
+        for i, c in enumerate(lk.get("codes", [])):
+            if c.get("revoked") or not code_matches(code, pid, c.get("hash")):
+                continue
+            if lk.get("expires") and today > lk["expires"]:
+                expired = True
+                continue
+            with lock:
+                uses_file = os.path.join(packs_dir(), pid, "uses.json")
+                uses = read_json(uses_file, {})
+                by = uses.get(str(i), [])
+                if console not in by and len(by) >= int(c.get("uses", 1)):
+                    used = True
+                    continue
+                if console not in by:                 # the same console again: no new use
+                    uses[str(i)] = by + [console]
+                    write_atomic(uses_file, json.dumps(uses).encode("utf-8"))
+                mine = unlocked_packs(console)
+                mine.setdefault(pid, {"at": datetime.datetime.now().astimezone().isoformat(timespec="seconds"), "code": i})
+                write_atomic(os.path.join(console_dir(console), "unlocked.json"), json.dumps(mine).encode("utf-8"))
+            return 200, {"state": "unlocked", "id": pid, "name": info.get("name"), "items": pack_items(pid)}
+    if expired:
+        return 410, {"error": "expired"}
+    if used:
+        return 409, {"error": "used"}
+    return 404, {"error": "unknown"}
 
 
 # ---------------------------------------------------------------- Update ----
@@ -1405,7 +1697,22 @@ class PublicHandler(AdminHandler):
     def do_POST(self):
         if self.path.split("?", 1)[0] == "/v1/pair":
             return self.pair()
+        if self.path.split("?", 1)[0] == "/v1/redeem":
+            return self.redeem()
         return self.web("POST") if self.web_path() else self.fail(404, "not found")
+
+    def redeem(self):
+        """A console gives a pack's code (Bibliothèque › Activer un code)."""
+        if self.blocked():
+            return self.fail(429, "too many tries: wait 10 minutes")
+        r = self.route()
+        if not r:
+            return
+        args = self.json_body() or {}
+        status, answer = redeem_code(r[0], str(args.get("code", "")))
+        if status in (400, 404):
+            self.refused()
+        return self.reply(status, answer)
 
     def pair(self):
         """A console trades a pairing code (its QR code) for its key."""
@@ -2082,6 +2389,10 @@ def cmd_library_add(args):
         if args.cover:
             with open(args.cover, "rb") as f:
                 cover = f.read()
+        if PACK.match(filename):                  # a pack (tools/make-pack.py): its own place
+            pack = add_pack_file(src, filename)
+            print("Pack %s added: %s (%s)." % (pack["id"], pack["name"], ", ".join(pack["items"]) or "references only"))
+            return
         if PACKAGE.match(filename) and not (args.id or args.name or args.title or cover):
             file, package = filename, src          # a package, as it is
         else:
@@ -2097,6 +2408,48 @@ def cmd_library_add(args):
             if os.path.exists(t):
                 os.remove(t)
     print("Added: %s (%s), %s. Every console sees it under \"Sur le serveur\"." % (item["name"], item["file"], size_label(item["size"])))
+
+
+def print_codes(codes):
+    import subprocess
+    for c in codes:
+        print()
+        if shutil.which("qrencode"):
+            subprocess.run(["qrencode", "-t", "ANSIUTF8", "-m", "2", c])
+        print("  " + c)
+    if codes:
+        print("\nThe codes are shown only now: write them down (only their hashes are kept).")
+
+
+def cmd_pack(args):
+    try:
+        if args.what == "list":
+            ids = pack_ids()
+            if not ids:
+                print("No pack. maos-server pack create <id> --name ... <library files> --codes 1")
+            for pid in ids:
+                p = pack_summary(pid)
+                used = sum(len(c["used_by"]) for c in p["codes"])
+                print("%-24s %-32s %s, %s" % (pid, p["name"][:32], ", ".join(p["items"]) or "-",
+                      ("%d code(s), %d use(s)%s" % (len(p["codes"]), used, ", until " + p["expires"] if p["expires"] else ""))
+                      if p["locked"] else "no lock"))
+                for c in p["codes"]:
+                    print("    code %d: %d/%d%s%s" % (c["index"], len(c["used_by"]), c["uses"],
+                          " (" + ", ".join(c["used_by"]) + ")" if c["used_by"] else "", " revoked" if c["revoked"] else ""))
+        elif args.what == "create":
+            codes = create_pack(args.id, args.name, args.files, args.codes, args.uses, args.expires, args.show)
+            print("Pack %s made of %s." % (args.id, ", ".join(args.files)))
+            print_codes(codes)
+        elif args.what == "codes":
+            print_codes(new_codes(args.id, args.count, args.uses))
+        elif args.what == "revoke":
+            revoke_code(args.id, args.index)
+            print("Code %d of %s revoked." % (args.index, args.id))
+        elif args.what == "remove":
+            remove_pack(args.id)
+            print("Pack %s removed; its packages are back in the library." % args.id)
+    except (OSError, ValueError) as e:
+        sys.exit(str(e))
 
 
 def cmd_library_remove(args):
@@ -2215,6 +2568,29 @@ def main():
     ck = sub.add_parser("check", help="health checks (exit code 1 if one fails)")
     ck.add_argument("--notify", action="store_true", help="alert (maos-server notify) when the problems change")
     ck.set_defaults(fn=cmd_check)
+    pk = sub.add_parser("pack", help="packs: games and apps given together, maybe behind codes (docs/MPACK.md)").add_subparsers(dest="what", required=True)
+    pk.add_parser("list", help="the packs, their codes and who used them").set_defaults(fn=cmd_pack)
+    pc = pk.add_parser("create", help="a pack made of library packages (they move into it)")
+    pc.add_argument("id")
+    pc.add_argument("files", nargs="+", help="<id>.mgame / <id>.mapp from the library")
+    pc.add_argument("--name", required=True)
+    pc.add_argument("--codes", type=int, default=1, help="how many codes (0: no lock)")
+    pc.add_argument("--uses", type=int, default=1, help="activations per code, across every console")
+    pc.add_argument("--expires", help="last day a code is taken, YYYY-MM-DD")
+    pc.add_argument("--show", default="hidden", help="hidden, or locked (a padlock)")
+    pc.set_defaults(fn=cmd_pack)
+    pn = pk.add_parser("codes", help="new codes for a pack")
+    pn.add_argument("id")
+    pn.add_argument("--count", type=int, default=1)
+    pn.add_argument("--uses", type=int, default=1)
+    pn.set_defaults(fn=cmd_pack)
+    pv = pk.add_parser("revoke", help="a code that opens nothing any more")
+    pv.add_argument("id")
+    pv.add_argument("index", type=int)
+    pv.set_defaults(fn=cmd_pack)
+    pr = pk.add_parser("remove", help="the pack goes; its packages go back to the library")
+    pr.add_argument("id")
+    pr.set_defaults(fn=cmd_pack)
     pa = sub.add_parser("pair", help="a QR code a console scans to link itself (no cable); a known name gets a new key")
     pa.add_argument("console")
     pa.add_argument("--url", help="the server's https address, when Caddy's cannot be read")
@@ -2340,6 +2716,20 @@ nav button.on { color: var(--accent-text); }
 .toast.bad { background: var(--danger-text); }
 .progress { height: 6px; background: var(--surface-2); border-radius: 3px; overflow: hidden; margin-top: 10px; }
 .progress div { height: 100%; width: 0; background: var(--accent); transition: width .2s; }
+.field { width: 100%; height: 48px; border-radius: 14px; border: 1px solid var(--line); padding: 0 14px; font: inherit; background: var(--surface); color: var(--text); }
+.check { display: flex; align-items: center; gap: 12px; padding: 12px 18px; }
+.check + .check { border-top: 1px solid var(--line); }
+.check input { width: 22px; height: 22px; accent-color: var(--accent); }
+.codes { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+.code-card { background: var(--surface); border-radius: 22px; padding: 18px; text-align: center; }
+.code-card img { width: 160px; height: 160px; image-rendering: pixelated; }
+.code-card .code { font: 600 20px ui-monospace, Menlo, Consolas, monospace; letter-spacing: .04em; margin-top: 8px; }
+.code-card .for { color: var(--text-2); font-size: 14px; margin-top: 4px; }
+@media print {
+  header, nav, .btns, .back, .muted, .toast, h2 { display: none !important; }
+  body { background: #fff; padding: 0; }
+  .code-card { border: 1px dashed #aaa; break-inside: avoid; }
+}
 .login { text-align: center; padding-top: 12vh; }
 .login svg { width: 72px; height: 72px; }
 .login h1 { font-size: 26px; margin: 18px 0 8px; }
@@ -2354,7 +2744,7 @@ nav button.on { color: var(--accent-text); }
   <button data-tab="library"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>Jeux</button>
   <button data-tab="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg>Réglages</button>
 </div></nav>
-<input type="file" id="pick" hidden accept=".mgame,.mapp,.nes,.gb,.gbc,.gba,.sfc,.smc,.md,.gen,.bin,.sms,.gg,.nds,.zip">
+<input type="file" id="pick" hidden accept=".mgame,.mapp,.mpack,.nes,.gb,.gbc,.gba,.sfc,.smc,.md,.gen,.bin,.sms,.gg,.nds,.zip">
 <script>
 "use strict";
 const LOGO = '<svg viewBox="0 0 40 40"><circle cx="20" cy="8" r="6" fill="#36b9e8"/><circle cx="8" cy="20" r="6" fill="#1d2028"/><circle cx="32" cy="20" r="6" fill="#1d2028"/><circle cx="20" cy="32" r="6" fill="#1d2028"/></svg>';
@@ -2599,9 +2989,10 @@ async function showConsole(name) {
 }
 
 async function showLibrary() {
+  if (view && view.pack) return showPack(view.pack);
   wait();
-  let r;
-  try { r = await api("GET", "library"); } catch (e) { return; }
+  let r, packs;
+  try { [r, packs] = await Promise.all([api("GET", "library"), api("GET", "packs")]); } catch (e) { return; }
   if (tab !== "library") return;
   const items = r.items.slice().sort((a, b) => a.name.localeCompare(b.name, "fr"));
   shell('<div class="btns"><button class="primary wide" id="add">Ajouter un jeu</button></div>' +
@@ -2612,8 +3003,18 @@ async function showLibrary() {
       esc([it.kind === "app" ? "App" : PLATFORMS[it.platform] || it.platform, it.year, size(it.size)].filter(Boolean).join(" · ")) + '</div></div>' +
       '<button class="small" data-rm="' + esc(it.file) + '" data-name="' + esc(it.name) + '">Retirer</button></div>').join("")
       : '<div class="empty">Aucun jeu pour l\'instant</div>') + '</div>' +
-    '<p class="muted">Un fichier de jeu (.nes, .gba, .sfc, .nds…) : le serveur trouve son nom, son année et ses images. Toutes les consoles le voient sous « Sur le serveur ».</p>');
+    '<p class="muted">Un fichier de jeu (.nes, .gba, .sfc, .nds…) : le serveur trouve son nom, son année et ses images. Toutes les consoles le voient sous « Sur le serveur ».</p>' +
+    '<h2>Packs et codes (' + packs.length + ')</h2><div class="card">' + (packs.length ? packs.map(p => {
+      const used = p.codes.reduce((n, c) => n + c.used_by.length, 0);
+      return '<div class="row tap" data-pack="' + esc(p.id) + '"><div class="main"><div class="t">' + esc(p.name) + '</div><div class="s">' +
+        esc(p.items.length + " jeu" + (p.items.length > 1 ? "x" : "") + " · " + (p.locked ? p.codes.length + " code" + (p.codes.length > 1 ? "s" : "") + " · " + used + " utilisé" + (used > 1 ? "s" : "") : "sans code")) +
+        '</div></div><span class="chev">›</span></div>';
+    }).join("") : '<div class="empty">Aucun pack</div>') + '</div>' +
+    '<div style="margin-top:12px" class="btns"><button class="wide" id="new-pack"' + (items.length ? '' : ' disabled') + '>Créer un pack</button></div>' +
+    '<p class="muted">Un pack réunit des jeux, souvent derrière un code : ils n\'apparaissent sur une console qu\'une fois le code entré (Bibliothèque › Activer un code).</p>');
   document.getElementById("add").onclick = () => document.getElementById("pick").click();
+  document.getElementById("new-pack").onclick = () => showNewPack(items);
+  app.querySelectorAll("[data-pack]").forEach(el => el.onclick = () => showPack(el.dataset.pack));
   app.querySelectorAll("[data-rm]").forEach(b => b.onclick = async () => {
     if (!confirm("Retirer « " + b.dataset.name + " » du serveur ? Les consoles qui l'ont installé le gardent.")) return;
     try { await api("DELETE", "library/" + enc(b.dataset.rm)); toast("Retiré."); } catch (e) { toast(e.message, true); }
@@ -2621,10 +3022,96 @@ async function showLibrary() {
   });
 }
 
+// ------------------------------------------------------- Packs and codes ----
+const slug = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
+
+function showNewPack(items) {
+  view = { newPack: true };
+  shell('<button class="back" id="back">‹ Jeux</button><h2>Créer un pack</h2><div class="card block">' +
+    '<p>Son nom, tel que la console l\'affiche :</p><input class="field" id="pk-name" placeholder="Pour l\'anniversaire de Léo"></div>' +
+    '<h2>Les jeux qu\'il donne</h2><div class="card">' + items.map(it =>
+      '<label class="check"><input type="checkbox" value="' + esc(it.file) + '"><span>' + esc(it.name) + '</span></label>').join("") + '</div>' +
+    '<h2>Codes</h2><div class="card block">' +
+    '<p>Combien de codes (0 : pas de code, les jeux sont pour toutes les consoles) :</p><input class="field" id="pk-codes" type="number" min="0" max="100" value="1">' +
+    '<p style="margin-top:12px">Utilisations par code (toutes consoles confondues) :</p><input class="field" id="pk-uses" type="number" min="1" max="1000" value="1">' +
+    '<p style="margin-top:12px">Valable jusqu\'au (facultatif) :</p><input class="field" id="pk-expires" type="date">' +
+    '<label class="check" style="padding:12px 0 0"><input type="checkbox" id="pk-show"><span>Visible avec un cadenas avant le code (sinon : une surprise)</span></label></div>' +
+    '<div style="margin-top:16px" class="btns"><button class="primary wide" id="pk-go">Créer le pack</button></div>' +
+    '<p class="muted">Les jeux choisis quittent la liste visible par toutes les consoles : ils sont dans le pack.</p>');
+  document.getElementById("back").onclick = () => { view = null; showLibrary(); };
+  document.getElementById("pk-go").onclick = async () => {
+    const name = document.getElementById("pk-name").value.trim();
+    const files = [...app.querySelectorAll(".check input[value]")].filter(c => c.checked).map(c => c.value);
+    if (!name || !slug(name)) return toast("Donnez un nom au pack.", true);
+    if (!files.length) return toast("Choisissez au moins un jeu.", true);
+    const body = { id: slug(name), name, files, codes: +document.getElementById("pk-codes").value || 0,
+      uses: +document.getElementById("pk-uses").value || 1, expires: document.getElementById("pk-expires").value || null,
+      show: document.getElementById("pk-show").checked ? "locked" : "hidden" };
+    try {
+      const r = await api("POST", "packs", body);
+      if (r.codes.length) showCodes(r.pack, r.codes, r.qr); else { toast("Pack créé."); view = null; showLibrary(); }
+    } catch (e) { toast(e.message, true); }
+  };
+}
+
+// The codes, shown once: QR codes and text, to print or copy. The server keeps only their hashes.
+function showCodes(pack, codes, qr) {
+  view = { codes: true };
+  shell('<h2>Codes de « ' + esc(pack.name) + ' »</h2>' +
+    '<div class="card block"><p><b>Notez-les maintenant</b> : ils ne seront plus jamais affichés (le serveur n\'en garde qu\'une empreinte). Sur la console : Bibliothèque › Activer un code.</p></div>' +
+    '<div class="codes" style="margin-top:12px">' + codes.map((c, i) =>
+      '<div class="code-card">' + (qr[i] ? '<img alt="" src="data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(qr[i]))) + '">' : '') +
+      '<div class="code">' + esc(c) + '</div><div class="for">' + esc(pack.name) + '</div></div>').join("") + '</div>' +
+    '<div style="margin-top:16px" class="btns"><button id="print">Imprimer les cartes</button><button id="copy">Copier</button><button class="primary" id="done">Terminé</button></div>');
+  document.getElementById("print").onclick = () => window.print();
+  document.getElementById("copy").onclick = async () => { try { await navigator.clipboard.writeText(codes.join("\n")); toast("Codes copiés."); } catch (e) { toast(codes.join(" "), false); } };
+  document.getElementById("done").onclick = () => {
+    if (!confirm("Les codes ont bien été notés ? Ils ne seront plus affichés.")) return;
+    view = { pack: pack.id }; showPack(pack.id);
+  };
+}
+
+async function showPack(id) {
+  wait();
+  let packs;
+  try { packs = await api("GET", "packs"); } catch (e) { return; }
+  const p = packs.find(x => x.id === id);
+  if (!p) { view = null; return showLibrary(); }
+  view = { pack: id };
+  shell('<button class="back" id="back">‹ Jeux</button><h2>' + esc(p.name) + '</h2><div class="card">' +
+    '<div class="row"><div class="main"><div class="t">' + esc(p.items.join(", ") || "Rien d'embarqué") + '</div><div class="s">' +
+    esc(p.locked ? (p.show === "locked" ? "Visible avec un cadenas" : "Caché jusqu'au code") + (p.expires ? " · jusqu'au " + p.expires : "") : "Sans code : pour toutes les consoles") +
+    '</div></div></div>' +
+    '<div class="row"><div class="main"><div class="t">Débloqué sur</div><div class="s">' + esc(p.consoles.join(", ") || "aucune console pour l'instant") + '</div></div></div></div>' +
+    (p.locked ? '<h2>Codes</h2><div class="card">' + p.codes.map(c =>
+      '<div class="row"><div class="main"><div class="t">Code ' + (c.index + 1) + (c.revoked ? ' · révoqué' : '') + '</div><div class="s">' +
+      esc(c.used_by.length + "/" + c.uses + " utilisation" + (c.uses > 1 ? "s" : "") + (c.used_by.length ? " : " + c.used_by.join(", ") : "")) + '</div></div>' +
+      (!c.revoked && c.used_by.length < c.uses ? '<button class="small" data-revoke="' + c.index + '">Révoquer</button>' : '') + '</div>').join("") + '</div>' : '') +
+    '<div style="margin-top:16px" class="btns"><button class="wide" id="more-codes">Nouveaux codes</button><button class="danger wide" id="rm-pack">Retirer le pack</button></div>' +
+    '<p class="muted">Retirer le pack remet ses jeux dans la liste visible par toutes les consoles. Les consoles qui l\'ont débloqué gardent leurs jeux.</p>');
+  document.getElementById("back").onclick = () => { view = null; showLibrary(); };
+  app.querySelectorAll("[data-revoke]").forEach(b => b.onclick = async () => {
+    if (!confirm("Révoquer ce code ? Il n'ouvrira plus rien (une carte perdue, par exemple).")) return;
+    try { await api("POST", "packs/" + enc(id) + "/revoke", { index: +b.dataset.revoke }); } catch (e) { toast(e.message, true); }
+    showPack(id);
+  });
+  document.getElementById("more-codes").onclick = async () => {
+    const n = +prompt("Combien de nouveaux codes ?", "1");
+    if (!n) return;
+    try { const r = await api("POST", "packs/" + enc(id) + "/codes", { count: n, uses: 1 }); showCodes(r.pack, r.codes, r.qr); }
+    catch (e) { toast(e.message, true); }
+  };
+  document.getElementById("rm-pack").onclick = async () => {
+    if (!confirm("Retirer le pack « " + p.name + " » ? Ses jeux redeviennent visibles par toutes les consoles.")) return;
+    try { await api("DELETE", "packs/" + enc(id)); toast("Pack retiré."); } catch (e) { toast(e.message, true); }
+    view = null; showLibrary();
+  };
+}
+
 document.getElementById("pick").onchange = e => {
   const f = e.target.files[0]; e.target.value = "";
   if (!f) return;
-  const pkg = /\.(mgame|mapp)$/i.test(f.name);
+  const pkg = /\.(mgame|mapp|mpack)$/i.test(f.name);
   const url = "/admin/api/library/" + (pkg ? enc(f.name.toLowerCase()) : "rom/" + enc(f.name));
   const box = document.getElementById("upload"), bar = document.getElementById("bar");
   if (box) { box.hidden = false; document.getElementById("upname").textContent = "Envoi de " + f.name + "…"; }
