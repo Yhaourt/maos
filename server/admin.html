@@ -10,7 +10,7 @@
 <link rel="manifest" href="/admin/manifest.json">
 <link rel="icon" href="/admin/favicon.png">
 <link rel="apple-touch-icon" href="/admin/apple-touch-icon.png">
-<title>maOS Serveur</title>
+<title>maOS Admin</title>
 <style>
 :root {
   --bg: #f4f5f8; --surface: #fff; --surface-2: #eef0f4; --text: #1d2028; --text-2: #6b7080; --text-3: #a4a8b4;
@@ -118,18 +118,39 @@ async function api(method, path, body, raw) {
   const opt = { method, credentials: "same-origin", headers: { "X-Maos-Admin": "1" } };
   if (body !== undefined) { opt.body = JSON.stringify(body); opt.headers["Content-Type"] = "application/json"; }
   const r = await fetch("/admin/api/" + path, opt);
-  if (r.status === 401 && path !== "login") { me = null; render(); throw new Error("Déconnecté"); }
+  if (r.status === 401 && path !== "login") { me = null; render(); throw new Error("not signed in"); }
   if (raw) { if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || r.statusText); return r; }
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error || r.statusText);
   return j;
 }
 
+const plural = (n, one, many) => n + " " + (n > 1 ? many : one);
+const slug = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
+
+// The server words its refusals for its terminal, in English: said here in French.
+const ERRORS = [
+  [/^not signed in|^Déconnecté/, "Vous n'êtes plus connecté."],
+  [/exists already/, "Ce nom est déjà pris."],
+  [/at least one game/, "Choisissez au moins un jeu."],
+  [/needs a name/, "Donnez un nom."],
+  [/^not in the library/, "Ce jeu n'est plus sur le serveur."],
+  [/codes, used/, "De 1 à 100 codes, de 1 à 1000 utilisations chacun."],
+  [/console name|pack's id/, "Un nom avec des lettres ou des chiffres."],
+  [/isoformat|date/i, "La date n'est pas valide."],
+  [/too big/, "Fichier trop gros (512 Mo au plus)."],
+  [/not a game file|zip must hold/, "Ce fichier n'est pas un jeu que maOS connaît."],
+  [/not a maOS (package|pack)|must have the id|needs format|is missing|http\(s\) url/, "Ce fichier n'est pas un paquet maOS valide."],
+  [/sudo maos-server update/, "Une fois sur le serveur : sudo maos-server update"],
+  [/address is unknown/, "L'adresse du serveur est inconnue : sudo maos-server admin-link --url https://…"],
+];
+const french = e => { const m = String((e && e.message) || e); const f = ERRORS.find(([re]) => re.test(m)); return f ? f[1] : "Le serveur a refusé (" + m + ")."; };
+
 let toastTimer;
 function toast(text, bad) {
   let t = document.querySelector(".toast");
   if (!t) { t = document.createElement("div"); document.body.appendChild(t); }
-  t.className = "toast" + (bad ? " bad" : ""); t.textContent = text;
+  t.className = "toast" + (bad ? " bad" : ""); t.textContent = bad && typeof text !== "string" ? french(text) : text;
   clearTimeout(toastTimer); toastTimer = setTimeout(() => t.remove(), 4000);
 }
 
@@ -160,7 +181,7 @@ function profileName(profiles, id) { const p = profiles[id]; return p && p.name 
 
 // ---- Screens ----
 function shell(html) {
-  app.innerHTML = '<header>' + LOGO + '<h1>maOS Serveur</h1><span class="host">' + esc(me ? me.host : "") + '</span></header>' + html;
+  app.innerHTML = '<header>' + LOGO + '<h1>maOS Admin</h1><span class="host">' + esc(me ? me.host : "") + '</span></header>' + html;
 }
 function wait() { shell('<div class="card"><div class="empty">Chargement…</div></div>'); }
 
@@ -172,35 +193,35 @@ function render() {
 }
 
 function showLogin(message) {
-  app.innerHTML = '<div class="login">' + LOGO + '<h1>maOS Serveur</h1>' +
+  app.innerHTML = '<div class="login">' + LOGO + '<h1>maOS Admin</h1>' +
     (message ? '<p style="color:var(--danger-text)">' + esc(message) + '</p>' : '') +
-    '<p>Pour gérer le serveur depuis cet appareil, lancez sur le serveur :</p>' +
-    '<p><code>sudo maos-server admin-link</code></p>' +
-    '<p>puis scannez le QR code qu\'il affiche (ou ouvrez son lien). Le lien ne sert qu\'une fois.</p></div>';
+    '<p>Pour vous connecter, lancez sur le serveur :</p><p><code>sudo maos-server admin-link</code></p>' +
+    '<p>puis scannez le QR code affiché.</p></div>';
 }
 
 async function showState() {
   wait();
-  const head = '<div class="card big"><div class="ring wait">…</div><div><div class="t">Vérification…</div><div class="s" style="color:var(--text-2)">Quelques secondes</div></div></div>';
+  const head = '<div class="card big"><div class="ring wait">…</div><div><div class="t">Vérification…</div></div></div>';
   shell(head);
   let r;
   try { r = await api("GET", "check"); } catch (e) { return shell('<div class="card"><div class="empty">' + esc(e.message) + '</div></div>'); }
   if (tab !== "state") return;
   const lv = r.results.some(x => x.level === "FAIL") ? "FAIL" : r.results.some(x => x.level === "WARN") ? "WARN" : "OK";
   const nf = r.results.filter(x => x.level === "FAIL").length, nw = r.results.filter(x => x.level === "WARN").length;
-  const summary = lv === "OK" ? "Le serveur fonctionne normalement" :
-    [nf ? nf + " problème" + (nf > 1 ? "s" : "") : "", nw ? nw + " point" + (nw > 1 ? "s" : "") + " à regarder" : ""].filter(Boolean).join(", ");
-  const title = lv === "OK" ? "Tout va bien" : lv === "FAIL" ? "Quelque chose ne marche pas" : "À regarder";
+  const title = lv === "OK" ? "Tout va bien" : [nf ? plural(nf, "problème", "problèmes") : "", nw ? plural(nw, "point à regarder", "points à regarder") : ""].filter(Boolean).join(", ");
   const sorted = r.results.slice().sort((a, b) => ["FAIL", "WARN", "OK"].indexOf(a.level) - ["FAIL", "WARN", "OK"].indexOf(b.level));
-  shell('<div class="card big"><div class="ring ' + lv + '">' + (lv === "OK" ? "✓" : "!") + '</div><div><div class="t">' + title +
-    '</div><div class="s" style="color:var(--text-2)">' + esc(summary) + '</div></div></div>' +
+  const line = x => '<div class="row"><span class="dot ' + x.level + '"></span><div class="main"><div class="t">' + esc(x.fr[0]) + '</div>' +
+    (x.fr[1] && x.level !== "OK" ? '<div class="s">' + esc(x.fr[1]) + '</div>' : '') + '</div></div>';
+  const issues = sorted.filter(x => x.level !== "OK");
+  // Only what needs attention; every check on demand.
+  shell('<div class="card big"><div class="ring ' + lv + '">' + (lv === "OK" ? "✓" : "!") + '</div><div><div class="t">' + esc(title) + '</div></div></div>' +
+    (issues.length ? '<div class="card" style="margin-top:12px">' + issues.map(line).join("") + '</div>' : '') +
     '<h2>Serveur</h2><div class="card" id="update-card"><div class="row"><div class="main"><div class="t">Version ' + me.version + '</div><div class="s">…</div></div></div></div>' +
-    '<h2>Vérifications</h2><div class="card">' + sorted.map(x =>
-      '<div class="row"><span class="dot ' + x.level + '"></span><div class="main"><div class="t">' + esc(x.fr[0]) + '</div>' +
-      (x.fr[1] && x.level !== "OK" ? '<div class="s">' + esc(x.fr[1]) + '</div>' : '') + '</div></div>').join("") + '</div>' +
-    '<div style="margin-top:16px" class="btns"><button class="wide" id="again">Vérifier à nouveau</button></div>' +
+    '<div style="margin-top:16px" class="btns"><button class="wide" id="again">Vérifier à nouveau</button><button class="wide" id="all">Toutes les vérifications</button></div>' +
+    '<div class="card" id="all-checks" style="margin-top:12px" hidden>' + sorted.map(line).join("") + '</div>' +
     installHint());
   document.getElementById("again").onclick = showState;
+  document.getElementById("all").onclick = () => { document.getElementById("all-checks").hidden ^= true; };
   showUpdate();
   bindInstall();
 }
@@ -214,15 +235,15 @@ async function showUpdate(message) {
   try { u = await api("GET", "update"); } catch (e) { return; }
   const newer = u.latest && u.latest > u.version;
   const failed = u.last && u.last.code && !message;
-  card.innerHTML = '<div class="row"><div class="main"><div class="t">Version ' + u.version + (newer ? ' · la ' + u.latest + ' est disponible' : u.latest ? ' · à jour' : '') + '</div>' +
-    '<div class="s' + (failed ? ' bad' : '') + '">' + esc(message || (u.pending ? "Mise à jour demandée…" : failed ? "La dernière mise à jour a échoué (" + when(u.last.at) + ")" : u.last ? "Dernière mise à jour : " + when(u.last.at) : "")) + '</div></div>' +
+  card.innerHTML = '<div class="row"><div class="main"><div class="t">Version ' + u.version + (newer ? ' · version ' + u.latest + ' disponible' : u.latest ? ' · à jour' : '') + '</div>' +
+    '<div class="s' + (failed ? ' bad' : '') + '">' + esc(message || (u.pending ? "Mise à jour demandée…" : failed ? "La dernière mise à jour a échoué (" + when(u.last.at) + ")" : "")) + '</div></div>' +
     (newer && u.possible && !u.pending ? '<button class="small primary" id="do-update">Mettre à jour</button>' : '') + '</div>' +
-    (newer && !u.possible ? '<div class="block"><p>Pour mettre à jour depuis cette page, une fois sur le serveur : <code>sudo maos-server update</code></p></div>' : '') +
+    (newer && !u.possible ? '<div class="block"><p>Une fois sur le serveur : <code>sudo maos-server update</code>. Ensuite, la mise à jour se fera d\'ici.</p></div>' : '') +
     (failed && u.last.log ? '<div class="block"><p><code style="white-space:pre-wrap">' + esc(u.last.log) + '</code></p></div>' : '');
   const btn = document.getElementById("do-update");
   if (btn) btn.onclick = async () => {
     btn.disabled = true;
-    try { await api("POST", "update"); } catch (e) { toast(e.message, true); return showUpdate(); }
+    try { await api("POST", "update"); } catch (e) { toast(e, true); return showUpdate(); }
     waitForUpdate(u.version, u.latest, Date.now());
   };
 }
@@ -233,8 +254,8 @@ async function waitForUpdate(from, to, started) {
   let v = null;
   try { v = (await api("GET", "me")).version; } catch (e) { /* restarting */ }
   if (v && v >= to) { me.version = v; toast("Serveur mis à jour : version " + v); return showState(); }
-  if (Date.now() - started > 180000) return showUpdate("La mise à jour prend du temps : revenez dans un moment.");
-  card.querySelector(".s").textContent = "Mise à jour en cours… (la page revient toute seule)";
+  if (Date.now() - started > 180000) return showUpdate("La mise à jour est longue : revenez dans un moment.");
+  card.querySelector(".s").textContent = "Mise à jour en cours…";
   setTimeout(() => waitForUpdate(from, to, started), 3000);
 }
 
@@ -247,10 +268,9 @@ async function showConsoles() {
   if (tab !== "consoles") return;
   shell('<h2>Consoles</h2><div class="card">' + (list.length ? list.map(c =>
     '<div class="row tap" data-c="' + esc(c.name) + '"><div class="main"><div class="t">' + esc(c.name) + (c.linked ? '' : ' <span style="color:var(--text-3)">(retirée)</span>') + '</div>' +
-    '<div class="s' + (c.linked && old(c.seen, 7) ? ' bad' : '') + '">Vu ' + when(c.seen) + ' · ' + c.saves + ' sauvegarde' + (c.saves > 1 ? 's' : '') + '</div></div><span class="chev">›</span></div>').join("")
-    : '<div class="empty">Aucune console reliée</div>') + '</div>' +
-    '<div style="margin-top:16px"><button class="primary wide" id="add-console">Ajouter une console</button></div>' +
-    '<p class="muted">La console lit un QR code avec sa caméra : rien à brancher.</p>');
+    '<div class="s' + (c.linked && old(c.seen, 7) ? ' bad' : '') + '">' + (c.seen ? 'Vue ' + when(c.seen) : 'Jamais vue') + ' · ' + plural(c.saves, "sauvegarde", "sauvegardes") + '</div></div><span class="chev">›</span></div>').join("")
+    : '<div class="empty">Aucune console</div>') + '</div>' +
+    '<div style="margin-top:16px"><button class="primary wide" id="add-console">Ajouter une console</button></div>');
   app.querySelectorAll("[data-c]").forEach(el => el.onclick = () => { view = { console: el.dataset.c }; showConsole(el.dataset.c); });
   document.getElementById("add-console").onclick = () => askName();
 }
@@ -258,20 +278,14 @@ async function showConsoles() {
 // A new console: its name, then its QR code.
 function askName() {
   shell('<button class="back" id="back">‹ Consoles</button><h2>Ajouter une console</h2><div class="card block">' +
-    '<p>Son nom, en minuscules, sans espace : <b>salon</b>, <b>chambre-lea</b>…</p>' +
-    '<input id="name" autocomplete="off" autocapitalize="none" spellcheck="false" style="width:100%;height:48px;border-radius:14px;border:1px solid var(--line);padding:0 14px;font:inherit;margin-bottom:12px">' +
-    '<p id="name-error" class="s" style="color:var(--danger-text)" hidden></p>' +
-    '<button class="primary wide" id="go">Afficher son QR code</button></div>');
+    '<p>Nom de la console :</p><input class="field" id="name" placeholder="Salon" autocomplete="off" spellcheck="false" style="margin-bottom:12px">' +
+    '<button class="primary wide" id="go">Continuer</button></div>');
   document.getElementById("back").onclick = () => { view = null; showConsoles(); };
   const input = document.getElementById("name");
   input.focus();
   document.getElementById("go").onclick = () => {
-    const name = input.value.trim().toLowerCase().replace(/\s+/g, "-");
-    if (!/^[a-z0-9][a-z0-9-]{0,31}$/.test(name)) {
-      const e = document.getElementById("name-error"); e.hidden = false;
-      e.textContent = "Des lettres sans accent, des chiffres et des tirets seulement.";
-      return;
-    }
+    const name = slug(input.value).slice(0, 32);            // "Chambre de Léa" -> chambre-de-lea
+    if (!name) return toast("Donnez un nom à la console.", true);
     showPair(name);
   };
 }
@@ -280,14 +294,13 @@ function askName() {
 async function showPair(name) {
   wait();
   let r;
-  try { r = await api("POST", "pair", { name }); } catch (e) { toast(e.message, true); view = null; return showConsoles(); }
+  try { r = await api("POST", "pair", { name }); } catch (e) { toast(e, true); view = null; return showConsoles(); }
   view = { pair: name };
   const qr = r.svg ? '<img alt="QR code" style="width:100%;max-width:300px;display:block;margin:8px auto 16px;image-rendering:pixelated" src="data:image/svg+xml;base64,' +
-    btoa(unescape(encodeURIComponent(r.svg))) + '">' : '<p><code>' + esc(r.url) + '</code></p><p>(Pour un QR code : <code>sudo apt install qrencode</code> sur le serveur.)</p>';
+    btoa(unescape(encodeURIComponent(r.svg))) + '">' : '<p><code>' + esc(r.url) + '</code></p><p>Pour afficher un QR code : <code>sudo apt install qrencode</code> sur le serveur.</p>';
   shell('<button class="back" id="back">‹ Consoles</button><h2>Relier « ' + esc(name) + ' »</h2><div class="card block" style="text-align:center">' + qr +
-    '<ol style="text-align:left"><li>Sur la console, avec le profil admin : <b>Paramètres › Serveur</b>.</li>' +
-    '<li>Touchez <b>Relier avec un QR code</b>, puis montrez-lui ce code.</li></ol>' +
-    '<p id="pair-state"><b>En attente de la console…</b> (valable ' + r.minutes + ' minutes, une seule fois)</p></div>');
+    '<p>Sur la console, profil admin : <b>Paramètres › Serveur › Scanner</b>, puis montrez ce code.</p>' +
+    '<p id="pair-state" style="color:var(--text-3)">En attente… Ce code est valable ' + r.minutes + ' minutes.</p></div>');
   document.getElementById("back").onclick = () => { view = null; showConsoles(); };
   const poll = async () => {
     if (tab !== "consoles" || !view || view.pair !== name) return;
@@ -297,8 +310,8 @@ async function showPair(name) {
     const el = document.getElementById("pair-state");
     if (!el) return;
     // A phone already known takes its earlier console back (its name may differ).
-    if (st === "done") { toast(linked === name ? "« " + name + " » est reliée." : "Déjà connue : « " + linked + " » est reliée à nouveau."); view = { console: linked }; return showConsole(linked); }
-    if (st === "expired") { el.innerHTML = 'Le code a expiré. <button class="small" id="again">Nouveau code</button>'; document.getElementById("again").onclick = () => showPair(name); return; }
+    if (st === "done") { toast(linked === name ? "« " + name + " » est reliée." : "Console déjà connue : « " + linked + " » est reliée à nouveau."); view = { console: linked }; return showConsole(linked); }
+    if (st === "expired") { el.innerHTML = 'Ce code a expiré. <button class="small" id="again">Nouveau code</button>'; document.getElementById("again").onclick = () => showPair(name); return; }
     setTimeout(poll, 2500);
   };
   setTimeout(poll, 2500);
@@ -319,28 +332,28 @@ async function showConsole(name) {
     const d = describe(s.name);
     return '<div class="row"><div class="main"><div class="t">' + esc(d[0]) + '</div><div class="s">' + esc(profileName(files.profiles, s.profile)) + ' · ' + when(s.mtime) + (d[1] ? ' · ' + d[1] : '') + '</div></div>' +
       '<div class="btns"><a class="btn small" href="/admin/api/consoles/' + enc(name) + '/download/saves/' + encPath(s.path) + '">Télécharger</a>' +
-      (s.previous ? '<a class="btn small" href="/admin/api/consoles/' + enc(name) + '/download/previous/' + encPath(s.path) + '">D\'avant</a>' : '') + '</div></div>';
+      (s.previous ? '<a class="btn small" href="/admin/api/consoles/' + enc(name) + '/download/previous/' + encPath(s.path) + '">Précédente</a>' : '') + '</div></div>';
   }).join("") : '<div class="empty">Aucune sauvegarde</div>') + '</div>';
   if (deleted.length) html += '<h2>Supprimées sur la console</h2><div class="card">' + deleted.map((s, i) => {
     const d = describe(s.name);
     return '<div class="row"><div class="main"><div class="t">' + esc(d[0]) + '</div><div class="s">' + esc(profileName(files.profiles, s.profile)) + ' · supprimée ' + stamp(s.deleted) + '</div></div>' +
       '<button class="small" data-undelete="' + esc(s.path) + '">Remettre</button></div>';
-  }).join("") + '</div><p class="muted">Remise, une sauvegarde revient sur la console avec Paramètres › Serveur › Récupérer.</p>';
-  html += '<div style="margin-top:24px" class="btns"><button class="wide" id="relink">Relier à nouveau (QR code)</button>' +
+  }).join("") + '</div><p class="muted">Une sauvegarde remise revient sur la console avec Paramètres › Serveur › Récupérer.</p>';
+  html += '<div style="margin-top:24px" class="btns"><button class="wide" id="relink">Relier à nouveau</button>' +
     (c.linked ? '<button class="danger wide" id="remove">Retirer cette console</button>' : '') + '</div>';
   shell(html);
   document.getElementById("back").onclick = () => { view = null; showConsoles(); };
   document.getElementById("relink").onclick = () => showPair(name);
   app.querySelectorAll("[data-undelete]").forEach(b => b.onclick = async () => {
     b.disabled = true;
-    try { await api("POST", "consoles/" + enc(name) + "/undelete", { path: b.dataset.undelete }); toast("Remise sur le serveur."); }
-    catch (e) { toast(e.message, true); }
+    try { await api("POST", "consoles/" + enc(name) + "/undelete", { path: b.dataset.undelete }); toast("Sauvegarde remise."); }
+    catch (e) { toast(e, true); }
     showConsole(name);
   });
   const rm = document.getElementById("remove");
   if (rm) rm.onclick = async () => {
-    if (!confirm("Retirer « " + name + " » ? Elle ne pourra plus sauvegarder. Ses sauvegardes restent sur le serveur.")) return;
-    try { await api("DELETE", "consoles/" + enc(name)); toast("Console retirée."); } catch (e) { toast(e.message, true); }
+    if (!confirm("Retirer « " + name + " » ? Elle ne sauvegardera plus. Ses sauvegardes restent sur le serveur.")) return;
+    try { await api("DELETE", "consoles/" + enc(name)); toast("Console retirée."); } catch (e) { toast(e, true); }
     showConsole(name);
   };
 }
@@ -354,47 +367,46 @@ async function showLibrary() {
   const items = r.items.slice().sort((a, b) => a.name.localeCompare(b.name, "fr"));
   shell('<div class="btns"><button class="primary wide" id="add">Ajouter un jeu</button></div>' +
     '<div id="upload" hidden class="card block" style="margin-top:12px"><p id="upname"></p><div class="progress"><div id="bar"></div></div></div>' +
-    '<h2>Sur le serveur (' + items.length + ')</h2><div class="card">' + (items.length ? items.map(it =>
+    '<h2>' + plural(items.length, "jeu ou appli", "jeux et applis") + '</h2><div class="card">' + (items.length ? items.map(it =>
       '<div class="row">' + (it.cover ? '<img class="cover" loading="lazy" src="/admin/api/library/' + enc(it.file) + '/cover" alt="">' : '<div class="cover"></div>') +
       '<div class="main"><div class="t">' + esc(it.name) + '</div><div class="s">' +
-      esc([it.kind === "app" ? "App" : PLATFORMS[it.platform] || it.platform, it.year, size(it.size)].filter(Boolean).join(" · ")) + '</div></div>' +
+      esc([it.kind === "app" ? "Appli" : PLATFORMS[it.platform] || it.platform, it.year, size(it.size)].filter(Boolean).join(" · ")) + '</div></div>' +
       '<button class="small" data-rm="' + esc(it.file) + '" data-name="' + esc(it.name) + '">Retirer</button></div>').join("")
-      : '<div class="empty">Aucun jeu pour l\'instant</div>') + '</div>' +
-    '<p class="muted">Un fichier de jeu (.nes, .gba, .sfc, .nds…) : le serveur trouve son nom, son année et ses images. Toutes les consoles le voient sous « Sur le serveur ».</p>' +
-    '<h2>Packs et codes (' + packs.length + ')</h2><div class="card">' + (packs.length ? packs.map(p => {
+      : '<div class="empty">Aucun jeu</div>') + '</div>' +
+    '<p class="muted">Un fichier de jeu suffit : le serveur trouve son nom et ses images.</p>' +
+    '<h2>Packs et codes</h2><div class="card">' + (packs.length ? packs.map(p => {
       const used = p.codes.reduce((n, c) => n + c.used_by.length, 0);
       return '<div class="row tap" data-pack="' + esc(p.id) + '"><div class="main"><div class="t">' + esc(p.name) + '</div><div class="s">' +
-        esc(p.items.length + " jeu" + (p.items.length > 1 ? "x" : "") + " · " + (p.locked ? p.codes.length + " code" + (p.codes.length > 1 ? "s" : "") + " · " + used + " utilisé" + (used > 1 ? "s" : "") : "sans code")) +
+        esc(plural(p.items.length, "jeu", "jeux") + " · " + (p.locked ? plural(p.codes.length, "code", "codes") + ", " + plural(used, "utilisé", "utilisés") : "sans code")) +
         '</div></div><span class="chev">›</span></div>';
     }).join("") : '<div class="empty">Aucun pack</div>') + '</div>' +
     '<div style="margin-top:12px" class="btns"><button class="wide" id="new-pack"' + (items.length ? '' : ' disabled') + '>Créer un pack</button></div>' +
-    '<p class="muted">Un pack réunit des jeux, souvent derrière un code : ils n\'apparaissent sur une console qu\'une fois le code entré (Bibliothèque › Activer un code).</p>');
+    '<p class="muted">Un pack donne des jeux en échange d\'un code, à entrer sur la console : Bibliothèque › Activer un code.</p>');
   document.getElementById("add").onclick = () => document.getElementById("pick").click();
   document.getElementById("new-pack").onclick = () => showNewPack(items);
   app.querySelectorAll("[data-pack]").forEach(el => el.onclick = () => showPack(el.dataset.pack));
   app.querySelectorAll("[data-rm]").forEach(b => b.onclick = async () => {
-    if (!confirm("Retirer « " + b.dataset.name + " » du serveur ? Les consoles qui l'ont installé le gardent.")) return;
-    try { await api("DELETE", "library/" + enc(b.dataset.rm)); toast("Retiré."); } catch (e) { toast(e.message, true); }
+    if (!confirm("Retirer « " + b.dataset.name + " » du serveur ? Les consoles qui l'ont déjà le gardent.")) return;
+    try { await api("DELETE", "library/" + enc(b.dataset.rm)); toast("« " + b.dataset.name + " » est retiré."); } catch (e) { toast(e, true); }
     showLibrary();
   });
 }
 
 // ------------------------------------------------------- Packs and codes ----
-const slug = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
 
 function showNewPack(items) {
   view = { newPack: true };
   shell('<button class="back" id="back">‹ Jeux</button><h2>Créer un pack</h2><div class="card block">' +
-    '<p>Son nom, tel que la console l\'affiche :</p><input class="field" id="pk-name" placeholder="Pour l\'anniversaire de Léo"></div>' +
-    '<h2>Les jeux qu\'il donne</h2><div class="card">' + items.map(it =>
+    '<p>Nom du pack :</p><input class="field" id="pk-name" placeholder="Pour l\'anniversaire de Léo"></div>' +
+    '<h2>Jeux</h2><div class="card">' + items.map(it =>
       '<label class="check"><input type="checkbox" value="' + esc(it.file) + '"><span>' + esc(it.name) + '</span></label>').join("") + '</div>' +
     '<h2>Codes</h2><div class="card block">' +
-    '<p>Combien de codes (0 : pas de code, les jeux sont pour toutes les consoles) :</p><input class="field" id="pk-codes" type="number" min="0" max="100" value="1">' +
-    '<p style="margin-top:12px">Utilisations par code (toutes consoles confondues) :</p><input class="field" id="pk-uses" type="number" min="1" max="1000" value="1">' +
+    '<p>Nombre de codes (0 : sans code, pour toutes les consoles) :</p><input class="field" id="pk-codes" type="number" min="0" max="100" value="1">' +
+    '<p style="margin-top:12px">Utilisations par code :</p><input class="field" id="pk-uses" type="number" min="1" max="1000" value="1">' +
     '<p style="margin-top:12px">Valable jusqu\'au (facultatif) :</p><input class="field" id="pk-expires" type="date">' +
-    '<label class="check" style="padding:12px 0 0"><input type="checkbox" id="pk-show"><span>Visible avec un cadenas avant le code (sinon : une surprise)</span></label></div>' +
+    '<label class="check" style="padding:12px 0 0"><input type="checkbox" id="pk-show"><span>Montrer le pack avec un cadenas avant le code</span></label></div>' +
     '<div style="margin-top:16px" class="btns"><button class="primary wide" id="pk-go">Créer le pack</button></div>' +
-    '<p class="muted">Les jeux choisis quittent la liste visible par toutes les consoles : ils sont dans le pack.</p>');
+    '<p class="muted">Les jeux choisis ne sont plus visibles sans le code.</p>');
   document.getElementById("back").onclick = () => { view = null; showLibrary(); };
   document.getElementById("pk-go").onclick = async () => {
     const name = document.getElementById("pk-name").value.trim();
@@ -406,8 +418,8 @@ function showNewPack(items) {
       show: document.getElementById("pk-show").checked ? "locked" : "hidden" };
     try {
       const r = await api("POST", "packs", body);
-      if (r.codes.length) showCodes(r.pack, r.codes, r.qr); else { toast("Pack créé."); view = null; showLibrary(); }
-    } catch (e) { toast(e.message, true); }
+      if (r.codes.length) showCodes(r.pack, r.codes, r.qr); else { toast("Pack « " + name + " » créé."); view = null; showLibrary(); }
+    } catch (e) { toast(e, true); }
   };
 }
 
@@ -415,7 +427,7 @@ function showNewPack(items) {
 function showCodes(pack, codes, qr) {
   view = { codes: true };
   shell('<h2>Codes de « ' + esc(pack.name) + ' »</h2>' +
-    '<div class="card block"><p><b>Notez-les maintenant</b> : ils ne seront plus jamais affichés (le serveur n\'en garde qu\'une empreinte). Sur la console : Bibliothèque › Activer un code.</p></div>' +
+    '<div class="card block"><p><b>Notez ces codes maintenant</b> : ils ne s\'afficheront plus.</p></div>' +
     '<div class="codes" style="margin-top:12px">' + codes.map((c, i) =>
       '<div class="code-card">' + (qr[i] ? '<img alt="" src="data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(qr[i]))) + '">' : '') +
       '<div class="code">' + esc(c) + '</div><div class="for">' + esc(pack.name) + '</div></div>').join("") + '</div>' +
@@ -423,7 +435,7 @@ function showCodes(pack, codes, qr) {
   document.getElementById("print").onclick = () => window.print();
   document.getElementById("copy").onclick = async () => { try { await navigator.clipboard.writeText(codes.join("\n")); toast("Codes copiés."); } catch (e) { toast(codes.join(" "), false); } };
   document.getElementById("done").onclick = () => {
-    if (!confirm("Les codes ont bien été notés ? Ils ne seront plus affichés.")) return;
+    if (!confirm("Les codes sont notés ? Ils ne s'afficheront plus.")) return;
     view = { pack: pack.id }; showPack(pack.id);
   };
 }
@@ -436,31 +448,31 @@ async function showPack(id) {
   if (!p) { view = null; return showLibrary(); }
   view = { pack: id };
   shell('<button class="back" id="back">‹ Jeux</button><h2>' + esc(p.name) + '</h2><div class="card">' +
-    '<div class="row"><div class="main"><div class="t">' + esc(p.items.join(", ") || "Rien d'embarqué") + '</div><div class="s">' +
-    esc(p.locked ? (p.show === "locked" ? "Visible avec un cadenas" : "Caché jusqu'au code") + (p.expires ? " · jusqu'au " + p.expires : "") : "Sans code : pour toutes les consoles") +
+    '<div class="row"><div class="main"><div class="t">' + esc(p.items.join(", ") || "Aucun jeu") + '</div><div class="s">' +
+    esc(p.locked ? (p.show === "locked" ? "Montré avec un cadenas" : "Caché jusqu'au code") + (p.expires ? " · valable jusqu'au " + new Date(p.expires).toLocaleDateString("fr-FR") : "") : "Sans code : pour toutes les consoles") +
     '</div></div></div>' +
-    '<div class="row"><div class="main"><div class="t">Débloqué sur</div><div class="s">' + esc(p.consoles.join(", ") || "aucune console pour l'instant") + '</div></div></div></div>' +
+    '<div class="row"><div class="main"><div class="t">Débloqué sur</div><div class="s">' + esc(p.consoles.join(", ") || "aucune console") + '</div></div></div></div>' +
     (p.locked ? '<h2>Codes</h2><div class="card">' + p.codes.map(c =>
       '<div class="row"><div class="main"><div class="t">Code ' + (c.index + 1) + (c.revoked ? ' · révoqué' : '') + '</div><div class="s">' +
-      esc(c.used_by.length + "/" + c.uses + " utilisation" + (c.uses > 1 ? "s" : "") + (c.used_by.length ? " : " + c.used_by.join(", ") : "")) + '</div></div>' +
+      esc(c.used_by.length + " sur " + plural(c.uses, "utilisation", "utilisations") + (c.used_by.length ? " · " + c.used_by.join(", ") : "")) + '</div></div>' +
       (!c.revoked && c.used_by.length < c.uses ? '<button class="small" data-revoke="' + c.index + '">Révoquer</button>' : '') + '</div>').join("") + '</div>' : '') +
     '<div style="margin-top:16px" class="btns"><button class="wide" id="more-codes">Nouveaux codes</button><button class="danger wide" id="rm-pack">Retirer le pack</button></div>' +
-    '<p class="muted">Retirer le pack remet ses jeux dans la liste visible par toutes les consoles. Les consoles qui l\'ont débloqué gardent leurs jeux.</p>');
+    '<p class="muted">Retirer le pack rend ses jeux visibles par toutes les consoles.</p>');
   document.getElementById("back").onclick = () => { view = null; showLibrary(); };
   app.querySelectorAll("[data-revoke]").forEach(b => b.onclick = async () => {
-    if (!confirm("Révoquer ce code ? Il n'ouvrira plus rien (une carte perdue, par exemple).")) return;
-    try { await api("POST", "packs/" + enc(id) + "/revoke", { index: +b.dataset.revoke }); } catch (e) { toast(e.message, true); }
+    if (!confirm("Révoquer ce code ? Il ne débloquera plus rien.")) return;
+    try { await api("POST", "packs/" + enc(id) + "/revoke", { index: +b.dataset.revoke }); } catch (e) { toast(e, true); }
     showPack(id);
   });
   document.getElementById("more-codes").onclick = async () => {
     const n = +prompt("Combien de nouveaux codes ?", "1");
     if (!n) return;
     try { const r = await api("POST", "packs/" + enc(id) + "/codes", { count: n, uses: 1 }); showCodes(r.pack, r.codes, r.qr); }
-    catch (e) { toast(e.message, true); }
+    catch (e) { toast(e, true); }
   };
   document.getElementById("rm-pack").onclick = async () => {
-    if (!confirm("Retirer le pack « " + p.name + " » ? Ses jeux redeviennent visibles par toutes les consoles.")) return;
-    try { await api("DELETE", "packs/" + enc(id)); toast("Pack retiré."); } catch (e) { toast(e.message, true); }
+    if (!confirm("Retirer le pack « " + p.name + " » ? Ses jeux seront visibles par toutes les consoles.")) return;
+    try { await api("DELETE", "packs/" + enc(id)); toast("Pack retiré."); } catch (e) { toast(e, true); }
     view = null; showLibrary();
   };
 }
@@ -475,13 +487,13 @@ document.getElementById("pick").onchange = e => {
   const x = new XMLHttpRequest();
   x.open("PUT", url); x.setRequestHeader("X-Maos-Admin", "1");
   x.upload.onprogress = ev => { if (bar && ev.lengthComputable) bar.style.width = (100 * ev.loaded / ev.total) + "%";
-    if (ev.loaded === ev.total && !pkg && box) document.getElementById("upname").textContent = "Le serveur prépare le jeu (nom, images)…"; };
+    if (ev.loaded === ev.total && !pkg && box) document.getElementById("upname").textContent = "Le serveur cherche le nom et les images du jeu…"; };
   x.onload = () => {
     let j = {}; try { j = JSON.parse(x.responseText); } catch (err) {}
-    if (x.status === 200) toast("Ajouté : " + j.name); else toast(j.error || "Échec de l'envoi", true);
+    if (x.status === 200) toast("« " + j.name + " » est ajouté."); else toast(j.error ? french(j.error) : "L'envoi a échoué.", true);
     if (tab === "library") showLibrary();
   };
-  x.onerror = () => { toast("Échec de l'envoi", true); if (box) box.hidden = true; };
+  x.onerror = () => { toast("L'envoi a échoué.", true); if (box) box.hidden = true; };
   x.send(f);
 };
 
@@ -492,31 +504,30 @@ async function showSettings() {
   if (tab !== "settings") return;
   const topic = alerts.url && /^https:\/\/ntfy\.sh\/(.+)$/.exec(alerts.url);
   let html = '<h2>Alertes</h2><div class="card block">';
-  if (!alerts.url) html += '<p>Recevez une notification quand le serveur a un problème (et quand il est réglé), avec l\'app gratuite <b>ntfy</b>.</p>' +
+  if (!alerts.url) html += '<p>Être prévenu sur ce téléphone quand le serveur a un problème.</p>' +
     '<button class="primary wide" id="ntfy">Recevoir les alertes</button>';
   else {
-    html += topic ? '<p>Les alertes partent vers ntfy, sujet <code>' + esc(topic[1]) + '</code>.</p><ol>' +
-      '<li>Installez <b>ntfy</b> : <a href="https://play.google.com/store/apps/details?id=io.heckel.ntfy">Android</a> · <a href="https://apps.apple.com/app/ntfy/id1625396347">iPhone</a></li>' +
-      '<li>Abonnez-vous : bouton ci-dessous, ou « + » dans ntfy et le nom du sujet.</li></ol>' +
-      '<div class="btns" style="margin-bottom:8px"><a class="btn primary" href="ntfy://ntfy.sh/' + esc(topic[1]) + '">Ouvrir dans ntfy</a><button id="copy">Copier le sujet</button></div>'
+    html += topic ? '<p>Les alertes arrivent dans l\'appli gratuite <b>ntfy</b>.</p><ol>' +
+      '<li>Installez ntfy : <a href="https://play.google.com/store/apps/details?id=io.heckel.ntfy">Android</a> · <a href="https://apps.apple.com/app/ntfy/id1625396347">iPhone</a></li>' +
+      '<li>Touchez <b>Ouvrir dans ntfy</b>, puis « S\'abonner ».</li></ol>' +
+      '<div class="btns" style="margin-bottom:8px"><a class="btn primary" href="ntfy://ntfy.sh/' + esc(topic[1]) + '">Ouvrir dans ntfy</a><button id="copy">Copier le nom</button></div>'
       : '<p>Les alertes partent vers <code>' + esc(alerts.url) + '</code>.</p>';
     html += '<div class="btns"><button id="test">Envoyer un test</button><button class="danger" id="off">Désactiver</button></div>';
   }
   html += '</div><h2>Appareils connectés</h2><div class="card">' + sessions.map(s =>
     '<div class="row"><div class="main"><div class="t">' + esc(s.device) + (s.id === me.id ? ' <span style="color:var(--accent-text)">(cet appareil)</span>' : '') + '</div>' +
-    '<div class="s">Connecté ' + when(s.created) + ' · vu ' + when(s.last) + '</div></div>' +
+    '<div class="s">' + (s.last ? 'Vu ' + when(s.last) : 'Jamais vu') + '</div></div>' +
     (s.id === me.id ? '' : '<button class="small danger" data-revoke="' + esc(s.id) + '">Retirer</button>') + '</div>').join("") + '</div>' +
-    '<div style="margin-top:16px" class="btns"><button class="wide" id="logout">Se déconnecter de cet appareil</button></div>' + installHint() +
-    '<p class="muted">Couper tout accès web : <code>sudo maos-server admin-web off</code></p>';
+    '<div style="margin-top:16px" class="btns"><button class="wide" id="logout">Se déconnecter</button></div>' + installHint();
   shell(html);
   const on = (id, f) => { const el = document.getElementById(id); if (el) el.onclick = f; };
-  on("ntfy", async () => { try { await api("POST", "alerts", { action: "ntfy" }); } catch (e) { toast(e.message, true); } showSettings(); });
-  on("test", async () => { try { await api("POST", "alerts", { action: "test" }); toast("Test envoyé."); } catch (e) { toast(e.message, true); } });
+  on("ntfy", async () => { try { await api("POST", "alerts", { action: "ntfy" }); } catch (e) { toast(e, true); } showSettings(); });
+  on("test", async () => { try { await api("POST", "alerts", { action: "test" }); toast("Test envoyé."); } catch (e) { toast(e, true); } });
   on("off", async () => { if (!confirm("Ne plus recevoir d'alertes ?")) return; await api("POST", "alerts", { action: "off" }).catch(() => {}); showSettings(); });
-  on("copy", async () => { try { await navigator.clipboard.writeText(topic[1]); toast("Sujet copié."); } catch (e) { toast(topic[1]); } });
-  on("logout", async () => { if (!confirm("Se déconnecter ? Il faudra un nouveau lien (sudo maos-server admin-link).")) return; await api("POST", "logout").catch(() => {}); me = null; render(); });
+  on("copy", async () => { try { await navigator.clipboard.writeText(topic[1]); toast("Nom copié."); } catch (e) { toast(topic[1]); } });
+  on("logout", async () => { if (!confirm("Se déconnecter de cet appareil ?")) return; await api("POST", "logout").catch(() => {}); me = null; render(); });
   app.querySelectorAll("[data-revoke]").forEach(b => b.onclick = async () => {
-    try { await api("DELETE", "sessions/" + enc(b.dataset.revoke)); } catch (e) { toast(e.message, true); }
+    try { await api("DELETE", "sessions/" + enc(b.dataset.revoke)); } catch (e) { toast(e, true); }
     showSettings();
   });
   bindInstall();
@@ -527,9 +538,9 @@ window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); deferr
 const standalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone;
 function installHint() {
   if (standalone()) return "";
-  if (deferredInstall) return '<div style="margin-top:16px"><button class="primary wide" id="install">Installer l\'app sur cet appareil</button></div>';
-  if (/iPhone|iPad/.test(navigator.userAgent)) return '<p class="muted">Pour l\'avoir comme une app : Partager › « Sur l\'écran d\'accueil ».</p>';
-  if (/Android/.test(navigator.userAgent)) return '<p class="muted">Pour l\'avoir comme une app : menu ⋮ › « Ajouter à l\'écran d\'accueil ».</p>';
+  if (deferredInstall) return '<div style="margin-top:16px"><button class="wide" id="install">Ajouter à l\'écran d\'accueil</button></div>';
+  if (/iPhone|iPad/.test(navigator.userAgent)) return '<p class="muted">À ajouter à l\'écran d\'accueil : Partager › « Sur l\'écran d\'accueil ».</p>';
+  if (/Android/.test(navigator.userAgent)) return '<p class="muted">À ajouter à l\'écran d\'accueil : menu ⋮ › « Ajouter à l\'écran d\'accueil ».</p>';
   return "";
 }
 function bindInstall() {
@@ -559,7 +570,7 @@ function deviceName() {
   if (m) {
     history.replaceState(null, "", "/admin/");
     try { await api("POST", "login", { token: m[1], device: deviceName() }); }
-    catch (e) { return showLogin("Ce lien a déjà servi ou a expiré. Demandez-en un nouveau."); }
+    catch (e) { return showLogin("Ce lien a déjà servi ou a expiré."); }
   }
   try { me = await api("GET", "me"); } catch (e) { me = null; }
   render();

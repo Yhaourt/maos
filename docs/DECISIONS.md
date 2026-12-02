@@ -4,6 +4,28 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-12-02 — Wording of maOS Admin and the install
+
+**Decided:** every text in maOS Admin (server page, cable mode, install
+steps) and in the server's checks follows six rules:
+
+1. *Vous* in maOS Admin and the install; *tu* stays on the console.
+2. One word per thing: console, jeu / appli, pack, code, sauvegarde,
+   serveur, relier (never "appairer", "lier", "connecter" for the same act).
+3. No jargon on screen: no adb, device owner, slug, token. Commands only as
+   the fix under a check, for the person who owns the server.
+4. Buttons are verbs: Relier, Mettre à jour, Créer un pack, Réparer.
+5. Show only what needs attention: the État tab lists problems, the full
+   list is one tap away; no paragraph that repeats the title.
+6. Plurals and dates in French ("1 jeu", "2 codes", "Jamais vue",
+   "hier 20:15"); server errors shown in French ("Ce nom est déjà pris.").
+
+The page is named **maOS Admin** everywhere (title, home screen, pairing
+page). Server version 16.
+
+**Why:** the people using it are not technical; extra text was skipped
+anyway and hid the one line that mattered.
+
 ## 2026-12-02 — maOS Admin, step 4d: one tool; the Windows app goes
 
 **Decided** (server version 15): maOS Admin is the one tool to set up and

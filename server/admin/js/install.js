@@ -17,26 +17,25 @@ export const FILES = '/sdcard/Android/data/com.maos.launcher/files';  // maOS's 
 // in the words the phone itself uses.
 export const HOWTO = {
   xiaomi: [
-    'Connectez le téléphone à votre <b>Wi-Fi</b> (Paramètres › Wi-Fi) : la console en aura besoin, et elle le gardera.',
-    'Sur le téléphone, ouvrez <b>Paramètres › À propos du téléphone</b>, puis touchez <b>7 fois</b> « Version MIUI » (ou « Version de HyperOS »), jusqu\'au message « Vous êtes maintenant développeur ».',
+    'Connectez le téléphone au <b>Wi-Fi</b>.',
+    'Ouvrez <b>Paramètres › À propos du téléphone</b> et touchez <b>7 fois</b> « Version MIUI » (ou « Version de HyperOS »).',
     'Revenez à <b>Paramètres › Paramètres supplémentaires › Options pour les développeurs</b>.',
-    'Activez <b>Débogage USB</b>, <b>Installer via USB</b> et <b>Débogage USB (paramètres de sécurité)</b>. Pour ces deux derniers, Xiaomi demande un <b>compte Mi</b> connecté : connectez-en un le temps de les activer.',
-    'Puis <b>déconnectez le compte Mi</b> : les options restent activées, et la console ne doit garder aucun compte.',
-    'Branchez le téléphone à l\'ordinateur avec son câble.',
+    'Activez <b>Débogage USB</b>, <b>Installer via USB</b> et <b>Débogage USB (paramètres de sécurité)</b>. Xiaomi demande un <b>compte Mi</b> pour les deux derniers : connectez-en un le temps de les activer, puis déconnectez-le.',
+    'Branchez le téléphone à l\'ordinateur.',
   ],
   samsung: [
-    'Connectez le téléphone à votre <b>Wi-Fi</b> (Paramètres › Wi-Fi) : la console en aura besoin, et elle le gardera.',
-    'Sur le téléphone, ouvrez <b>Paramètres › À propos du téléphone › Informations sur le logiciel</b>, puis touchez <b>7 fois</b> « Numéro de version ».',
+    'Connectez le téléphone au <b>Wi-Fi</b>.',
+    'Ouvrez <b>Paramètres › À propos du téléphone › Informations sur le logiciel</b> et touchez <b>7 fois</b> « Numéro de version ».',
     'Revenez à <b>Paramètres › Options de développement</b> (tout en bas).',
     'Activez <b>Débogage USB</b>.',
-    'Branchez le téléphone à l\'ordinateur avec son câble.',
+    'Branchez le téléphone à l\'ordinateur.',
   ],
   other: [
-    'Connectez le téléphone à votre <b>Wi-Fi</b> (Paramètres › Wi-Fi) : la console en aura besoin, et elle le gardera.',
-    'Sur le téléphone, ouvrez <b>Paramètres › À propos du téléphone</b>, puis touchez <b>7 fois</b> « Numéro de build ».',
+    'Connectez le téléphone au <b>Wi-Fi</b>.',
+    'Ouvrez <b>Paramètres › À propos du téléphone</b> et touchez <b>7 fois</b> « Numéro de build ».',
     'Revenez à <b>Paramètres › Système › Options pour les développeurs</b>.',
     'Activez <b>Débogage USB</b>.',
-    'Branchez le téléphone à l\'ordinateur avec son câble.',
+    'Branchez le téléphone à l\'ordinateur.',
   ],
 };
 
@@ -52,18 +51,18 @@ export async function readForInstall(sh) {
 
 // What stops the install, in plain words, or ''.
 export function installProblem(phone, kiosk) {
-  if (phone.android && parseInt(phone.android, 10) < 10) return 'Ce téléphone est un peu trop ancien pour maOS : il lui faut Android 10 ou plus récent.';
+  if (phone.android && parseInt(phone.android, 10) < 10) return 'Ce téléphone est trop ancien : maOS demande Android 10 ou plus récent.';
   if (kiosk && !phone.owner && phone.accounts > 0) {
-    return `Avant d'installer, retirez ${phone.accounts > 1 ? 'les ' + phone.accounts + ' comptes' : 'le compte'} du téléphone ` +
-      '(Google, Xiaomi…) : Paramètres › Comptes, ouvrez chaque compte, puis « Supprimer le compte ». Vos photos et contacts restent sur les serveurs de ces comptes.';
+    return `Avant d'installer, retirez ${phone.accounts > 1 ? 'les ' + phone.accounts + ' comptes' : 'le compte'} du téléphone (Google, Xiaomi…) : ` +
+      'Paramètres › Comptes. Vos photos et contacts restent en ligne.';
   }
   return '';
 }
 
 // Android's refusals, in plain words.
 function installError(out) {
-  if (/USER_RESTRICTED/.test(out)) return 'le téléphone a refusé. Dans Options pour les développeurs, activez « Installer via USB » (sur Xiaomi, avec un compte Mi connecté le temps de l\'activer), puis réessayez';
-  if (/INSUFFICIENT_STORAGE/.test(out)) return 'le téléphone est plein : libérez un peu de place, puis réessayez';
+  if (/USER_RESTRICTED/.test(out)) return 'le téléphone a refusé : dans Options pour les développeurs, activez « Installer via USB », puis Reprendre';
+  if (/INSUFFICIENT_STORAGE/.test(out)) return 'le téléphone est plein : libérez de la place, puis Reprendre';
   return 'le téléphone a refusé (' + (out.split('\n')[0] || 'sans raison') + ')';
 }
 
@@ -80,7 +79,7 @@ export function installSteps(env) {
   return [
     ['Téléchargement de maOS', async () => {
       const r = await fetch(env.apk, { cache: 'no-store' });
-      if (!r.ok) throw new Error('maOS est introuvable sur ce site, réessayez plus tard');
+      if (!r.ok) throw new Error('maOS n\'est pas disponible pour l\'instant, réessayez plus tard');
       apk = await r.blob();
     }],
     ['Copie sur le téléphone', () => push(apk, '/data/local/tmp/maos.apk')],
@@ -112,7 +111,7 @@ export function installSteps(env) {
     }],
     // A phone with Magisk (rooted by its owner): maOS gets root too, kept
     // after any reinstall (tools/magisk-grant/maos-root.sh). Optional.
-    ['Dernière touche', async () => {
+    ['Finitions', async () => {
       if (!phone.magisk) return;
       const keeper = await fetch(env.keeper, { cache: 'no-store' });
       if (!keeper.ok) return;
@@ -134,14 +133,13 @@ export function installSteps(env) {
     ['Le téléphone devient une console', async () => {
       if (!env.kiosk || phone.owner) return;
       const out = await sh(`dpm set-device-owner ${PKG}/.AdminReceiver`);
-      if (!out.includes('Success')) throw new Error('le téléphone a encore un compte : retirez-le (Paramètres › Comptes), puis réessayez');
+      if (!out.includes('Success')) throw new Error('le téléphone a encore un compte : retirez-le (Paramètres › Comptes), puis Reprendre');
       phone.owner = true;
     }],
-    ['Relier au serveur de la famille', async () => {
-      if (!env.server) return;
+    ...(!env.server ? [] : [['Relier au serveur de la famille', async () => {
       const out = await sh(`am start -n ${PKG}/.MainActivity --es maos_server_url '${env.server.url}' --es maos_server_key '${env.server.key}'`);
       if (/Error/.test(out)) throw new Error('la console n\'a pas reçu le serveur');
-    }],
+    }]]),
     ['Démarrage de la console', async () => {
       await sh(`am start -n ${PKG}/.MainActivity --ez maos_reload true`);
       phone.online = (await sh('ping -c 1 -W 3 1.1.1.1 >/dev/null 2>&1 && echo yes')) === 'yes';
