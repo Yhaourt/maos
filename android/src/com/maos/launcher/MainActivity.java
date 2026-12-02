@@ -372,6 +372,15 @@ public class MainActivity extends Activity {
             SystemSetup.apply(this);
             Battery.ensure();
         }
+        // "Revenir à maOS" (the maintenance notification): the maintenance ends.
+        if (intent != null && intent.getBooleanExtra(Kiosk.END_MAINTENANCE, false)) {
+            intent.removeExtra(Kiosk.END_MAINTENANCE);
+            // Once maOS is in front again (the lock needs it there).
+            if (kiosk.isPaused()) handler.postDelayed(() -> {
+                kiosk.resume();
+                web.evaluateJavascript("window.maosMaintenanceEnded && window.maosMaintenanceEnded()", null);
+            }, 400);
+        }
     }
 
     /** Width of the camera notch on the left edge, in CSS pixels (0 if none). */
