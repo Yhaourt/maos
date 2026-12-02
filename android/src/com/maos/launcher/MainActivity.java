@@ -204,7 +204,8 @@ public class MainActivity extends Activity {
 
         // Update events are forwarded to the UI as window.maosUpdateEvent(json).
         updater = new Updater(this, json -> runOnUiThread(() -> web.evaluateJavascript(
-                "window.maosUpdateEvent && window.maosUpdateEvent(" + JSONObject.quote(json) + ")", null)));
+                "window.maosUpdateEvent && window.maosUpdateEvent(" + JSONObject.quote(json) + ")", null)),
+                () -> fromGame || appOpen);   // a game or an app in use: no restart
         // Saves on the household's server: its events go to the UI as window.maosServerEvent(json).
         backup = new Backup(this, json -> runOnUiThread(() -> web.evaluateJavascript(
                 "window.maosServerEvent && window.maosServerEvent(" + JSONObject.quote(json) + ")", null)));
@@ -383,6 +384,7 @@ public class MainActivity extends Activity {
 
     /** Load the interface; a new one on trial must say it started (Updater, "Trial"). */
     private void loadUi() {
+        appOpen = false;                       // a fresh page has no app open
         web.loadUrl(uiUrl());
         handler.removeCallbacks(trialCheck);
         if (updater.onTrial()) handler.postDelayed(trialCheck, Updater.TRIAL_MS);
@@ -430,7 +432,13 @@ public class MainActivity extends Activity {
         super.onStop();
     }
 
-    private boolean fromGame;              // a game was started (its own process, see GameActivity)
+    private volatile boolean fromGame;     // a game was started (its own process, see GameActivity)
+    private volatile boolean appOpen;      // an app is open in the page (Bridge.setAppOpen)
+
+    /** Nothing in use any more: a shell update that waited installs now. */
+    private void idleAgain() {
+        if (!fromGame && !appOpen && updater.shellWaiting()) handler.postDelayed(() -> updater.checkAsync(), 3000);
+    }
 
     @Override
     protected void onResume() {
@@ -442,6 +450,7 @@ public class MainActivity extends Activity {
             CrashLog.collectNative(this);
             backup.backupAsync();          // its saves to the server, if linked
             SystemSetup.gameProfile(false);  // clocks and GPU back to normal
+            idleAgain();
         }
     }
 
@@ -590,6 +599,15 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public String getUpdateStatus() {
             return updater.lastStatus();
+        }
+
+        /** An app opened or closed in the page: while one is open, nothing
+         *  restarts maOS (a shell update waits). */
+        @JavascriptInterface
+        public void setAppOpen(String key, boolean open) {
+            if (!allowed(key)) return;
+            appOpen = open;
+            if (!open) runOnUiThread(() -> idleAgain());
         }
 
         /** Reload maOS, to start a freshly installed version (harmless: no key, so

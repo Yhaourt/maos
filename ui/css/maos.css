@@ -399,8 +399,11 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   font-size: var(--fs-m);
   font-weight: 500;
 }
-.home-pill { gap: var(--s1); }
-.home-pill-dot { width: 1.3vh; height: 1.3vh; border-radius: 50%; background: var(--accent); }
+.home-pill { gap: var(--s1); transition: padding 0.3s var(--ease), opacity 0.3s var(--ease), background 0.3s var(--ease), border-color 0.3s var(--ease); }
+.home-pill-dot { width: 1.3vh; height: 1.3vh; border-radius: 50%; background: var(--accent); flex: none; }
+/* Folded: only the dot, faint, in the corner (the app keeps its whole page). */
+.home-pill.folded { padding: var(--s1); gap: 0; opacity: 0.55; background: transparent; border-color: transparent; min-width: 6vh; min-height: 6vh; justify-content: center; }
+.home-pill.folded span:last-child { display: none; }
 
 /* ---------------------------------------------------------------- Toast ---- */
 
