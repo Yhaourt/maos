@@ -1,5 +1,5 @@
 # Checks on every pull request and on main: the server's tests, the shell
-# scripts, the JavaScript, the PC app and the Android shell compile.
+# scripts, the JavaScript (maOS Admin's bricks too) and the Android shell.
 # Nothing is published here (the site: installer.yml).
 name: Checks
 
@@ -53,21 +53,6 @@ jobs:
         run: sh tools/check-js.sh
       - name: maOS Admin's browser bricks (codes, zip, packs), checked against the server's rules
         run: node tools/ci/js-test.mjs
-
-  pc-app:
-    name: PC app (C# 5, as Windows' compiler)
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Mono
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq mono-devel >/dev/null
-      - name: Compile
-        run: |
-          mcs -langversion:5 -nologo -target:winexe -out:/tmp/maOS-Serveur.exe \
-            -r:System.dll -r:System.Core.dll -r:System.Drawing.dll -r:System.Windows.Forms.dll \
-            -r:System.Net.Http.dll -r:System.Web.Extensions.dll -r:System.IO.Compression.dll \
-            -resource:server/maos-server.py,maos-server.py -resource:server/install.sh,install.sh -resource:server/admin.html,admin.html \
-            tools/server-app/MaosServer.cs
 
   android:
     name: Android shell (compile, package)

@@ -7,40 +7,13 @@ maOS works the same and saves stay on the console.
 Each household runs its own: it only answers the consoles it knows (one key
 per console) and never serves anything to anyone else.
 
-Everything is done by the server itself: its `maos-server` command (over
-SSH, from any computer) and its owner API (127.0.0.1:8788, through an SSH
-tunnel). The Windows app below is a remote control for them; without
-Windows, the commands do the same (see "Without Windows").
-
-## The PC app: maOS Serveur
-
-`maOS-Serveur.exe` does everything from a Windows PC, with the PC's own ssh
-(your key) and adb:
-
-- **Console branchée:** links the console plugged in over USB. Its key is
-  made on the server and sent to the console straight away: nothing to copy
-  or type. A name already known gets a new key (its saves stay).
-- **Bibliothèque:** the family's games and apps on the server. "Ajouter un jeu"
-  takes a `.mgame`, a `.mapp`, or a game file (`.nes`, `.gb`, `.gbc`, `.md`,
-  `.sms`, `.gg`, `.gba`, `.sfc`, `.smc`, `.nds`): the app finds its box art, title screen, screenshot, year and
-  players by itself (libretro database and thumbnails, like `tools/pack-game.ps1`),
-  asks to check its name and makes the `.mgame`. "Retirer" takes it off the
-  server (kept aside in `library-removed/`); consoles that installed it keep it.
-- **Sauvegardes:** each console's last contact and last save received (in
-  red after 7 days: it no longer backs up), its saves by profile (download,
-  previous copy), the saves deleted on the console (put back, download), and
-  "Retirer la clé" for a console that should no longer back up.
-- **Serveur:** how ssh reaches it (a `~/.ssh/config` Host or `user@address`)
-  and its https address, then "Installer / mettre à jour": the server's files
-  are inside the app.
-
-Build it with `powershell -ExecutionPolicy Bypass -File tools/server-app/build.ps1`
-(nothing to install: the C# compiler comes with Windows); it lands in
-`dist/`. Its settings: `%APPDATA%\maOS\serveur.json` (no key in it). The
-server account needs `sudo` without a password.
-
-The app reaches the server's owner API through an SSH tunnel: that API
-answers on the server only (`127.0.0.1:8788`), never through Caddy.
+Everything is done by the server itself: its web page, **maOS Admin**
+(`https://<server>/admin/`, a phone too), its `maos-server` command (over
+SSH) and its owner API (127.0.0.1:8788, through an SSH tunnel, for scripts).
+The same maOS Admin, at https://maattisc.github.io/maos/admin/, reaches a
+console by cable without a server (installs maOS, sends games and packs).
+The Windows app maOS Serveur is gone (2026-12-02): everything it did is on
+the page.
 
 ## Install on a server alone (Ubuntu or Debian, no PC needed)
 
@@ -59,7 +32,7 @@ or branch). A private copy needs a read-only token (GitHub, Fine-grained
 tokens, Contents read-only): `sudo MAOS_GITHUB_TOKEN=github_pat_... sh
 install.sh`, kept in `/etc/maos-server/github-token` (root only).
 
-With a copy of this folder instead (the PC app does this), `sudo sh
+With a copy of this folder instead, `sudo sh
 install.sh [domain]` uses the `maos-server.py` beside it and needs no token.
 
 ## Update
@@ -136,7 +109,7 @@ On Windows without the app: `tools/link-server.ps1 -Url https://saves.example.or
 (`-Forget` unlinks). Paramètres › Serveur (admin) on the console shows the
 server, its name and the last backup.
 
-The owner API takes a bare game too, for the PC app or a script through the
+The owner API takes a bare game too, for a script through the
 tunnel: `PUT /api/library/rom/<file name>[?id=&name=&title=]`, body the game
 file, header `X-Maos-Admin: 1`.
 

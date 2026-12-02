@@ -4,6 +4,20 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-12-02 — maOS Admin, step 4d: one tool; the Windows app goes
+
+**Decided** (server version 15): maOS Admin is the one tool to set up and
+look after consoles: by cable at https://maattisc.github.io/maos/admin/ (any
+computer with Chrome or Edge), and on the server at `/admin/` (a phone too).
+The old installer page now points to it (`installer/index.html`); its code
+went (`installer.js`; `adb.js` and `brands.js` live in `server/admin/js`).
+`installer/qr.html` (installing from a reset phone's welcome screen) and the
+APK it points to stay. The Windows app maOS Serveur (`tools/server-app`) is
+removed with its CI job: linking (QR code), the library, saves, packs and
+updating the server are all on the page. The owner API on 127.0.0.1:8788
+stays, for scripts through SSH.
+**Supersedes:** "maOS Serveur, a PC app for the server" (2026-11-30).
+
 ## 2026-12-02 — maOS Admin, step 4c-2: installing maOS by cable
 
 **Decided:** maOS Admin by cable installs, repairs and removes maOS, as the

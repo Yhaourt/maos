@@ -149,7 +149,7 @@ const old = (t, days) => !t || Date.now() - new Date(t).getTime() > days * 86400
 function stamp(s) { const m = /^(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)/.exec(s); return m ? when(new Date(+m[1], m[2] - 1, +m[3], +m[4], +m[5]).getTime()) : s; }
 function size(n) { return n < 1024 ? n + " o" : n < 1048576 ? Math.round(n / 1024) + " Ko" : (n / 1048576).toFixed(1).replace(".", ",") + " Mo"; }
 
-// "tobu.state": the game and the kind of save (as the PC app says it).
+// "tobu.state": the game and the kind of save.
 function describe(name) {
   const pretty = s => { s = s.replace(/[-_]/g, " "); return s.charAt(0).toUpperCase() + s.slice(1); };
   let m = /^(.+)\.(?:srm|sav)$/.exec(name); if (m) return [pretty(m[1]), ""];

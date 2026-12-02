@@ -1,6 +1,7 @@
 # The maOS site, online: https://maattisc.github.io/maos/ (the showcase,
-# site/), .../maos/installer/ (the installer) and .../maos/admin/ (maOS
-# Admin by cable: server/admin.html and its scripts, docs/MPACK.md).
+# site/), .../maos/admin/ (maOS Admin by cable: server/admin.html and its
+# scripts, docs/MPACK.md) and .../maos/installer/ (now: a pointer to maOS
+# Admin, qr.html for a reset phone's welcome screen, and the APK it fetches).
 #
 # Builds it from the repository (site/, installer/, the shared look and fonts,
 # the root keeper script) plus the newest published maOS app (the
@@ -42,7 +43,6 @@ jobs:
           set -e
           mkdir -p site/installer/files site/ui/css site/ui/fonts site/tools/magisk-grant
           cp -r installer/* site/installer/
-          cp server/admin/js/adb.js server/admin/js/brands.js site/installer/   # shared with maOS Admin
           # maOS Admin by cable (the server's own page, in its cable mode).
           mkdir -p site/admin
           cp server/admin.html site/admin/index.html

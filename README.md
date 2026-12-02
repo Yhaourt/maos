@@ -35,7 +35,8 @@ by cable (`docs/CRDROID.md`). Why it is built this way: `docs/DECISIONS.md`.
 | `tools/link-server.sh` | Links the plugged-in console to the household's server from Linux or macOS (`.ps1`: Windows) |
 | `tools/boot/`     | Draws maOS's start-up screens (splash, boot animation)       |
 | `tools/magisk-grant/` | Once per rooted phone: lets maOS use root, even after a reinstall |
-| `installer/`      | The web installer (WebUSB, its own small adb client): https://maattisc.github.io/maos/installer/ |
+| `server/admin.html`, `server/admin/js/` | maOS Admin: the server's page, and by cable (WebUSB) at https://maattisc.github.io/maos/admin/: install maOS, games, packs |
+| `installer/`      | `qr.html` (install from a reset phone's welcome screen); the old installer now points to maOS Admin |
 | `site/`           | The showcase page (the console in 3D), published with the installer by `.github/workflows/installer.yml` |
 | `docs/REBUILD.md` | Rebuild a console from a bare phone, step by step            |
 | `docs/MPACK.md`   | Packs and codes, and maOS Admin (design, not built yet)      |
@@ -105,7 +106,7 @@ kept private (a fork) needs a read-only key:
 Every pull request runs `.github/workflows/ci.yml`: the server's tests
 (`server/tests`, Python's standard library, on the oldest and newest Python),
 shellcheck, the JavaScript's syntax (`tools/check-js.sh`, the inline scripts
-too), the PC app compiled as C# 5 (like Windows' compiler) and the Android
+too, and maOS Admin's bricks, `tools/ci/js-test.mjs`) and the Android
 shell compiled up to d8 (`tools/ci-android.sh`, Linux). By hand:
 
 ```sh

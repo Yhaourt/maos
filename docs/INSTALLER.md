@@ -1,3 +1,8 @@
+> **Superseded (2026-12-02):** the installer's work is now in maOS Admin by
+> cable (https://maattisc.github.io/maos/admin/, `server/admin/js/cable.js`
+> and `install.js`, `docs/MPACK.md`). `installer/qr.html` stays. The design
+> notes below are kept as history.
+
 # maOS Installer (design)
 
 Goal: anyone, even non-technical, turns an old Android phone into a maOS
