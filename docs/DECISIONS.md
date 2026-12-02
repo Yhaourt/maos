@@ -4,6 +4,16 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-12-02 — One restart for a whole update
+
+**Decided:** when both the interface and the shell have a new version, the
+interface is downloaded and put in place first (that restarts nothing), then
+the shell is installed: its one restart starts maOS on the new interface.
+Before, the shell came first, and the interface only at the next check, with
+its own "Redémarrer": two restarts in a row. While a new shell waits for
+nothing to be in use, no "Redémarrer" is offered for the interface either.
+Shell 0.4.65 (its own update still comes the old way, the last time).
+
 ## 2026-12-02 — A way back from maintenance that always works
 
 **Decided:** while the console is in maintenance (Paramètres › Maintenance ›
