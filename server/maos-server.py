@@ -83,7 +83,7 @@ import zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import unquote
 
-VERSION = 13                       # the PC app offers an update when its copy is newer
+VERSION = 14                       # the PC app offers an update when its copy is newer
 DATA = os.environ.get("MAOS_DATA", "/var/lib/maos-server")
 MAX_SAVE = 32 * 1024 * 1024        # a save state is a few MB at most
 MAX_PROFILES = 256 * 1024

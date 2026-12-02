@@ -1,5 +1,6 @@
 # The maOS site, online: https://maattisc.github.io/maos/ (the showcase,
-# site/) and .../maos/installer/ (the installer).
+# site/), .../maos/installer/ (the installer) and .../maos/admin/ (maOS
+# Admin by cable: server/admin.html and its scripts, docs/MPACK.md).
 #
 # Builds it from the repository (site/, installer/, the shared look and fonts,
 # the root keeper script) plus the newest published maOS app (the
@@ -11,7 +12,7 @@ name: Installer site
 on:
   push:
     branches: [main]
-    paths: ['site/**', 'installer/**', 'ui/css/brand.css', 'ui/fonts/**', 'ui/icon.svg', 'tools/magisk-grant/maos-root.sh', '.github/workflows/installer.yml']
+    paths: ['site/**', 'installer/**', 'server/admin.html', 'server/admin/**', 'ui/css/brand.css', 'ui/fonts/**', 'ui/icon.svg', 'tools/magisk-grant/maos-root.sh', '.github/workflows/installer.yml']
   release:
     types: [published]
   workflow_dispatch:
@@ -41,6 +42,11 @@ jobs:
           set -e
           mkdir -p site/installer/files site/ui/css site/ui/fonts site/tools/magisk-grant
           cp -r installer/* site/installer/
+          cp server/admin/js/adb.js site/installer/adb.js       # shared with maOS Admin
+          # maOS Admin by cable (the server's own page, in its cable mode).
+          mkdir -p site/admin
+          cp server/admin.html site/admin/index.html
+          cp -r server/admin/js site/admin/js
           cp ui/icon.svg site/ui/
           cp ui/css/brand.css site/ui/css/
           cp ui/fonts/* site/ui/fonts/
