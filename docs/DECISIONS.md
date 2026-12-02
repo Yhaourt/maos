@@ -4,6 +4,19 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-12-02 — A way back from maintenance that always works
+
+**Decided:** while the console is in maintenance (Paramètres › Maintenance ›
+Basculer, Android's settings in front), maOS shows a notification that stays,
+"Maintenance en cours · Toucher pour revenir à maOS". Touching it brings maOS
+back and ends the maintenance (the kiosk is on again). Shell 0.4.64.
+
+**Why:** in crDroid's settings, Android's own back did not lead back to maOS
+(its navigation can be hidden, or its gestures need the ROM's own home
+screen): the console was stuck there. The status bar is open during
+maintenance, so the notification is always within reach; maOS, device owner,
+grants itself the permission to post it.
+
 ## 2026-12-02 — Nothing restarts maOS while something is in use
 
 **Decided:** while a game or an app is open, no update restarts maOS.

@@ -65,6 +65,12 @@
     setTimeout(function () { M.showToast('<span>Une mise à jour ne démarrait pas : maOS est revenu à la <b>version précédente</b></span>'); }, 2500);
   }
 
+  // Back from maintenance by its notification (shell 0.4.64): the kiosk is on again.
+  window.maosMaintenanceEnded = function () {
+    M.showToast('<span>Fin de la <b>maintenance</b></span>');
+    if (!page.hidden && currentSection === 'maintenance') showSection('maintenance');
+  };
+
   window.maosUpdateEvent = function (json) {
     try { lastUpdate = JSON.parse(json); } catch (e) { return; }
     var label = $('update-state');

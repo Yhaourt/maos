@@ -2,6 +2,10 @@ package com.maos.launcher;
 
 import android.app.Activity;
 import android.app.ActivityManager;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
 import android.app.admin.DevicePolicyManager;
 import android.content.ComponentName;
 import android.content.Context;
@@ -58,6 +62,7 @@ class Kiosk {
 
     /** Called whenever maOS comes to the front. */
     void apply() {
+        if (!paused) notice(false);              // a maintenance notification left by an earlier run
         if (!isOwner() || paused) return;
         String pkg = activity.getPackageName();
         dpm.setLockTaskPackages(admin, new String[] { pkg });   // games run inside maOS (GameActivity)
@@ -112,11 +117,44 @@ class Kiosk {
         SystemSetup.maintenance(activity, true);   // Android's settings fill the screen in portrait
         dpm.setStatusBarDisabled(admin, false);
         if (isLocked()) activity.stopLockTask();
+        notice(true);
     }
 
     void resume() {
         paused = false;
+        notice(false);
         if (isOwner()) SystemSetup.maintenance(activity, false);   // as pause() did
         apply();
+    }
+
+    // The way back from maintenance that never depends on Android's own back
+    // (some ROMs hide it, or its gestures need their own home screen): a
+    // notification that stays, "Revenir à maOS", which ends the maintenance
+    // (MainActivity, extra maos_end_maintenance).
+    static final String END_MAINTENANCE = "maos_end_maintenance";
+    private static final int NOTICE_ID = 7;
+
+    private void notice(boolean on) {
+        NotificationManager nm = activity.getSystemService(NotificationManager.class);
+        if (nm == null) return;
+        if (!on) { nm.cancel(NOTICE_ID); return; }
+        try {
+            // maOS may post it (Android 13+ asks; as device owner, maOS answers itself).
+            dpm.setPermissionGrantState(admin, activity.getPackageName(), "android.permission.POST_NOTIFICATIONS",
+                    DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED);
+        } catch (Exception e) { /* older Android: no such permission */ }
+        nm.createNotificationChannel(new NotificationChannel("maintenance", "Maintenance", NotificationManager.IMPORTANCE_DEFAULT));
+        Intent back = new Intent(activity, MainActivity.class).putExtra(END_MAINTENANCE, true)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        PendingIntent tap = PendingIntent.getActivity(activity, NOTICE_ID, back,
+                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        nm.notify(NOTICE_ID, new Notification.Builder(activity, "maintenance")
+                .setSmallIcon(R.drawable.ic_notify)
+                .setContentTitle("Maintenance en cours")
+                .setContentText("Toucher pour revenir à maOS")
+                .setContentIntent(tap)
+                .setOngoing(true)
+                .setAutoCancel(true)
+                .build());
     }
 }
