@@ -71,6 +71,14 @@ sudo maos-server update --force   # even if not newer
 
 Nothing else changes: data, keys and Caddy stay.
 
+From the web page: État › Serveur shows the version and the newest on
+GitHub, and **Mettre à jour** when there is one. The service has no rights
+over its own files: it leaves a request that `maos-server-update.path` (a
+root unit set up by `install.sh`) picks up to run `maos-server update
+--record`; the page waits and comes back on the new version, or shows the
+log when it failed. A server installed before version 10 needs one
+`sudo maos-server update` by hand to get the unit.
+
 ## Link a console with its camera (no cable)
 
 On the server's web page: **Consoles › Ajouter une console**, give it a name

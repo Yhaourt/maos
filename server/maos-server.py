@@ -2447,11 +2447,11 @@ async function showState() {
   const sorted = r.results.slice().sort((a, b) => ["FAIL", "WARN", "OK"].indexOf(a.level) - ["FAIL", "WARN", "OK"].indexOf(b.level));
   shell('<div class="card big"><div class="ring ' + lv + '">' + (lv === "OK" ? "✓" : "!") + '</div><div><div class="t">' + title +
     '</div><div class="s" style="color:var(--text-2)">' + esc(summary) + '</div></div></div>' +
+    '<h2>Serveur</h2><div class="card" id="update-card"><div class="row"><div class="main"><div class="t">Version ' + me.version + '</div><div class="s">…</div></div></div></div>' +
     '<h2>Vérifications</h2><div class="card">' + sorted.map(x =>
       '<div class="row"><span class="dot ' + x.level + '"></span><div class="main"><div class="t">' + esc(x.fr[0]) + '</div>' +
       (x.fr[1] && x.level !== "OK" ? '<div class="s">' + esc(x.fr[1]) + '</div>' : '') + '</div></div>').join("") + '</div>' +
     '<div style="margin-top:16px" class="btns"><button class="wide" id="again">Vérifier à nouveau</button></div>' +
-    '<h2>Serveur</h2><div class="card" id="update-card"><div class="row"><div class="main"><div class="t">Version ' + me.version + '</div><div class="s">…</div></div></div></div>' +
     installHint());
   document.getElementById("again").onclick = showState;
   showUpdate();
