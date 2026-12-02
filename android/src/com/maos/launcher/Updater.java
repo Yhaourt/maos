@@ -127,30 +127,38 @@ final class Updater {
                     bestVersion = v;
                 }
             }
-            // The Android shell first (rooted console): installing it restarts maOS,
-            // which then checks again and gets the UI.
-            if (updateShell(releases, token)) return;
-
+            // The interface first, put in place without restarting anything;
+            // then the shell (rooted console or device owner), whose single
+            // restart starts maOS on that new interface: one restart, not two.
             String installed = installedVersion();
-            if (best == null || compare(bestVersion, installed) <= 0) {
-                status("up-to-date", installed, null);
-                return;
+            boolean uiNew = false;
+            String uiError = null;
+            if (best != null && compare(bestVersion, installed) > 0) {
+                try {
+                    String assetUrl = null;
+                    JSONArray assets = best.getJSONArray("assets");
+                    for (int i = 0; i < assets.length(); i++) {
+                        JSONObject a = assets.getJSONObject(i);
+                        String name = a.optString("name");
+                        if (name.startsWith("maos-ui-") && name.endsWith(".zip")) assetUrl = a.getString("url");
+                    }
+                    if (assetUrl == null) throw new IOException("la version " + bestVersion + " n'a pas de fichier maos-ui-*.zip");
+                    status("downloading", bestVersion, null);
+                    File zip = download(assetUrl, token, "maos-update.zip");
+                    install(zip);
+                    zip.delete();
+                    uiNew = true;
+                } catch (Exception e) {
+                    uiError = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();   // the shell may still come
+                }
             }
 
-            String assetUrl = null;
-            JSONArray assets = best.getJSONArray("assets");
-            for (int i = 0; i < assets.length(); i++) {
-                JSONObject a = assets.getJSONObject(i);
-                String name = a.optString("name");
-                if (name.startsWith("maos-ui-") && name.endsWith(".zip")) assetUrl = a.getString("url");
-            }
-            if (assetUrl == null) throw new IOException("la version " + bestVersion + " n'a pas de fichier maos-ui-*.zip");
-
-            status("downloading", bestVersion, null);
-            File zip = download(assetUrl, token, "maos-update.zip");
-            install(zip);
-            zip.delete();
-            status("ready", installedVersion(), null);
+            updateShell(releases, token);   // installing: maOS restarts here, on the new interface
+            // A new shell waits for nothing to be in use ("waiting", said): its
+            // restart will start the new interface too, no "Redémarrer" before.
+            if (pendingShell) return;
+            if (uiError != null) throw new IOException(uiError);
+            status(uiNew ? "ready" : "up-to-date", installedVersion(), null);
         } catch (Exception e) {
             String m = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
             status(UNAVAILABLE.equals(m) ? "unavailable" : "error", null, m);
@@ -174,12 +182,13 @@ final class Updater {
     }
 
     /**
-     * True when a newer shell is being installed (maOS is about to restart).
-     * Never while a game or an app is open: then it is downloaded and waits.
-     * A failed install is remembered, so it is not downloaded again and again,
-     * and never stops the UI update that follows.
+     * Installs a newer shell (maOS restarts, on the interface check() just put
+     * in place). Never while a game or an app is open: then it is downloaded
+     * and waits (pendingShell). A failed install is remembered, so it is not
+     * downloaded again and again.
      */
-    private boolean updateShell(JSONArray releases, String token) {
+    private void updateShell(JSONArray releases, String token) {
+        pendingShell = false;
         try {
             JSONObject best = null;
             String bestVersion = shellVersion();
@@ -193,7 +202,7 @@ final class Updater {
                     bestVersion = v;
                 }
             }
-            if (best == null || bestVersion.equals(prefs().getString("shellFailed", ""))) return false;
+            if (best == null || bestVersion.equals(prefs().getString("shellFailed", ""))) return;
             String assetUrl = null;
             JSONArray assets = best.getJSONArray("assets");
             for (int i = 0; i < assets.length(); i++) {
@@ -202,7 +211,7 @@ final class Updater {
                 if (name.startsWith("maos-shell-") && name.endsWith(".apk")) assetUrl = a.getString("url");
             }
             boolean root = SystemSetup.Root.available();
-            if (assetUrl == null || (!root && !Owner.is(ctx))) return false;   // no apk, or no way to install it
+            if (assetUrl == null || (!root && !Owner.is(ctx))) return;   // no apk, or no way to install it
 
             File apk = new File(ctx.getCacheDir(), "maos-shell.apk");
             String have = prefs().getString("shellDownloaded", "");
@@ -217,7 +226,7 @@ final class Updater {
             if (busy.getAsBoolean()) {
                 pendingShell = true;
                 status("waiting", bestVersion, "système");
-                return false;                  // the interface may still update (no restart for that)
+                return;
             }
             pendingShell = false;
             status("installing", bestVersion, "système");
@@ -237,7 +246,6 @@ final class Updater {
         } catch (Exception e) {
             android.util.Log.i("maOS", "shell update failed: " + e);
         }
-        return false;
     }
 
     // ----------------------------------------------------------- Network ----
