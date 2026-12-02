@@ -4,6 +4,23 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-12-02 — The web page updates the server
+
+**Decided** (server version 10): État › Serveur on the web page shows the
+version, the newest on GitHub (read at most every 10 minutes, where
+`/etc/maos-server/source` says, now readable by the service; the token stays
+root-only), and "Mettre à jour". The service runs without rights over its
+files, so it only leaves `update-request`; `maos-server-update.path` (root,
+from `install.sh`) runs `maos-server update --record`, which keeps
+`update.log` and `update.json` for the page. The page waits for the server
+to come back on the new version. `check` says a newer version (OK, no
+alert). Also: `install.sh` writes the `maos-server` command beside and moves
+it in place, as `update` runs that very script while it is replaced.
+**Why:** the owner asked to update from the admin page, not only on the
+server. The consoles still update themselves (at start, every 6 hours,
+Vérifier); asking them from the page needs them to poll the server, the
+same piece as a remote lock (later).
+
 ## 2026-12-02 — Packs and codes on the console
 
 **Decided** (shell 0.4.60, UI 0.9.79; step 2 of `docs/MPACK.md`): the
