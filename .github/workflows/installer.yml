@@ -42,11 +42,12 @@ jobs:
           set -e
           mkdir -p site/installer/files site/ui/css site/ui/fonts site/tools/magisk-grant
           cp -r installer/* site/installer/
-          cp server/admin/js/adb.js site/installer/adb.js       # shared with maOS Admin
+          cp server/admin/js/adb.js server/admin/js/brands.js site/installer/   # shared with maOS Admin
           # maOS Admin by cable (the server's own page, in its cable mode).
           mkdir -p site/admin
           cp server/admin.html site/admin/index.html
           cp -r server/admin/js site/admin/js
+          mkdir -p site/admin/files
           cp ui/icon.svg site/ui/
           cp ui/css/brand.css site/ui/css/
           cp ui/fonts/* site/ui/fonts/
@@ -56,6 +57,7 @@ jobs:
                 | grep '^shell-v' | sort -V | tail -1)
           echo "maOS app: $tag"
           gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern 'maos-shell-*.apk' --output site/installer/files/maos.apk
+          cp site/installer/files/maos.apk site/admin/files/maos.apk      # maOS Admin installs it by cable too
           # The showcase at the root: its links to ../ui/ and ../installer/
           # (right in the repository, where it lives in site/) lose the ../.
           # (The output folder is the repository's site/ itself: the showcase is

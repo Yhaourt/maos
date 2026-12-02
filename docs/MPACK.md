@@ -162,8 +162,8 @@ The Windows app is frozen, then removed once maOS Admin does all it does.
 4. **maOS Admin unified**: the web installer and the server's page become
    one interface; the Windows app goes. Done so far: 4a (the page is a file),
    4b (codes, zips and packs in the browser), 4c-1 (by cable on GitHub Pages:
-   state, sending, packs, linking). To come: 4c-2 (the install wizard), 4d
-   (the installer page and the Windows app go).
+   state, sending, packs, linking), 4c-2 (install, repair, remove maOS). To
+   come: 4d (the installer page and the Windows app go).
 
 ## Open
 
