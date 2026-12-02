@@ -4,6 +4,22 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-12-02 — maOS Admin, step 4c-2: installing maOS by cable
+
+**Decided:** maOS Admin by cable installs, repairs and removes maOS, as the
+installer did (`server/admin/js/install.js`, its steps without its page;
+`brands.js` moved beside it). Not plugged in yet: how to prepare the phone,
+per brand. A phone without maOS: what stops the install (Android before 10,
+accounts left with the kiosk on), then the choices (old games, free games,
+TV, the phone shows only maOS, the family server) and the steps ticked one
+by one; a refusal says why and "Reprendre" goes on from that step. A phone
+with maOS: Maintenance › Réparer (the newest maOS again, settings put back,
+nothing lost) or Retirer (games and saves kept for later, or not). The APK
+is published beside the page (`/maos/admin/files/maos.apk`). Also found: the
+install deleted the APK even when Android refused it, so "Reprendre" could
+not install it again (the installer has it too): it is deleted once in.
+**Not tested with a real phone:** driven in Chromium with a stand-in.
+
 ## 2026-12-02 — maOS Admin, step 4c-1: by cable, on GitHub Pages
 
 **Decided** (server version 14): the owner's page (`server/admin.html`) is

@@ -6,10 +6,12 @@
 //   - send games, apps and packs (.mgame, .mapp, .mpack, or a game file);
 //   - make a pack, its codes shown once (mpack.js), sent or saved;
 //   - link the console to a maOS server (its address and the console's key).
-// Installing maOS on a new phone stays with the installer, for now.
+//   - install maOS on a phone, repair it, or remove it (install.js: the
+//     installer's steps, docs/INSTALLER.md).
 
 import { AdbDevice } from './adb.js';
 import { makePack, readPackage } from './mpack.js';
+import { HOWTO, readForInstall, installProblem, installSteps, removeSteps } from './install.js';
 
 const PKG = 'com.maos.launcher';
 const FILES = '/sdcard/Android/data/com.maos.launcher/files';
@@ -52,7 +54,7 @@ async function readPhone() {
     p.packs = (await list('packs')).filter((f) => !f.startsWith('.'));
     try { p.unlocked = Object.keys(JSON.parse((await sh(`cat ${FILES}/unlocked.json 2>/dev/null`)) || '{}')); } catch (e) { p.unlocked = []; }
   }
-  return p;
+  return Object.assign(p, await readForInstall(sh));
 }
 
 // ------------------------------------------------------------------ Page ----
@@ -68,8 +70,17 @@ function render() {
   if (!adb) {
     app.innerHTML = head + '<div class="card block"><p>Branchez la console (ou un téléphone) à cet ordinateur avec un câble USB. Le <b>débogage USB</b> doit être activé sur le téléphone.</p>' +
       '<button class="primary wide" id="plug">Brancher une console</button><p id="cable-status" style="margin-top:12px"></p></div>' +
-      '<p class="muted">Installer maOS sur un nouveau téléphone : <a href="../installer/">l\'installateur</a>.</p>';
+      '<h2>Préparer le téléphone</h2><div class="card block"><div class="btns" id="brands">' +
+      [['xiaomi', 'Xiaomi, Redmi, Poco'], ['samsung', 'Samsung'], ['other', 'Autre']].map(([b, l]) => '<button class="small" data-brand="' + b + '">' + l + '</button>').join('') +
+      '</div><ol id="howto" style="margin-top:12px"></ol></div>' +
+      '<p class="muted">Un téléphone sans maOS : une fois branché, maOS Admin l\'installe. Avec maOS : envoyer des jeux, des packs, le relier au serveur.</p>';
     document.getElementById('plug').onclick = plug;
+    const howto = (b) => {
+      document.querySelectorAll('[data-brand]').forEach((c) => c.classList.toggle('primary', c.dataset.brand === b));
+      document.getElementById('howto').innerHTML = HOWTO[b].map((x) => '<li>' + x + '</li>').join('');
+    };
+    document.querySelectorAll('[data-brand]').forEach((c) => { c.onclick = () => howto(c.dataset.brand); });
+    howto('xiaomi');
     return;
   }
   const p = phone;
@@ -79,7 +90,18 @@ function render() {
     (p.maos ? row('Dessus', `${p.roms.length} jeu(x), ${p.apps.length} appli(s), ${p.packs.length} pack(s) verrouillé(s)` +
       (p.unlocked.length ? ' · débloqué : ' + p.unlocked.join(', ') : '')) : '') + '</div>';
   if (!p.maos) {
-    html += '<div class="card block" style="margin-top:12px"><p>Installez d\'abord maOS sur ce téléphone avec <a href="../installer/">l\'installateur</a>, puis revenez ici.</p></div>';
+    const problem = installProblem(p, true);
+    html += '<h2>Installer maOS</h2><div class="card block">' +
+      (problem ? '<p style="color:var(--danger-text)" id="problem">' + esc(problem) + '</p><button class="wide" id="again2">C\'est fait, vérifier</button>'
+        : '<p>Le téléphone devient une console de jeux : on l\'allume, maOS est là.</p>' +
+          '<label class="check" style="padding:8px 0"><input type="checkbox" id="opt-retro" checked><span><b>Les jeux d\'avant</b> (NES, Game Boy, Super Nintendo, Mega Drive, DS…)</span></label>' +
+          '<label class="check" style="padding:8px 0"><input type="checkbox" id="opt-free" checked><span><b>Des jeux gratuits</b> à télécharger depuis la console</span></label>' +
+          '<label class="check" style="padding:8px 0"><input type="checkbox" id="opt-cast" checked><span><b>La télé</b> : afficher la console sur la télévision</span></label>' +
+          '<label class="check" style="padding:8px 0"><input type="checkbox" id="opt-kiosk" checked><span><b>Le téléphone ne montre que maOS</b> (conseillé)</span></label>' +
+          '<p style="margin-top:8px">Serveur de la famille (facultatif) :</p>' +
+          '<input class="field" id="srv-url" placeholder="https://saves.example.org" autocomplete="off" spellcheck="false">' +
+          '<input class="field" id="srv-key" placeholder="Clé de la console (sudo maos-server add salon)" autocomplete="off" spellcheck="false" style="margin-top:8px">' +
+          '<button class="primary wide" id="install" style="margin-top:12px">Installer maOS</button>') + '</div>';
   } else {
     html += '<h2>Envoyer sur la console</h2><div class="card block">' +
       '<p>Des jeux (<code>.mgame</code>, ou un fichier de jeu : .nes, .gba, .sfc, .nds…), des applis (<code>.mapp</code>) ou des packs (<code>.mpack</code>).</p>' +
@@ -92,7 +114,9 @@ function render() {
       '<p>Le plus simple : sur la page du serveur, Consoles › Ajouter une console, puis sur la console Paramètres › Serveur › Scanner. Ou ici, par le câble :</p>' +
       '<input class="field" id="srv-url" placeholder="https://saves.example.org" autocomplete="off" spellcheck="false">' +
       '<input class="field" id="srv-key" placeholder="Clé de la console (sudo maos-server add salon)" autocomplete="off" spellcheck="false" style="margin-top:8px">' +
-      '<button class="wide" id="link" style="margin-top:12px">Relier la console</button></div>';
+      '<button class="wide" id="link" style="margin-top:12px">Relier la console</button></div>' +
+      '<h2>Maintenance</h2><div class="card block"><p><b>Réparer</b> réinstalle la dernière version de maOS et remet ses réglages : rien n\'est perdu. ' +
+      '<b>Retirer</b> rend un téléphone normal.</p><div class="btns"><button id="repair">Réparer maOS</button><button class="danger" id="remove">Retirer maOS</button></div></div>';
   }
   html += '<div class="btns" style="margin-top:16px"><button class="wide" id="again">Relire la console</button></div><p id="cable-status" class="muted"></p>';
   app.innerHTML = html;
@@ -103,6 +127,77 @@ function render() {
   if (files) files.onchange = () => sendFiles([...files.files]);
   on('pack', () => showPackForm());
   on('link', linkServer);
+  on('again2', refresh);
+  on('install', () => {
+    const v = (id) => document.getElementById(id);
+    const url = v('srv-url').value.trim().replace(/\/+$/, ''), key = v('srv-key').value.trim();
+    if ((url || key) && (!/^https:\/\/[A-Za-z0-9.-]+(:\d+)?$/.test(url) || !/^[\w-]{20,}$/.test(key))) {
+      return toast('Serveur : une adresse https://… et la clé complète, ou rien.', true);
+    }
+    const kiosk = v('opt-kiosk').checked;
+    const problem = installProblem(phone, kiosk);
+    if (problem) return toast(problem, true);
+    runSteps('Installation de maOS', installSteps(env({ kiosk, server: url ? { url, key } : null,
+      modules: { retro: v('opt-retro').checked, freeGames: v('opt-free').checked, cast: v('opt-cast').checked } })),
+    'C\'est prêt ! La console démarre, et finit de se préparer toute seule.');
+  });
+  on('repair', () => runSteps('Réparation de maOS', installSteps(env({ kiosk: phone.owner, server: null,
+    modules: (phone.config && phone.config.modules) || { retro: true, freeGames: true, cast: true } })), 'maOS est comme neuf.'));
+  on('remove', showRemove);
+}
+
+// The install's context (install.js): this phone, the APK and root keeper published beside this page.
+const env = (more) => Object.assign({ sh, push: (blob, path) => adb.push(blob, path), phone, apk: 'files/maos.apk',
+  keeper: '../tools/magisk-grant/maos-root.sh', ask: (t) => { const el = document.getElementById('ask'); if (el) { el.textContent = t; el.hidden = !t; } } }, more);
+
+// Steps one after the other, each ticked; a failure says why, and "Reprendre" goes on from there.
+async function runSteps(title, steps, doneText, from = 0) {
+  if (!from) {
+    app.innerHTML = '<h2>' + esc(title) + '</h2><div class="card block"><p>Laissez le téléphone branché.</p>' +
+      '<p id="ask" style="color:var(--accent-text);font-weight:600" hidden></p><ol id="steps"></ol><p id="result"></p>' +
+      '<div class="btns"><button id="resume" hidden>Reprendre</button><button id="back-console" hidden>Revenir à la console</button></div></div>';
+  }
+  const list = document.getElementById('steps');
+  for (let i = from; i < steps.length; i++) {
+    const li = document.createElement('li');
+    li.textContent = steps[i][0] + '…';
+    list.appendChild(li);
+    try {
+      await steps[i][1]();
+      li.textContent = steps[i][0] + ' ✓';
+    } catch (e) {
+      li.textContent = steps[i][0] + ' : ' + (e.message || e);
+      li.style.color = 'var(--danger-text)';
+      const resume = document.getElementById('resume');
+      resume.hidden = false;
+      resume.onclick = async () => {
+        resume.hidden = true;
+        li.remove();
+        try { if (window.maosFakeAdb == null) adb = await AdbDevice.reconnect(() => {}, () => {}); } catch (err) { /* the step says */ }
+        runSteps(title, steps, doneText, i);
+      };
+      document.getElementById('back-console').hidden = false;
+      document.getElementById('back-console').onclick = refresh;
+      return;
+    }
+  }
+  document.getElementById('result').innerHTML = '<b>' + esc(doneText) + '</b>' + (phone.online === false
+    ? '<br>Dernière étape, sur la console : Paramètres › Wi-Fi, choisissez votre réseau (elle en a besoin pour finir).' : '');
+  document.getElementById('back-console').hidden = false;
+  document.getElementById('back-console').onclick = refresh;
+}
+
+function showRemove() {
+  app.innerHTML = '<button class="back" id="back">‹ La console</button><h2>Retirer maOS</h2><div class="card block">' +
+    '<p>Le téléphone redevient un téléphone normal, comme avant maOS.</p>' +
+    '<label class="check" style="padding:8px 0"><input type="checkbox" id="keep" checked><span>Garder les jeux, les sauvegardes et les réglages pour plus tard (dans le dossier maOS du téléphone)</span></label>' +
+    '<button class="danger wide" id="go-remove" style="margin-top:12px">Retirer maOS</button></div>';
+  document.getElementById('back').onclick = render;
+  document.getElementById('go-remove').onclick = () => {
+    if (!confirm('Retirer maOS de ce téléphone ?')) return;
+    runSteps('Retrait de maOS', removeSteps(env({}), document.getElementById('keep').checked),
+      'C\'est fait : le téléphone est redevenu un téléphone normal. Vous pouvez débrancher le câble.');
+  };
 }
 
 const row = (t, s) => '<div class="row"><div class="main"><div class="t">' + esc(t) + '</div>' + (s ? '<div class="s">' + esc(s) + '</div>' : '') + '</div></div>';
