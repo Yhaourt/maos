@@ -12,7 +12,7 @@ check() {   # $1: file to check, $2: its name for the report
   if node --check "$1" 2>"$tmp/err"; then echo "ok    $2"; else echo "FAIL  $2"; cat "$tmp/err"; fail=1; fi
 }
 for f in ui/js/*.js; do check "$f" "$f"; done
-for f in installer/*.js server/admin/js/*.js; do cp "$f" "$tmp/m.mjs"; check "$tmp/m.mjs" "$f"; done
+for f in server/admin/js/*.js; do cp "$f" "$tmp/m.mjs"; check "$tmp/m.mjs" "$f"; done
 # Inline <script> blocks: each one as its own file (type="module" ones as modules).
 python3 - "$tmp" <<'PY'
 import os, re, sys

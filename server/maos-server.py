@@ -27,9 +27,9 @@ and a web server in front (Caddy, see server/README.md) gives it HTTPS.
     maos-server logs [-f]            the service's log (installed command only: journalctl)
     maos-server update [--force]     the latest server from GitHub (installed command only)
 
-The owner's API (--admin-port, this machine only) is used by the PC app
-"maOS Serveur" (tools/server-app), through SSH. Everything it does can also
-be done over SSH with the commands above, from any computer.
+The owner's API (--admin-port, this machine only) is for scripts, through an
+SSH tunnel; the web page (maOS Admin, /admin/) reaches the same routes with
+its own sessions. The commands above do the same over SSH.
 
 Data (MAOS_DATA, default /var/lib/maos-server):
     consoles.json                    {"<console>": {"key": sha256 of the key, "added": ...}}
@@ -83,7 +83,7 @@ import zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import unquote
 
-VERSION = 14                       # the PC app offers an update when its copy is newer
+VERSION = 15                       # maos-server update and the web page compare it with GitHub's
 DATA = os.environ.get("MAOS_DATA", "/var/lib/maos-server")
 MAX_SAVE = 32 * 1024 * 1024        # a save state is a few MB at most
 MAX_PROFILES = 256 * 1024
@@ -775,9 +775,9 @@ def remove_console(name):
 
 # ---------------------------------------------------------------- Admin ----
 # The owner's API (consoles and their saves), on its own port and only on
-# this machine (never through Caddy): the PC app "maOS Serveur"
-# (tools/server-app) reaches it by an SSH tunnel, so SSH is its only lock. A
-# web page open on that PC cannot use the tunnel: only a 127.0.0.1 or
+# this machine (never through Caddy): scripts reach it by an SSH tunnel, so
+# SSH is its only lock (the web page, PublicHandler, has its own sessions). A
+# web page open on that computer cannot use the tunnel: only a 127.0.0.1 or
 # localhost address is accepted (no DNS rebinding) and every change needs a
 # header that a cross-site form cannot send.
 
@@ -2175,7 +2175,7 @@ def run_checks():
         fr=("Les consoles peuvent joindre le service" if svc["public"] else "Le service ne répond pas aux consoles", ""))
     if svc["version"] is None:
         say("FAIL", "owner's port 127.0.0.1:%d does not answer" % svc["ports"]["admin_port"],
-            "the PC app needs it (serve --admin-port)",
+            "scripts through SSH use it (serve --admin-port)",
             fr=("Le service ne répond pas à l'app PC", "sudo systemctl restart maos-server"))
     else:
         say("OK" if svc["version"] == VERSION else "WARN", "running version %s, installed %d" % (svc["version"], VERSION),
