@@ -386,6 +386,14 @@ class WebPageTest(ServerCase):
         self.assertEqual(json.loads(call("GET", self.pub + "/admin/manifest.json")[2])["start_url"], "/admin/")
         self.assertEqual(call("GET", self.pub + "/admin/icon-192.png")[2][:4], b"\x89PNG")
 
+    def test_admin_scripts(self):
+        m.new_admin_link(self.pub)
+        status, headers, body = call("GET", self.pub + "/admin/js/codes.js")
+        self.assertEqual((status, headers["Content-Type"]), (200, "text/javascript; charset=utf-8"))
+        self.assertIn(b"export function normalizeCode", body)
+        for bad in ("/admin/js/../maos-server.py", "/admin/js/nope.js", "/admin/js/Codes.js", "/admin/js/x.py"):
+            self.assertEqual(call("GET", self.pub + bad)[0], 404, bad)
+
     def test_api_needs_a_session(self):
         m.new_admin_link(self.pub)
         self.assertEqual(self.web("GET", "consoles", change=False)[0], 401)

@@ -32,15 +32,18 @@ install -d -m 755 "$CONF"                   # source is read by the service (its
 REPO="${MAOS_REPO:-${REPO:-maattisc/maos}}"
 REF="${MAOS_REF:-${REF:-main}}"
 
-if [ -f "$0" ] && [ -f "$HERE/maos-server.py" ]; then
-  SRC="$HERE/maos-server.py"
+# The server's folder: beside this script, or the repository's archive from
+# GitHub (install.sh alone, or an older "maos-server update" that brought
+# only some files): its server/ folder.
+if [ -f "$0" ] && [ -f "$HERE/maos-server.py" ] && [ -f "$HERE/admin.html" ] && [ -d "$HERE/admin" ]; then
+  SRCDIR="$HERE"
 else
   TMP="$(mktemp -d)"
   trap 'rm -rf "$TMP"' EXIT
   TOKEN="${MAOS_GITHUB_TOKEN:-$(cat "$CONF/github-token" 2>/dev/null || true)}"
   echo "Downloading the server from github.com/$REPO ($REF)..."
-  if ! curl -fsSL ${TOKEN:+-H "Authorization: Bearer $TOKEN"} -H "Accept: application/vnd.github.raw" \
-      -o "$TMP/maos-server.py" "https://api.github.com/repos/$REPO/contents/server/maos-server.py?ref=$REF"; then
+  if ! curl -fsSL ${TOKEN:+-H "Authorization: Bearer $TOKEN"} -o "$TMP/repo.tgz" \
+      "https://api.github.com/repos/$REPO/tarball/$REF" || ! tar -xzf "$TMP/repo.tgz" -C "$TMP"; then
     if [ -z "$TOKEN" ]; then
       echo "Download failed (no network to GitHub? a private copy needs a read-only token, e.g.)"
       echo "  sudo MAOS_GITHUB_TOKEN=github_pat_... sh install.sh $DOMAIN"
@@ -49,21 +52,13 @@ else
     fi
     exit 1
   fi
-  SRC="$TMP/maos-server.py"
+  SRCDIR="$(find "$TMP" -mindepth 2 -maxdepth 2 -type d -name server | head -n 1)"
 fi
-grep -q '^VERSION = ' "$SRC" || { echo "$SRC is not the maOS server."; exit 1; }
-# Its web page (admin.html, maOS Admin): beside it, or fetched (an older
-# "maos-server update" brings only maos-server.py and install.sh).
-PAGE="$(dirname "$SRC")/admin.html"
-if [ ! -f "$PAGE" ]; then
-  [ -n "${TMP:-}" ] || { TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT; }
-  PAGE="$TMP/admin.html"
-  TOKEN="${TOKEN:-${MAOS_GITHUB_TOKEN:-$(cat "$CONF/github-token" 2>/dev/null || true)}}"
-  curl -fsSL ${TOKEN:+-H "Authorization: Bearer $TOKEN"} -H "Accept: application/vnd.github.raw" \
-    -o "$PAGE" "https://api.github.com/repos/$REPO/contents/server/admin.html?ref=$REF" ||
-    { echo "Cannot download the web page (admin.html) from github.com/$REPO ($REF)."; exit 1; }
-fi
-grep -q 'maOS Serveur' "$PAGE" || { echo "$PAGE is not maOS's web page."; exit 1; }
+SRC="$SRCDIR/maos-server.py"
+PAGE="$SRCDIR/admin.html"
+grep -q '^VERSION = ' "$SRC" 2>/dev/null || { echo "$SRC is not the maOS server."; exit 1; }
+grep -q 'maOS Serveur' "$PAGE" 2>/dev/null || { echo "$PAGE is not maOS's web page."; exit 1; }
+[ -f "$SRCDIR/admin/js/codes.js" ] || { echo "$SRCDIR/admin is not maOS Admin's scripts."; exit 1; }
 printf 'REPO=%s\nREF=%s\n' "$REPO" "$REF" > "$CONF/source"
 chmod 644 "$CONF/source"
 if [ -n "${MAOS_GITHUB_TOKEN:-}" ]; then
@@ -76,6 +71,11 @@ install -d -o maos-server -g maos-server -m 700 /var/lib/maos-server
 install -d -m 755 /opt/maos-server
 install -m 755 "$SRC" /opt/maos-server/maos-server.py
 install -m 644 "$PAGE" /opt/maos-server/admin.html
+rm -rf /opt/maos-server/admin.new
+cp -r "$SRCDIR/admin" /opt/maos-server/admin.new          # maOS Admin's scripts (admin/js/*.js)
+chmod -R a+rX /opt/maos-server/admin.new
+rm -rf /opt/maos-server/admin
+mv /opt/maos-server/admin.new /opt/maos-server/admin
 
 # "maos-server <command>" runs as that user, on the same data. "logs" reads
 # the service's journal (journalctl's options pass through: -f, --since ...).
@@ -103,21 +103,22 @@ if [ "${1:-}" = update ]; then
   token="$(cat /etc/maos-server/github-token 2>/dev/null || true)"
   tmp="$(mktemp -d)"
   trap 'rm -rf "$tmp"' EXIT
-  for f in install.sh maos-server.py admin.html; do
-    curl -fsSL ${token:+-H "Authorization: Bearer $token"} -H "Accept: application/vnd.github.raw" \
-      -o "$tmp/$f" "https://api.github.com/repos/$REPO/contents/server/$f?ref=$REF" || {
-      echo "Cannot download $f from github.com/$REPO ($REF)."
-      [ -n "$token" ] || echo "A private copy needs a token: echo github_pat_... | sudo tee /etc/maos-server/github-token"
-      exit 1; }
-  done
+  # The repository's archive: its server/ folder, whatever files it holds.
+  if ! curl -fsSL ${token:+-H "Authorization: Bearer $token"} -o "$tmp/repo.tgz" \
+      "https://api.github.com/repos/$REPO/tarball/$REF" || ! tar -xzf "$tmp/repo.tgz" -C "$tmp"; then
+    echo "Cannot download the server from github.com/$REPO ($REF)."
+    [ -n "$token" ] || echo "A private copy needs a token: echo github_pat_... | sudo tee /etc/maos-server/github-token"
+    exit 1
+  fi
+  srv="$(find "$tmp" -mindepth 2 -maxdepth 2 -type d -name server | head -n 1)"
   have="$(sed -n 's/^VERSION = \([0-9]*\).*/\1/p' /opt/maos-server/maos-server.py)"
-  new="$(sed -n 's/^VERSION = \([0-9]*\).*/\1/p' "$tmp/maos-server.py")"
+  new="$(sed -n 's/^VERSION = \([0-9]*\).*/\1/p' "$srv/maos-server.py" 2>/dev/null)"
   [ -n "$new" ] || { echo "The downloaded file is not the maOS server."; exit 1; }
   if [ "${2:-}" != --force ] && [ "$new" -le "${have:-0}" ]; then
     echo "Up to date (version $have)."; exit 0
   fi
   echo "Version ${have:-?} -> $new"
-  sh "$tmp/install.sh" || exit 1
+  sh "$srv/install.sh" || exit 1
   sleep 1                                  # the restarted service starts listening
   /usr/local/bin/maos-server check
   exit $?

@@ -4,6 +4,21 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-12-02 — maOS Admin, step 4b: the browser's bricks; the server comes as a folder
+
+**Decided** (server version 13): maOS Admin's own scripts, `server/admin/js/`
+(ES modules, no build): `codes.js` (the code rules, Web Crypto PBKDF2),
+`zip.js` (zips read and written with the browser's compression streams) and
+`mpack.js` (packs made in the browser, as `tools/make-pack.py`). Served by the
+server at `/admin/js/<name>.js`; checked by the CI with Node
+(`tools/ci/js-test.mjs`): the same code vectors as Python and Java, and a
+pack made in JavaScript read by Python's zipfile and the server's rules (and
+the other way). The server now installs and updates as a folder: `install.sh`
+and `maos-server update` take the repository's archive from GitHub
+(`/tarball/<ref>`) and use its `server/` folder, so a new file never breaks
+an update again; an older `update` (three files) gets the rest through the
+new `install.sh`.
+
 ## 2026-12-02 — maOS Admin, step 4a: the page is a file
 
 **Decided** (server version 12): the owner's web page leaves

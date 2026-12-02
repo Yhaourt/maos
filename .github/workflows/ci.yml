@@ -51,6 +51,8 @@ jobs:
           node-version: '22'
       - name: JavaScript syntax
         run: sh tools/check-js.sh
+      - name: maOS Admin's browser bricks (codes, zip, packs), checked against the server's rules
+        run: node tools/ci/js-test.mjs
 
   pc-app:
     name: PC app (C# 5, as Windows' compiler)
