@@ -4,6 +4,24 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-12-02 — maOS Admin, step 4c-1: by cable, on GitHub Pages
+
+**Decided** (server version 14): the owner's page (`server/admin.html`) is
+also published at https://maattisc.github.io/maos/admin/. Where no maOS
+server answers its API (GitHub Pages, a file), it opens in its cable mode
+(`server/admin/js/cable.js`): a console plugged into the computer over USB
+(WebUSB; Chrome or Edge), no server: its state (model, Android, maOS, kiosk,
+games, apps, packs, unlocked), sending games, apps, packs and game files
+where maOS opens them, making a pack with its codes (shown once; sent to the
+console or saved as a `.mpack` for a server or other consoles), and linking
+the console to a server (its address and key). `adb.js` moved to
+`server/admin/js/` (the installer takes it from there when the site is
+built). Installing maOS on a new phone stays with the installer for now
+(step 4c-2 brings its wizard in; 4d retires the installer page and the
+Windows app).
+**Not tested with a real phone** (no WebUSB here): the page was driven in
+Chromium with a stand-in for the phone (its adb answers, the files pushed).
+
 ## 2026-12-02 — maOS Admin, step 4b: the browser's bricks; the server comes as a folder
 
 **Decided** (server version 13): maOS Admin's own scripts, `server/admin/js/`

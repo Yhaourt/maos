@@ -547,6 +547,14 @@ function deviceName() {
 }
 
 (async function start() {
+  // A maOS server answers its API in JSON; anywhere else (GitHub Pages, a
+  // file), this is maOS Admin by cable (js/cable.js): a console plugged in.
+  let server = false;
+  try {
+    const r = await fetch("api/me", { credentials: "same-origin" });
+    server = (r.headers.get("Content-Type") || "").includes("json");
+  } catch (e) { /* no server here */ }
+  if (!server) return (await import("./js/cable.js")).start(app);
   const m = /login=([\w-]+)/.exec(location.hash);
   if (m) {
     history.replaceState(null, "", "/admin/");
