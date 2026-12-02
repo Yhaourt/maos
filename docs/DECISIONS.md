@@ -4,6 +4,31 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-12-02 — maOS Admin does not jump
+
+**Decided:** nothing already shown in maOS Admin moves or changes size while
+data comes.
+
+- Every screen of the server's page shows at once what it showed last (kept
+  in the browser), then the fresh data, in place and only if it changed. No
+  more "Chargement…" line replaced by the screen.
+- The first time, a skeleton holds only what is sure to be there, at its
+  final size; what depends on the data comes below it.
+- État is painted once (checks and update together); "Vérifier à nouveau"
+  keeps the page and says "Vérification…" on its button.
+- Messages that come and go have their line kept (by cable: "Connexion…";
+  during an install, the phone's request takes the place of "Garder le
+  téléphone branché."). The QR code's square is kept while it comes.
+- The scrollbar's room is kept (`scrollbar-gutter`).
+
+**Checked by the CI:** `tools/ci/admin-steady.mjs` opens every screen, by
+server and by cable, on a phone and a computer, with every answer slowed
+down, and fails on any shift (the browser's own measure, and every block
+followed frame by frame). Server version 19.
+
+**Why:** a page that jumps while it loads makes people tap the wrong thing,
+and looks broken.
+
 ## 2026-12-02 — Wording of maOS Admin and the install
 
 **Decided:** every text in maOS Admin (server page, cable mode, install
