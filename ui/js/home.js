@@ -92,6 +92,8 @@
     }
     clearTimeout(closeTimer);           // reopened while closing: keep it open
     openedApp = app;
+    setAppOpen(true);
+    showPill();
     appView.classList.remove('closing', 'morphing');   // its own entrance plays unless it morphs
     appOpen = true;                     // decided now; the animation catches up (see M.openPage)
     appOrigin = M.origin;
@@ -132,11 +134,32 @@
 
   var openedApp = null;
   var closeTimer = null;
+  // The shell is told: while an app is open, no update restarts maOS (shell 0.4.63+).
+  function setAppOpen(open) {
+    var b = M.bridge;
+    if (b && b.setAppOpen) b.setAppOpen(window.maosKey, open);
+    if (!open) { var later = afterApp; afterApp = []; later.forEach(function (f) { f(); }); }
+  }
+  // What waits for the app to close (a notice: nothing over an app in use).
+  var afterApp = [];
+  M.afterApp = function (f) { if (appOpen) afterApp.push(f); else f(); };
+
+  // The Accueil button: shown when the app opens, then folded into a small
+  // dot in the corner, out of the app's way; a tap on the dot shows it again.
+  var pill = $('home-pill');
+  var pillTimer = null;
+  function showPill() {
+    pill.classList.remove('folded');
+    clearTimeout(pillTimer);
+    pillTimer = setTimeout(function () { pill.classList.add('folded'); }, 3000);
+  }
   M.isAppOpen = function () { return appOpen; };
   M.currentApp = function () { return M.isAppOpen() ? openedApp : null; };
   M.closeApp = function () {
     if (!appOpen) return;
     appOpen = false;
+    clearTimeout(pillTimer);
+    setAppOpen(false);
     M.sfx.back();
     if (appView.hidden) { settleApp(); return; }   // still opening: it stays closed
     // Back into its tile (re-rendered meanwhile: find it again by its app).
@@ -146,5 +169,8 @@
     appView.classList.add('closing');
     closeTimer = setTimeout(settleApp, 320);
   };
-  $('home-pill').addEventListener('click', M.closeApp);
+  pill.addEventListener('click', function () {
+    if (pill.classList.contains('folded')) { showPill(); return; }   // first tap: unfold
+    M.closeApp();
+  });
 })();

@@ -42,10 +42,20 @@ final class Updater {
     private final Listener listener;
     private final java.util.concurrent.atomic.AtomicBoolean running = new java.util.concurrent.atomic.AtomicBoolean();   // one check at a time
     private volatile String lastStatus = "{\"state\":\"idle\"}";
+    /** True while something is in use (a game, an app): no shell install then,
+     *  since it restarts maOS. The new shell waits, downloaded (pendingShell). */
+    private final java.util.function.BooleanSupplier busy;
+    private volatile boolean pendingShell;
 
-    Updater(Context ctx, Listener listener) {
+    Updater(Context ctx, Listener listener, java.util.function.BooleanSupplier busy) {
         this.ctx = ctx.getApplicationContext();
         this.listener = listener;
+        this.busy = busy;
+    }
+
+    /** A newer shell is downloaded and waits for nothing to be in use. */
+    boolean shellWaiting() {
+        return pendingShell;
     }
 
     // ---------------------------------------------------------- Settings ----
@@ -165,6 +175,7 @@ final class Updater {
 
     /**
      * True when a newer shell is being installed (maOS is about to restart).
+     * Never while a game or an app is open: then it is downloaded and waits.
      * A failed install is remembered, so it is not downloaded again and again,
      * and never stops the UI update that follows.
      */
@@ -193,8 +204,22 @@ final class Updater {
             boolean root = SystemSetup.Root.available();
             if (assetUrl == null || (!root && !Owner.is(ctx))) return false;   // no apk, or no way to install it
 
-            status("downloading", bestVersion, "système");
-            File apk = download(assetUrl, token, "maos-shell.apk");
+            File apk = new File(ctx.getCacheDir(), "maos-shell.apk");
+            String have = prefs().getString("shellDownloaded", "");
+            if (!(apk.exists() && have.equals(bestVersion))) {
+                prefs().edit().remove("shellDownloaded").apply();   // set again only once whole
+                status("downloading", bestVersion, "système");
+                apk = download(assetUrl, token, "maos-shell.apk");
+                prefs().edit().putString("shellDownloaded", bestVersion).apply();
+            }
+            // Installing restarts maOS: never while a game or an app is open.
+            // It waits; MainActivity asks again once nothing is in use.
+            if (busy.getAsBoolean()) {
+                pendingShell = true;
+                status("waiting", bestVersion, "système");
+                return false;                  // the interface may still update (no restart for that)
+            }
+            pendingShell = false;
             status("installing", bestVersion, "système");
             if (root) {
                 // Readable by the installer (root's "pm" reads the file itself).
@@ -207,6 +232,7 @@ final class Updater {
             }
             // On success maOS is killed and restarted by Android before getting here.
             apk.delete();
+            prefs().edit().remove("shellDownloaded").apply();
             prefs().edit().putString("shellFailed", bestVersion).apply();
         } catch (Exception e) {
             android.util.Log.i("maOS", "shell update failed: " + e);

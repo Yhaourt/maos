@@ -4,6 +4,24 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-12-02 — Nothing restarts maOS while something is in use
+
+**Decided:** while a game or an app is open, no update restarts maOS.
+
+- A new shell (the Android app) is downloaded as usual, but installed (which
+  restarts maOS) only once no game runs and no app is open. Meanwhile
+  Paramètres says "Système X prêt : installé dès que rien n'est ouvert";
+  closing the app or the game installs it a few seconds later. The page
+  tells the shell with `setAppOpen` (shell 0.4.63).
+- A new interface still installs in the background (it never restarts
+  anything); its "Redémarrer" notice waits for the app to be closed.
+- The Accueil button over an app folds into a faint dot in the corner after
+  3 seconds; a tap unfolds it, a second tap goes home. The gamepad's back and
+  home still close the app at once.
+
+**Why:** maPlay (party games in an app) and long games cannot be cut by an
+update; and the button hid the corner of every app's page.
+
 ## 2026-12-02 — maOS Admin does not jump
 
 **Decided:** nothing already shown in maOS Admin moves or changes size while

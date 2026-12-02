@@ -23,6 +23,8 @@
       // message "système": the Android shell (rooted console), not the interface
       case 'downloading': return 'Téléchargement ' + (u.message === 'système' ? 'du système ' : 'de la version ') + u.version + '…';
       case 'installing': return 'Installation du système ' + u.version + '… maOS va redémarrer';
+      // A new shell, downloaded: installed (and maOS restarted) once no game or app is open.
+      case 'waiting': return 'Système ' + u.version + ' prêt : installé dès que rien n\'est ouvert';
       case 'ready':                  // downloaded: running once maOS restarts
         return u.version === M.VERSION ? 'À jour' : 'Version ' + u.version + ' prête';
       case 'up-to-date': return 'À jour';
@@ -68,10 +70,14 @@
     var label = $('update-state');
     if (label) label.textContent = updateLabel(lastUpdate);
     if (lastUpdate.state === 'ready' && lastUpdate.version !== M.VERSION) {
-      M.sfx.toggle();
-      M.showToast('<span>maOS <b>' + M.esc(lastUpdate.version) + '</b> est installé</span>' +
-        '<button class="toast-btn" id="toast-restart">Redémarrer</button>', true);
-      $('toast-restart').addEventListener('click', function () { bridge.restartUi(); });
+      var version = lastUpdate.version;
+      // Never over an app in use: said once it is closed.
+      M.afterApp(function () {
+        M.sfx.toggle();
+        M.showToast('<span>maOS <b>' + M.esc(version) + '</b> est installé</span>' +
+          '<button class="toast-btn" id="toast-restart">Redémarrer</button>', true);
+        $('toast-restart').addEventListener('click', function () { bridge.restartUi(); });
+      });
     }
   };
 
