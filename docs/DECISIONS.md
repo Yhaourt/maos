@@ -4,6 +4,23 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-12-02 — Packs and codes; one maOS Admin (proposed)
+
+**Proposed** (design in `docs/MPACK.md`, not built yet): games and apps can
+be given behind a code, like a key on Steam, through a new format on top of
+`.mgame` and `.mapp`: the **pack**, `.mpack` (its packages embedded or
+referenced, and an optional lock: code hashes, uses, expiry, hidden or
+shown with a padlock). The console never makes codes: it receives packs and
+checks codes (Boutique › Activer un code, keyboard or QR). The web installer
+and the server's admin page become **one interface, maOS Admin**, reaching
+a console by cable (WebUSB) or through the server; the Windows app goes
+once it does all the PC app does.
+**Principle written down:** every maOS feature works without a server; the
+server only adds what needs one (limits across consoles, content held back
+until the code, backups).
+**Why:** the owner's idea: codes deposited by the installer or the admin
+page, never made on the console, and a pack format above the packages.
+
 ## 2026-12-01 — A phone linked again takes its console back
 
 **Decided** (server version 9, shell 0.4.59): each console tells the server

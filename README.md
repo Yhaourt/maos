@@ -38,6 +38,7 @@ by cable (`docs/CRDROID.md`). Why it is built this way: `docs/DECISIONS.md`.
 | `installer/`      | The web installer (WebUSB, its own small adb client): https://maattisc.github.io/maos/installer/ |
 | `site/`           | The showcase page (the console in 3D), published with the installer by `.github/workflows/installer.yml` |
 | `docs/REBUILD.md` | Rebuild a console from a bare phone, step by step            |
+| `docs/MPACK.md`   | Packs and codes, and maOS Admin (design, not built yet)      |
 | `docs/DECISIONS.md` | Why maOS is the way it is: every decision, newest first     |
 | `docs/CRDROID.md` | The family console on crDroid: files, steps, result          |
 
