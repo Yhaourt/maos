@@ -121,7 +121,7 @@
   function save() {
     var name = editing.name.trim();
     if (!name) {
-      M.showToast('<span>Choisis un <b>prénom</b></span>');
+      M.showToast('<span>Il manque le <b>prénom</b></span>');
       $('profile-name-input').focus();
       return;
     }

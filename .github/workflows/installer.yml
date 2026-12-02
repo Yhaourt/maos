@@ -58,11 +58,11 @@ jobs:
           echo "maOS app: $tag"
           gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern 'maos-shell-*.apk' --output site/installer/files/maos.apk
           cp site/installer/files/maos.apk site/admin/files/maos.apk      # maOS Admin installs it by cable too
-          # The showcase at the root: its links to ../ui/ and ../installer/
+          # The showcase at the root: its links to ../ui/, ../installer/ and ../admin/
           # (right in the repository, where it lives in site/) lose the ../.
           # (The output folder is the repository's site/ itself: the showcase is
           # already at its root.)
-          sed -i 's#../ui/#ui/#g; s#../installer/#installer/#g' site/index.html
+          sed -i 's#../ui/#ui/#g; s#../installer/#installer/#g; s#../admin/#admin/#g' site/index.html
 
       - uses: actions/upload-pages-artifact@v3
         with:

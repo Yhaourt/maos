@@ -17,25 +17,25 @@ export const FILES = '/sdcard/Android/data/com.maos.launcher/files';  // maOS's 
 // in the words the phone itself uses.
 export const HOWTO = {
   xiaomi: [
-    'Connectez le téléphone au <b>Wi-Fi</b>.',
-    'Ouvrez <b>Paramètres › À propos du téléphone</b> et touchez <b>7 fois</b> « Version MIUI » (ou « Version de HyperOS »).',
-    'Revenez à <b>Paramètres › Paramètres supplémentaires › Options pour les développeurs</b>.',
-    'Activez <b>Débogage USB</b>, <b>Installer via USB</b> et <b>Débogage USB (paramètres de sécurité)</b>. Xiaomi demande un <b>compte Mi</b> pour les deux derniers : connectez-en un le temps de les activer, puis déconnectez-le.',
-    'Branchez le téléphone à l\'ordinateur.',
+    'Connecter le téléphone au <b>Wi-Fi</b>.',
+    'Ouvrir <b>Paramètres › À propos du téléphone</b> et toucher <b>7 fois</b> « Version MIUI » (ou « Version de HyperOS »).',
+    'Revenir à <b>Paramètres › Paramètres supplémentaires › Options pour les développeurs</b>.',
+    'Activer <b>Débogage USB</b>, <b>Installer via USB</b> et <b>Débogage USB (paramètres de sécurité)</b>. Xiaomi demande un <b>compte Mi</b> pour les deux derniers : en connecter un le temps de les activer, puis le déconnecter.',
+    'Brancher le téléphone à l\'ordinateur.',
   ],
   samsung: [
-    'Connectez le téléphone au <b>Wi-Fi</b>.',
-    'Ouvrez <b>Paramètres › À propos du téléphone › Informations sur le logiciel</b> et touchez <b>7 fois</b> « Numéro de version ».',
-    'Revenez à <b>Paramètres › Options de développement</b> (tout en bas).',
-    'Activez <b>Débogage USB</b>.',
-    'Branchez le téléphone à l\'ordinateur.',
+    'Connecter le téléphone au <b>Wi-Fi</b>.',
+    'Ouvrir <b>Paramètres › À propos du téléphone › Informations sur le logiciel</b> et toucher <b>7 fois</b> « Numéro de version ».',
+    'Revenir à <b>Paramètres › Options de développement</b> (tout en bas).',
+    'Activer <b>Débogage USB</b>.',
+    'Brancher le téléphone à l\'ordinateur.',
   ],
   other: [
-    'Connectez le téléphone au <b>Wi-Fi</b>.',
-    'Ouvrez <b>Paramètres › À propos du téléphone</b> et touchez <b>7 fois</b> « Numéro de build ».',
-    'Revenez à <b>Paramètres › Système › Options pour les développeurs</b>.',
-    'Activez <b>Débogage USB</b>.',
-    'Branchez le téléphone à l\'ordinateur.',
+    'Connecter le téléphone au <b>Wi-Fi</b>.',
+    'Ouvrir <b>Paramètres › À propos du téléphone</b> et toucher <b>7 fois</b> « Numéro de build ».',
+    'Revenir à <b>Paramètres › Système › Options pour les développeurs</b>.',
+    'Activer <b>Débogage USB</b>.',
+    'Brancher le téléphone à l\'ordinateur.',
   ],
 };
 
@@ -53,16 +53,16 @@ export async function readForInstall(sh) {
 export function installProblem(phone, kiosk) {
   if (phone.android && parseInt(phone.android, 10) < 10) return 'Ce téléphone est trop ancien : maOS demande Android 10 ou plus récent.';
   if (kiosk && !phone.owner && phone.accounts > 0) {
-    return `Avant d'installer, retirez ${phone.accounts > 1 ? 'les ' + phone.accounts + ' comptes' : 'le compte'} du téléphone (Google, Xiaomi…) : ` +
-      'Paramètres › Comptes. Vos photos et contacts restent en ligne.';
+    return `Avant d'installer, retirer ${phone.accounts > 1 ? 'les ' + phone.accounts + ' comptes' : 'le compte'} du téléphone (Google, Xiaomi…) : ` +
+      'Paramètres › Comptes. Photos et contacts restent en ligne.';
   }
   return '';
 }
 
 // Android's refusals, in plain words.
 function installError(out) {
-  if (/USER_RESTRICTED/.test(out)) return 'le téléphone a refusé : dans Options pour les développeurs, activez « Installer via USB », puis Reprendre';
-  if (/INSUFFICIENT_STORAGE/.test(out)) return 'le téléphone est plein : libérez de la place, puis Reprendre';
+  if (/USER_RESTRICTED/.test(out)) return 'le téléphone a refusé : dans Options pour les développeurs, activer « Installer via USB », puis Reprendre';
+  if (/INSUFFICIENT_STORAGE/.test(out)) return 'le téléphone est plein : libérer de la place, puis Reprendre';
   return 'le téléphone a refusé (' + (out.split('\n')[0] || 'sans raison') + ')';
 }
 
@@ -79,7 +79,7 @@ export function installSteps(env) {
   return [
     ['Téléchargement de maOS', async () => {
       const r = await fetch(env.apk, { cache: 'no-store' });
-      if (!r.ok) throw new Error('maOS n\'est pas disponible pour l\'instant, réessayez plus tard');
+      if (!r.ok) throw new Error('maOS n\'est pas disponible pour l\'instant : réessayer plus tard');
       apk = await r.blob();
     }],
     ['Copie sur le téléphone', () => push(apk, '/data/local/tmp/maos.apk')],
@@ -125,7 +125,7 @@ export function installSteps(env) {
         'magisk --sqlite "DELETE FROM policies WHERE uid=2000"',
         'echo maos-root-ok', '',
       ].join('\n')], { type: 'text/plain' }), '/data/local/tmp/maos-setup-root.sh');
-      env.ask('Le téléphone vous demande une autorisation : touchez « Accorder ».');
+      env.ask('Le téléphone demande une autorisation : toucher « Accorder ».');
       await sh('su -c "sh /data/local/tmp/maos-setup-root.sh" 2>&1');
       env.ask('');
       await sh('rm -f /data/local/tmp/maos-root.sh /data/local/tmp/maos-setup-root.sh');
@@ -133,7 +133,7 @@ export function installSteps(env) {
     ['Le téléphone devient une console', async () => {
       if (!env.kiosk || phone.owner) return;
       const out = await sh(`dpm set-device-owner ${PKG}/.AdminReceiver`);
-      if (!out.includes('Success')) throw new Error('le téléphone a encore un compte : retirez-le (Paramètres › Comptes), puis Reprendre');
+      if (!out.includes('Success')) throw new Error('le téléphone a encore un compte : le retirer (Paramètres › Comptes), puis Reprendre');
       phone.owner = true;
     }],
     ...(!env.server ? [] : [['Relier au serveur de la famille', async () => {
@@ -173,7 +173,7 @@ export function removeSteps(env, keep) {
           `[ -f ${FILES}/config.json ] && cp ${FILES}/config.json ${MAOS_DIR}/; true`);
       }
       const out = await sh(`pm uninstall ${PKG}`);
-      if (!out.includes('Success') && (await sh(`pm list packages ${PKG}`)).includes(PKG)) throw new Error('le téléphone a refusé, réessayez');
+      if (!out.includes('Success') && (await sh(`pm list packages ${PKG}`)).includes(PKG)) throw new Error('le téléphone a refusé : réessayer');
       if (!keep) await sh(`rm -rf ${MAOS_DIR}`);
     }],
   ];

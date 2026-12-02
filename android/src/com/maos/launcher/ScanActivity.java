@@ -101,8 +101,8 @@ public class ScanActivity extends Activity implements SurfaceHolder.Callback, Ca
         hint.setTextColor(0xFF1D2028);
         hint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
         codeMode = "code".equals(getIntent().getStringExtra(EXTRA_MODE));
-        hint.setText(codeMode ? "Montrez le QR code de la carte (MAOS-…)"
-                : "Montrez le QR code du serveur (sa page : Consoles › Ajouter une console)");
+        hint.setText(codeMode ? "QR code de la carte (MAOS-…)"
+                : "QR code du serveur (maOS Admin : Consoles › Ajouter une console)");
         bar.addView(hint, new LinearLayout.LayoutParams(0, -2, 1));
         switchButton = button("Changer de caméra (Y)", v -> switchCamera());
         switchButton.setVisibility(Camera.getNumberOfCameras() > 1 ? View.VISIBLE : View.GONE);
@@ -216,7 +216,7 @@ public class ScanActivity extends Activity implements SurfaceHolder.Callback, Ca
         } catch (Exception e) {
             Log.w("maOS", "scan: camera " + id + ": " + e);
             close();
-            hint.setText("La caméra ne s'ouvre pas. Essayez l'autre, ou redémarrez la console.");
+            hint.setText("La caméra ne s'ouvre pas. Essayer l'autre, ou redémarrer la console.");
         }
     }
 

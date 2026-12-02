@@ -234,7 +234,7 @@
   M.needsWifi = function () {
     if (M.wifiConnected()) return false;
     M.haptic(30);
-    M.showToast('<span>Connecte maOS au <b>Wi-Fi</b></span><button class="toast-btn" id="toast-wifi">Wi-Fi</button>');
+    M.showToast('<span>maOS a besoin du <b>Wi-Fi</b></span><button class="toast-btn" id="toast-wifi">Wi-Fi</button>');
     M.$('toast-wifi').addEventListener('click', function () { M.hideToast(); M.openSettings('wifi'); });
     return true;
   };

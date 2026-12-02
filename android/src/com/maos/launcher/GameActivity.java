@@ -122,7 +122,7 @@ public class GameActivity extends Activity implements LifecycleOwner {
             } catch (Exception e) {
                 Log.w("maOS", "game: " + e);
                 runOnUiThread(() -> message.setText(e instanceof IOException && e.getMessage() != null && e.getMessage().startsWith("adresse")
-                        ? "Ce jeu n'est pas sur la console" : "Ce jeu ne peut pas démarrer. Vérifiez que la console a internet."));
+                        ? "Ce jeu n'est pas sur la console" : "Ce jeu ne peut pas démarrer. La console a-t-elle internet ?"));
             }
         }, "maos-game").start();
     }

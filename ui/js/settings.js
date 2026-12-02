@@ -152,7 +152,7 @@
         // Found controllers stay listed after the search, so a pairing can finish.
         found.map(function (f) {
           return f.pairing
-            ? '<div class="row"><span class="save-info">' + M.esc(f.name) + '<small>Accepte l\'association dans la fenêtre qui s\'ouvre</small></span>' +
+            ? '<div class="row"><span class="save-info">' + M.esc(f.name) + '<small>Association à accepter dans la fenêtre qui s\'ouvre</small></span>' +
                 '<span class="row-value">Association…</span></div>'
             : '<div class="row row-button" data-action="pad-pair" data-address="' + M.esc(f.address) + '"><span>' + M.esc(f.name) + '</span>' +
                 '<span class="row-value">Associer</span></div>';
@@ -222,7 +222,7 @@
     try { e = JSON.parse(json); } catch (err) { return; }
     if (e.state === 'connected') { M.sfx.installed(); M.showToast('<span><b>' + M.esc(padName(e.name || 'Manette')) + '</b> est connectée</span>'); }
     else if (e.state === 'paired') M.showToast('<span>Manette <b>associée</b></span>');
-    else if (e.state === 'failed') { M.haptic(30); M.showToast('<span>L\'association n\'a pas marché, réessaie</span>'); }
+    else if (e.state === 'failed') { M.haptic(30); M.showToast('<span>L\'association n\'a pas marché : réessayer</span>'); }
     if (!page.hidden && currentSection === 'controllers') showSection('controllers');
   };
 
@@ -236,18 +236,18 @@
   function scanRow(label) {
     if (!bridge.scanServer) return '';
     return '<div class="row"><span class="save-info">' + label +
-      '<small>Sur la page du serveur : Consoles › Ajouter une console</small></span>' +
+      '<small>maOS Admin : Consoles › Ajouter une console</small></span>' +
       '<button class="pill-btn row-btn" data-action="server-scan">Scanner</button></div>';
   }
   function renderServer() {
     var s = serverState();
     if (!s.linked) {
       return '<div class="row"><span class="save-info">Aucun serveur' +
-        '<small>Les sauvegardes restent sur la console.' + (bridge.scanServer ? '' : ' Un serveur se relie par câble depuis un ordinateur (server/README.md).') +
+        '<small>Les sauvegardes restent sur la console.' + (bridge.scanServer ? '' : ' Un serveur se relie depuis maOS Admin.') +
         '</small></span></div>' + scanRow('Relier avec un QR code');
     }
     var state = s.busy ? 'En cours…'
-      : s.error === 'key' ? 'Clé refusée : relie la console à nouveau'
+      : s.error === 'key' ? 'Clé refusée : relier la console à nouveau'
       : s.error ? 'Serveur injoignable'
       : s.last ? 'Dernière : ' + M.when(s.last) : 'Jamais';
     return '<div class="row"><span>Adresse</span><span class="row-value">' + M.esc(s.host) + '</span></div>' +
@@ -269,8 +269,8 @@
     } else if (e.pairError) {
       M.haptic(30);
       M.showToast('<span>' + ({
-        expired: 'Code <b>expiré</b> ou déjà utilisé : affichez-en un nouveau',
-        wait: 'Trop d\'essais : réessaie dans <b>10 minutes</b>'
+        expired: 'Code <b>expiré</b> ou déjà utilisé : en afficher un nouveau',
+        wait: 'Trop d\'essais : réessayer dans <b>10 minutes</b>'
       }[e.pairError] || 'Impossible de joindre le <b>serveur</b>') + '</span>');
     }
     if (restoring && !e.busy) {
@@ -574,7 +574,7 @@
       M.sfx.select();
       if (!bridge.pairController(window.maosKey, row.getAttribute('data-address'))) {
         M.haptic(30);
-        M.showToast('<span>L\'association n\'a pas marché, réessaie</span>');
+        M.showToast('<span>L\'association n\'a pas marché : réessayer</span>');
       }
       showSection('controllers');                // "Association…", and what to do
     },

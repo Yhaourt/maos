@@ -9,7 +9,11 @@ direction; never rewrite an old one (mark it superseded instead).
 **Decided:** every text in maOS Admin (server page, cable mode, install
 steps) and in the server's checks follows six rules:
 
-1. *Vous* in maOS Admin and the install; *tu* stays on the console.
+1. Never address the reader (updated the same day: no *vous*, no *tu*,
+   anywhere: console, maOS Admin, install, server, site). A step is an
+   infinitive ("Brancher le téléphone à l'ordinateur."), a state is a noun
+   phrase ("Session terminée.", "Codes affichés une seule fois."), a missing
+   field says what is missing ("Il manque le prénom"). Never "Veuillez…".
 2. One word per thing: console, jeu / appli, pack, code, sauvegarde,
    serveur, relier (never "appairer", "lier", "connecter" for the same act).
 3. No jargon on screen: no adb, device owner, slug, token. Commands only as
@@ -21,7 +25,8 @@ steps) and in the server's checks follows six rules:
    "hier 20:15"); server errors shown in French ("Ce nom est déjà pris.").
 
 The page is named **maOS Admin** everywhere (title, home screen, pairing
-page). Server version 16.
+page). Server version 16; with rule 1 everywhere: server 17, shell
+0.4.62, UI 0.9.81.
 
 **Why:** the people using it are not technical; extra text was skipped
 anyway and hid the one line that mattered.
