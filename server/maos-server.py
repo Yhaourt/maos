@@ -83,7 +83,7 @@ import zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import unquote
 
-VERSION = 17                       # maos-server update and the web page compare it with GitHub's
+VERSION = 18                       # maos-server update and the web page compare it with GitHub's
 DATA = os.environ.get("MAOS_DATA", "/var/lib/maos-server")
 MAX_SAVE = 32 * 1024 * 1024        # a save state is a few MB at most
 MAX_PROFILES = 256 * 1024
@@ -1378,9 +1378,13 @@ def update_source():
     return repo, ref
 
 
-def latest_version():
-    """The newest server version on GitHub, or None (no network)."""
-    if time.time() - latest_cache.get("at", 0) < 600:
+def latest_version(fresh=False):
+    """The newest server version on GitHub, or None (no network). Asked again
+    every 10 minutes, or on demand (fresh: the page's "Vérifier à nouveau"),
+    at most every 30 seconds. GitHub itself may take 5 minutes to serve a
+    new version."""
+    age = time.time() - latest_cache.get("at", 0)
+    if age < (30 if fresh else 600):
         return latest_cache.get("version")
     repo, ref = update_source()
     version = None
@@ -1396,7 +1400,7 @@ def latest_version():
     return version
 
 
-def update_state():
+def update_state(fresh=False):
     """What the page shows: this version, the newest, whether it can update, the last update."""
     last = None
     try:
@@ -1406,7 +1410,7 @@ def update_state():
             last["log"] = "".join(f.readlines()[-30:])
     except (OSError, ValueError, TypeError):
         pass
-    return {"version": VERSION, "latest": latest_version(), "possible": os.path.exists(UPDATE_UNIT),
+    return {"version": VERSION, "latest": latest_version(fresh), "possible": os.path.exists(UPDATE_UNIT),
             "pending": os.path.exists(os.path.join(DATA, "update-request")), "last": last}
 
 
@@ -1860,7 +1864,7 @@ class PublicHandler(AdminHandler):
             return self.reply(200, {"ok": True})
         if p == ["api", "update"]:
             if method == "GET":
-                return self.reply(200, update_state())
+                return self.reply(200, update_state(fresh="fresh=1" in self.path.partition("?")[2]))
             if not os.path.exists(UPDATE_UNIT):
                 return self.fail(409, "once on the server: sudo maos-server update (it sets this up)")
             ask_update()

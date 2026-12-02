@@ -28,6 +28,10 @@ The page is named **maOS Admin** everywhere (title, home screen, pairing
 page). Server version 16; with rule 1 everywhere: server 17, shell
 0.4.62, UI 0.9.81.
 
+"Vérifier à nouveau" also asks GitHub for the newest server version again
+(at most every 30 seconds; otherwise every 10 minutes). GitHub itself can
+take 5 more minutes to serve a new version. Server 18.
+
 **Why:** the people using it are not technical; extra text was skipped
 anyway and hid the one line that mattered.
 

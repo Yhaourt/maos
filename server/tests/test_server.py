@@ -686,6 +686,26 @@ class UpdateTest(ServerCase):
         self.assertTrue(os.path.exists(os.path.join(self.data, "update-request")))
         self.assertTrue(json.loads(self.web("GET", "update", cookie=c, change=False)[2])["pending"])
 
+    def test_fresh_asks_github_again(self):
+        asked = []
+
+        def fake(req, timeout):
+            asked.append(req.full_url)
+            return io.BytesIO(b"#!/usr/bin/env python3\nVERSION = %d\n" % (m.VERSION + 1))
+        real = m.urllib.request.urlopen
+        m.urllib.request.urlopen = fake
+        try:
+            m.latest_cache.update(at=time.time() - 60, version=m.VERSION)       # a minute old
+            self.assertEqual(m.latest_version(), m.VERSION)                    # cached for 10 minutes
+            c = self.sign_in()
+            u = json.loads(self.web("GET", "update?fresh=1", cookie=c, change=False)[2])
+            self.assertEqual(u["latest"], m.VERSION + 1)                       # asked again
+            self.assertEqual(len(asked), 1)
+            self.assertEqual(m.latest_version(fresh=True), m.VERSION + 1)      # not again within 30 s
+            self.assertEqual(len(asked), 1)
+        finally:
+            m.urllib.request.urlopen = real
+
     def test_last_update_and_its_log(self):
         with open(os.path.join(self.data, "update.json"), "w") as f:
             json.dump({"at": "2026-12-02T10:00:00+00:00", "code": 1}, f)
