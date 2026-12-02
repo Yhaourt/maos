@@ -1,8 +1,9 @@
 # Packs and codes (design, not built yet)
 
-Status: agreed (2026-12-02). **Step 2 built** (shell 0.4.60, UI 0.9.79): the
-console reads packs and takes codes; `tools/make-pack.py` makes packs. Steps 3
-and 4 (the server, maOS Admin) to come.
+Status: agreed (2026-12-02). **Steps 2 and 3 built**: the console reads packs
+and takes codes (shell 0.4.61, UI 0.9.80); the server keeps packs, holds their
+games back until a code, counts uses across consoles (server version 11).
+Step 4 (maOS Admin) to come.
 Decision entry: `docs/DECISIONS.md`, "Packs and codes; one maOS Admin".
 
 maOS gets a way to give games and apps **unlocked by a code**, like a key on
@@ -149,9 +150,15 @@ The Windows app is frozen, then removed once maOS Admin does all it does.
    check too. Packs made by `tools/make-pack.py`, pushed by cable. References
    (packages not carried) are not fetched yet: the console says how many
    are to install from the server.
-3. **Server**: `.mpack` in the library, content held back, `/v1/redeem`,
-   global uses, unlocks backed up; the admin page makes packs and codes
-   (cards to print).
+3. **Server** (built): packs in `packs/<id>/` (made of library packages on
+   the admin page or `maos-server pack create`, or a whole `.mpack`), their
+   packages listed and served only to consoles that opened them,
+   `POST /v1/redeem` (uses across consoles, the same console twice is one
+   use, expiry by the server's date, revoked codes), `unlocked.json` per
+   console (a reset console sees its packs' games again). Admin page: Jeux ›
+   Packs et codes (make, codes shown once with QR codes and cards to print,
+   who used which code, revoke, more codes, remove). The console asks the
+   server when no pack of its own takes a code.
 4. **maOS Admin unified**: the web installer and the server's page become
    one interface; the Windows app goes.
 

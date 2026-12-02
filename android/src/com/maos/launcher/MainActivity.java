@@ -294,8 +294,13 @@ public class MainActivity extends Activity {
     private void redeemCode(String code) {
         new Thread(() -> {
             String json = Packs.redeem(code);
+            if (json.contains("\"unknown\"")) {              // no pack here: the server's packs, if linked
+                String server = backup.redeem(code);
+                if (server != null) json = server;
+            }
+            final String answer = json;
             runOnUiThread(() -> web.evaluateJavascript(
-                    "window.maosCodeEvent && window.maosCodeEvent(" + JSONObject.quote(json) + ")", null));
+                    "window.maosCodeEvent && window.maosCodeEvent(" + JSONObject.quote(answer) + ")", null));
         }, "maos-code").start();
     }
 

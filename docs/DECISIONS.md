@@ -4,6 +4,23 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-12-02 — Packs and codes on the server
+
+**Decided** (server version 11, shell 0.4.61, UI 0.9.80; step 3 of
+`docs/MPACK.md`): the server keeps packs in `packs/<id>/`, made on the admin
+page (Jeux › Créer un pack: the chosen games leave the list every console
+sees) or by `maos-server pack create`, or sent whole (`.mpack`). A locked
+pack's games are listed and served only to the consoles that gave a code
+(`consoles/<name>/unlocked.json`): here the code is real protection, and a
+reset console finds them again. `POST /v1/redeem`: uses counted across every
+console (the same console twice is one use), expiry by the server's date,
+revoked codes refused, wrong codes limited like sign-ins. The codes are
+shown once (QR codes, cards to print); the pack's page says who used which
+code. The console asks the server when no pack of its own takes a code; the
+games then show under "Sur le serveur".
+**Not tested on the console** (no device here): the server's side has 75
+tests and was tried in a browser.
+
 ## 2026-12-02 — The web page updates the server
 
 **Decided** (server version 10): État › Serveur on the web page shows the

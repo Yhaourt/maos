@@ -193,6 +193,23 @@ from it: that stays by cable (its key never shows on a screen). Sessions are
 stored hashed in `admin.json`; after 10 refused tries, an address waits 10
 minutes.
 
+## Packs and codes
+
+A pack gives games behind a code, like a key on Steam (`docs/MPACK.md`). On
+the web page: Jeux › Créer un pack: its name, the games (they leave the list
+every console sees), how many codes, uses per code (across every console),
+an end date. The codes are shown once, with their QR codes and cards to
+print; only their hashes are kept. On a console: Bibliothèque › Activer un
+code: the pack's games show under "Sur le serveur", to install. The pack's
+page says who used which code, revokes a lost one, makes more. From the
+terminal:
+
+```sh
+sudo maos-server pack create anniversaire-leo tetris.mgame --name "Pour l'anniversaire de Léo" --codes 1
+sudo maos-server pack list
+sudo maos-server library add ~/cadeau.mpack        # a pack made by tools/make-pack.py
+```
+
 ## Alerts
 
 Every hour, a timer (`maos-server-check.timer`, set up by `install.sh`)
