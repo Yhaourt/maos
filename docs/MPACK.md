@@ -1,6 +1,8 @@
 # Packs and codes (design, not built yet)
 
-Status: **proposed** (2026-12-02), to be read and agreed before any code.
+Status: agreed (2026-12-02). **Step 2 built** (shell 0.4.60, UI 0.9.79): the
+console reads packs and takes codes; `tools/make-pack.py` makes packs. Steps 3
+and 4 (the server, maOS Admin) to come.
 Decision entry: `docs/DECISIONS.md`, "Packs and codes; one maOS Admin".
 
 maOS gets a way to give games and apps **unlocked by a code**, like a key on
@@ -141,11 +143,12 @@ The Windows app is frozen, then removed once maOS Admin does all it does.
 ## Steps
 
 1. **This document** and its decision entry, agreed.
-2. **Console**: read `.mpack` (plain and locked), Boutique › Activer un code
-   (keyboard and QR), `unlocked.json`; a small Java test of the code rules
-   run by the CI; test vectors shared with Python. Shell and interface
-   released by `release.yml`. A pack can then be made by hand (a script,
-   `tools/make-pack.py`) and pushed by cable.
+2. **Console** (built): read `.mpack` (plain and locked), Bibliothèque ›
+   Activer un code (keyboard and QR), `unlocked.json`; `Codes.java` checked
+   by the CI against `server/tests/codes.tsv`, which the server's tests
+   check too. Packs made by `tools/make-pack.py`, pushed by cable. References
+   (packages not carried) are not fetched yet: the console says how many
+   are to install from the server.
 3. **Server**: `.mpack` in the library, content held back, `/v1/redeem`,
    global uses, unlocks backed up; the admin page makes packs and codes
    (cards to print).

@@ -66,8 +66,19 @@
     <header class="page-bar">
       <button class="back-btn" id="library-back" aria-label="Retour"></button>
       <h1>Bibliothèque</h1>
+      <button class="pill-btn bar-action" id="library-code" hidden>Activer un code</button>
     </header>
     <div class="page-scroll" id="library-content"></div>
+  </section>
+
+  <!-- Activer un code (library.js): a pack's code (docs/MPACK.md), typed or
+       scanned; opened from the Bibliothèque's bar, above it -->
+  <section id="code" class="page" hidden aria-label="Activer un code">
+    <header class="page-bar">
+      <button class="back-btn" id="code-back" aria-label="Retour"></button>
+      <h1>Activer un code</h1>
+    </header>
+    <div class="page-scroll" id="code-content"></div>
   </section>
 
   <!-- One game's saves (library.js): opened from its panel in the Bibliothèque,

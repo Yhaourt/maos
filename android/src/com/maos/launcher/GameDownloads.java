@@ -62,6 +62,7 @@ final class GameDownloads {
      *  "info": {...}, "images": ["cover", "title", "snap"]}] (info and images
      *  from its game package, see GamePackages). Packages waiting are opened first. */
     String list() {
+        Packs.unpackAll();                 // a pack's games first, then they are opened like any package
         GamePackages.unpackAll();
         org.json.JSONArray out = new org.json.JSONArray();
         java.util.Set<String> seen = new java.util.HashSet<>();

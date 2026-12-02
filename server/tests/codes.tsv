@@ -1,0 +1,14 @@
+# Test vectors of maOS codes (docs/MPACK.md): typed code, normalised (- for not a code),
+# pack id (the salt), PBKDF2-SHA256 hash with 1000 rounds (- when not a code).
+# Checked by server/tests (Python), tools/ci/CodesTest.java (the console) and maOS Admin.
+MAOS-7KQ2-X9PF-3M8T	7KQ2X9PF3M8T	anniversaire-leo	pbkdf2$1000$35631fa022f2ccedff0402358db8143e45893217ea351ee45a41a16b105aa29b
+maos 7kq2 x9pf 3m8t	7KQ2X9PF3M8T	anniversaire-leo	pbkdf2$1000$35631fa022f2ccedff0402358db8143e45893217ea351ee45a41a16b105aa29b
+7KQ2X9PF3M8T	7KQ2X9PF3M8T	anniversaire-leo	pbkdf2$1000$35631fa022f2ccedff0402358db8143e45893217ea351ee45a41a16b105aa29b
+MAOS-0000-1111-ZZZZ	00001111ZZZZ	tetris-pack	pbkdf2$1000$968805820d287f13deabe19aaaba13096a1d90534e96cce0aa3c2fe71eb81704
+maos-oooo-iiii-zzzz	00001111ZZZZ	tetris-pack	pbkdf2$1000$968805820d287f13deabe19aaaba13096a1d90534e96cce0aa3c2fe71eb81704
+MA0S-LLLL-0000-ABCD	11110000ABCD	a	pbkdf2$1000$d38918685cf8baba9fe3f66a8b0bdbec693090c54796dc8a7c3b798c0ad36c89
+MAOS-7KQ2-X9PF-3M8T	7KQ2X9PF3M8T	another-pack	pbkdf2$1000$615d469b780c76172e2a1b7cb48aafb85655cc761820a0c55f505f598050ce99
+MAOS-7KQ2-X9PF-3M8	-	x	-
+MAOS-7KQ2-X9PF-3M8U	-	x	-
+hello	-	x	-
+	-	x	-

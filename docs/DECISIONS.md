@@ -4,6 +4,25 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-12-02 — Packs and codes on the console
+
+**Decided** (shell 0.4.60, UI 0.9.79; step 2 of `docs/MPACK.md`): the
+console reads packs (`Packs.java`, `files/packs`): without a lock their
+packages are opened at once, locked ones wait unseen (or as a padlock under
+"À débloquer") until a code opens them. Bibliothèque › "Activer un code"
+(top right): typed, or "Scanner son QR code" (`ScanActivity` in its code
+mode); checked off the UI thread (PBKDF2), uses and expiry counted on the
+console (`files/unlocked.json`). The code rules live three times, held
+together by one file of test vectors (`server/tests/codes.tsv`): Python
+(`normalize_code`, `code_hash` in the server, its tests), Java (`Codes.java`,
+run by the CI through `tools/ci/CodesTest.java`) and, later, maOS Admin.
+`tools/make-pack.py` makes packs and prints the codes once; `tools/push.ps1`
+sends `.mpack` too.
+**Not yet:** references (a package named in a pack without being carried)
+are not fetched; the server's side (step 3).
+**Not tested on the console** (no device here): the CI compiles it; the UI
+was tried in a browser with a stand-in for the shell.
+
 ## 2026-12-02 — Packs and codes; one maOS Admin (proposed)
 
 **Proposed** (design in `docs/MPACK.md`, not built yet): games and apps can

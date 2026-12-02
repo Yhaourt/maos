@@ -46,6 +46,7 @@ final class AppPackages {
     /** Every packaged app, as JSON: [{...app.json, "files": ["icon.png", ...]}].
      *  Packages waiting are opened first. */
     static String list() {
+        Packs.unpackAll();                 // a pack's apps first
         unpackAll();
         JSONArray out = new JSONArray();
         File[] dirs = dir().listFiles();

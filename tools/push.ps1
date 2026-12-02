@@ -31,7 +31,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 $maos = '/sdcard/Android/data/com.maos.launcher/files'
-$folders = @{ roms = "$maos/roms"; art = "$maos/art"; apps = "$maos/apps" }
+$folders = @{ roms = "$maos/roms"; art = "$maos/art"; apps = "$maos/apps"; packs = "$maos/packs" }
 $valid = '^[a-z0-9-]+\.[a-z0-9]+$'
 
 if ($Rename) {
@@ -85,6 +85,7 @@ if ($LASTEXITCODE -ne 0) { throw 'No console over USB (adb devices)' }
 $copies = @(
   @{ local = 'packages'; remote = $folders.roms; filter = '*.mgame' },
   @{ local = 'packages'; remote = $folders.apps; filter = '*.mapp' },
+  @{ local = 'packages'; remote = $folders.packs; filter = '*.mpack' },        # packs (tools/make-pack.py, docs/MPACK.md)
   @{ local = 'roms'; remote = $folders.roms; filter = '*' },
   @{ local = 'art'; remote = $folders.art; filter = '*' }
 )

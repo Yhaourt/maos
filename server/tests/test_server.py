@@ -477,6 +477,81 @@ class WebPageTest(ServerCase):
         self.assertIn("Les consoles peuvent joindre le service", [r["fr"][0] for r in results])
 
 
+# ---------------------------------------------------------- Packs and codes ----
+
+def code_vectors():
+    with open(os.path.join(HERE, "codes.tsv"), encoding="utf-8") as f:
+        return [line.rstrip("\n").split("\t") for line in f if line.strip() and not line.startswith("#")]
+
+
+class CodesTest(unittest.TestCase):
+    def test_vectors(self):
+        rows = code_vectors()
+        self.assertGreaterEqual(len(rows), 8)
+        for typed, norm, pack, stored in rows:
+            self.assertEqual(m.normalize_code(typed) or "-", norm, typed)
+            if norm != "-":
+                self.assertEqual(m.code_hash(typed, pack, 1000), stored, typed)
+                self.assertTrue(m.code_matches(typed, pack, stored))
+                self.assertFalse(m.code_matches(typed, pack + "x", stored))      # another pack: another hash
+
+    def test_made_codes(self):
+        seen = set()
+        for _ in range(200):
+            c = m.make_code()
+            self.assertRegex(c, r"^MAOS-[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}$")
+            self.assertEqual(m.normalize_code(c), c.replace("MAOS-", "").replace("-", ""))
+            seen.add(c)
+        self.assertEqual(len(seen), 200)
+
+    def test_bad_hashes_never_match(self):
+        for stored in ("", "pbkdf2$1000$zz", "sha256$abc", "pbkdf2$1000$" + "0" * 64):
+            self.assertFalse(m.code_matches("MAOS-7KQ2-X9PF-3M8T", "p", stored))
+
+
+class MakePackTest(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.mkdtemp(prefix="maos-pack-")
+        spec2 = importlib.util.spec_from_file_location("make_pack", os.path.join(os.path.dirname(os.path.dirname(HERE)), "tools", "make-pack.py"))
+        self.mp = importlib.util.module_from_spec(spec2)
+        spec2.loader.exec_module(self.mp)
+        self.game = os.path.join(self.dir, "tetris.mgame")
+        with open(self.game, "wb") as f:
+            f.write(package())
+
+    def tearDown(self):
+        shutil.rmtree(self.dir, ignore_errors=True)
+
+    def test_locked_pack(self):
+        path, codes = self.mp.make_pack("cadeau", "Un cadeau", [self.game], ["game:zelda:" + "a" * 64],
+                                        codes=2, uses=3, expires="2027-01-31", show="locked", out_dir=self.dir)
+        self.assertEqual(len(codes), 2)
+        with zipfile.ZipFile(path) as z:
+            info = json.loads(z.read("pack.json"))
+            self.assertEqual(sorted(z.namelist()), ["pack.json", "tetris.mgame"])
+        self.assertEqual(info["items"], [{"file": "tetris.mgame"}, {"id": "zelda", "kind": "game", "sha256": "a" * 64}])
+        self.assertEqual((info["lock"]["expires"], info["lock"]["show"]), ("2027-01-31", "locked"))
+        for c, entry in zip(codes, info["lock"]["codes"], strict=True):
+            self.assertEqual(entry["uses"], 3)
+            self.assertTrue(m.code_matches(c, "cadeau", entry["hash"]))
+            with open(path, "rb") as f:
+                self.assertNotIn(m.normalize_code(c).encode(), f.read())    # never the code itself
+
+    def test_plain_bundle_and_refusals(self):
+        path, codes = self.mp.make_pack("jeux-gb", "Jeux Game Boy", [self.game], out_dir=self.dir)
+        with zipfile.ZipFile(path) as z:
+            self.assertNotIn("lock", json.loads(z.read("pack.json")))
+        self.assertEqual(codes, [])
+        bad = os.path.join(self.dir, "broken.mgame")
+        with open(bad, "wb") as f:
+            f.write(b"junk")
+        for kwargs in ({"pack_id": "Bad Id"}, {"files": [bad]}, {"files": []}, {"show": "maybe"}, {"expires": "demain"}):
+            args = dict(pack_id="p", name="P", files=[self.game], out_dir=self.dir)
+            args.update(kwargs)
+            with self.assertRaises(ValueError, msg=kwargs):
+                self.mp.make_pack(**args)
+
+
 # ---------------------------------------------------------------- Pairing ----
 
 class PairingTest(ServerCase):
