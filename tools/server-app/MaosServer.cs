@@ -1361,7 +1361,7 @@ namespace Maos
             Directory.CreateDirectory(dir);
             try
             {
-                var files = new[] { "maos-server.py", "install.sh" }.Select(n =>
+                var files = new[] { "maos-server.py", "install.sh", "admin.html" }.Select(n =>
                 {
                     var f = Path.Combine(dir, n);
                     File.WriteAllText(f, Resource(n).Replace("\r\n", "\n"), new UTF8Encoding(false));

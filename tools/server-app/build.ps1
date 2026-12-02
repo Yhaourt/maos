@@ -58,6 +58,7 @@ $w.Close()
   /r:System.Net.Http.dll /r:System.Web.Extensions.dll /r:System.IO.Compression.dll `
   "/resource:$root\server\maos-server.py,maos-server.py" `
   "/resource:$root\server\install.sh,install.sh" `
+  "/resource:$root\server\admin.html,admin.html" `
   "$here\MaosServer.cs"
 if ($LASTEXITCODE -ne 0) { throw 'Build failed.' }
 Write-Host "Built $exe"
