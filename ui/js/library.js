@@ -152,6 +152,87 @@
     render(true);
   }
 
+  // ---------------------------------------------------------- Activer un code ----
+  // A pack's code (docs/MPACK.md), typed or read by the camera (shell 0.4.60+):
+  // the shell checks it against the packs on the console (Packs.redeem) and
+  // answers with maosCodeEvent. The console never makes codes.
+
+  var codePage = $('code'), codeContent = $('code-content'), codeBusy = false;
+  var CODE_ERRORS = {
+    format: 'Ce n\'est pas un code maOS : il ressemble à MAOS-XXXX-XXXX-XXXX.',
+    unknown: 'Ce code n\'ouvre rien sur cette console.',
+    used: 'Ce code a déjà servi.',
+    expired: 'Ce code a expiré.'
+  };
+  function renderCode(result, bad) {
+    var locked = [];
+    try { locked = JSON.parse(bridge.listLockedPacks()); } catch (e) { /* none */ }
+    codeContent.innerHTML = '<div class="code-page">' +
+      '<label class="field-label" for="code-input">Le code de la carte ou du message reçu</label>' +
+      '<input class="text-field" id="code-input" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="MAOS-XXXX-XXXX-XXXX">' +
+      '<div class="code-actions"><button class="pill-btn" id="code-go"' + (codeBusy ? ' disabled' : '') + '>' + (codeBusy ? 'Vérification…' : 'Activer') + '</button>' +
+        (bridge.scanCode ? '<button class="pill-btn" id="code-scan"' + (codeBusy ? ' disabled' : '') + '>Scanner son QR code</button>' : '') + '</div>' +
+      (result ? '<p class="code-result' + (bad ? ' bad' : ' ok') + '">' + result + '</p>' : '') +
+      '<p class="code-hint">Un code débloque des jeux ou des applis pour toute la console.</p>' +
+      (locked.length ? '<h2 class="section-title">À débloquer</h2>' + locked.map(function (p) {
+        return '<div class="locked-pack">' + M.ICONS.lock + '<span>' + M.esc(p.name) + '</span></div>';
+      }).join('') : '') +
+      '</div>';
+  }
+  function activate(code) {
+    if (codeBusy) return;
+    codeBusy = true;
+    M.sfx.select();
+    M.haptic(10);
+    renderCode();
+    bridge.activateCode(window.maosKey, code);
+  }
+  window.maosCodeEvent = function (json) {
+    var e;
+    try { e = JSON.parse(json); } catch (err) { return; }
+    codeBusy = false;
+    if (e.state === 'unlocked') {
+      M.refreshCatalog();
+      M.renderShelf();
+      M.sfx.installed();
+      M.haptic(25);
+      M.showToast('<span><b>' + M.esc(e.name) + '</b> est débloqué</span>');
+      var more = e.pending && e.pending.length
+        ? ' ' + e.pending.length + ' à installer depuis le serveur, dans la Bibliothèque.' : '';
+      if (!codePage.hidden) renderCode('Débloqué : <b>' + M.esc(e.name) + '</b>.' + more, false);
+      render(true);
+    } else {
+      M.haptic(30);
+      if (!codePage.hidden) renderCode(CODE_ERRORS[e.error] || CODE_ERRORS.unknown, true);
+    }
+  };
+  M.isCodeOpen = function () { return !codePage.hidden; };
+  M.closeCode = function () { M.closePage(codePage); };
+  M.setupBackButton('code-back', M.closeCode);
+  var codeButton = $('library-code');
+  codeButton.hidden = !(bridge && bridge.activateCode);
+  codeButton.addEventListener('click', function () {
+    M.sfx.select();
+    M.haptic(10);
+    renderCode();
+    M.origin = codeButton;
+    M.openPage(codePage);
+  });
+  codeContent.addEventListener('click', function (e) {
+    if (e.target.closest('#code-go')) {
+      var v = $('code-input').value;
+      if (!v.trim()) { $('code-input').focus(); return; }
+      activate(v);
+    } else if (e.target.closest('#code-scan')) {
+      M.sfx.select();
+      M.haptic(10);
+      bridge.scanCode(window.maosKey);
+    }
+  });
+  codeContent.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && e.target.id === 'code-input' && e.target.value.trim()) activate(e.target.value);
+  });
+
   // --------------------------------------------------------------- Saves ----
 
   var SHORT_MONTHS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];

@@ -1015,6 +1015,51 @@ class AdminHandler(Handler):
                 os.remove(tmp)
 
 
+# ------------------------------------------------------- Packs and codes ----
+# A pack (.mpack, docs/MPACK.md) gives games and apps, maybe behind a code:
+# MAOS-XXXX-XXXX-XXXX, 12 symbols of Crockford's base32. Only a code's hash is
+# kept anywhere: PBKDF2-SHA256 of the normalised code, salt = the pack's id.
+# The same rules in Java (android/.../Codes.java) and in maOS Admin; the
+# test vectors in server/tests/codes.tsv hold them together.
+
+CODE_ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"    # no I, L, O, U
+CODE_ROUNDS = 100000
+PACK = re.compile(r"^([a-z0-9][a-z0-9-]{0,63})\.mpack$")
+
+
+def normalize_code(text):
+    """The code's 12 symbols, whatever the case, dashes and spaces, O read as
+    0 and I or L as 1 (with or without "MAOS-" in front); None if it is not one."""
+    s = re.sub(r"[^0-9A-Za-z]", "", str(text or "")).upper()
+    if len(s) == 16 and s[:4] in ("MAOS", "MA0S"):
+        s = s[4:]
+    s = s.replace("O", "0").replace("I", "1").replace("L", "1")
+    return s if len(s) == 12 and all(c in CODE_ALPHABET for c in s) else None
+
+
+def make_code():
+    """A new code, as people see it."""
+    s = "".join(secrets.choice(CODE_ALPHABET) for _ in range(12))
+    return "MAOS-%s-%s-%s" % (s[:4], s[4:8], s[8:])
+
+
+def code_hash(code, pack_id, rounds=CODE_ROUNDS):
+    norm = normalize_code(code)
+    if not norm:
+        raise ValueError("not a maOS code: %s" % code)
+    digest = hashlib.pbkdf2_hmac("sha256", norm.encode("ascii"), pack_id.encode("utf-8"), rounds, 32)
+    return "pbkdf2$%d$%s" % (rounds, digest.hex())
+
+
+def code_matches(code, pack_id, stored):
+    """True when this code is the one stored (a "pbkdf2$<rounds>$<hex>" hash)."""
+    m = re.match(r"^pbkdf2\$(\d{1,7})\$([0-9a-f]{64})$", str(stored or ""))
+    norm = normalize_code(code)
+    if not m or not norm:
+        return False
+    return hmac.compare_digest(code_hash(norm, pack_id, int(m.group(1))), stored)
+
+
 # -------------------------------------------------------------- Pairing ----
 # A console linked by its camera, without a cable (Paramètres › Serveur ›
 # "Relier avec un QR code"): the owner asks for a code (the web page's

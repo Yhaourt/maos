@@ -107,6 +107,23 @@ the console) and listed in the Bibliothèque under "Sur la console", where
 Désinstaller removes its folder. Without Wi-Fi, maOS says so instead of
 opening it.
 
+## Pack (.mpack): games and apps together, maybe behind a code
+
+A pack gives several packages at once, and can keep them hidden until a code
+is typed in the Bibliothèque (Activer un code), like a key on Steam. The
+format and the rules: `docs/MPACK.md`. Made, for now, by:
+
+```sh
+python3 tools/make-pack.py --id anniversaire-leo --name "Pour l'anniversaire de Léo" packages/tetris.mgame --codes 1
+```
+
+The codes are printed once (QR codes with `qrencode`); only their hashes go
+in the pack. Sent like the other packages (`tools/push.ps1`, or `adb push`
+to `.../files/packs/`). On the console (`Packs.java`, shell 0.4.60+): a pack
+without a lock is opened at once (its packages go to `files/roms` and
+`files/apps`); a locked one waits in `files/packs/<id>/` until a code opens
+it (`files/unlocked.json` keeps what was unlocked and each code's uses).
+
 ## From the family's server
 
 With a maOS server (`server/README.md`), packages can also be put on the

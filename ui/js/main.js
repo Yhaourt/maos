@@ -219,6 +219,7 @@
     if (!sleepEl.hidden) { sleepTap(); return; }   // counts as a tap on the lock screen
     if (M.isAppOpen()) { M.closeApp(); return; }
     if (M.isProfilesOpen()) { M.profilesBack(); return; }
+    if (M.isCodeOpen && M.isCodeOpen()) { M.closeCode(); return; }   // above the Bibliothèque
     if (M.isSavesOpen()) { M.closeSaves(); return; }      // above the Bibliothèque
     if (M.isLibraryOpen()) { M.libraryBack(); return; }
     if (M.isCastOpen()) { M.closeCast(); return; }

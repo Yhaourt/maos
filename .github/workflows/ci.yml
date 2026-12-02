@@ -84,3 +84,7 @@ jobs:
           key: android-libs-${{ hashFiles('tools/libs.sha256') }}
       - name: Compile and package (not signed)
         run: sh tools/ci-android.sh --apk
+      - name: The console's code rules against the server's test vectors
+        run: |
+          javac -d build-ci/codes android/src/com/maos/launcher/Codes.java tools/ci/CodesAccess.java tools/ci/CodesTest.java
+          java -cp build-ci/codes CodesTest server/tests/codes.tsv

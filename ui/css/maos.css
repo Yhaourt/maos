@@ -565,6 +565,17 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   padding: max(var(--m), env(safe-area-inset-top)) var(--m) var(--s2);
   border-bottom: 1px solid var(--line);   /* a hairline under every page bar */
 }
+.page-bar .bar-action { margin-left: auto; }    /* a page's own action, at the right of its bar */
+.code-page { max-width: 120vh; padding: var(--s4) var(--m); }
+.code-page .text-field { max-width: none; font-size: var(--fs-l); letter-spacing: 0.08em; text-transform: uppercase; }
+.code-page .code-actions { display: flex; gap: var(--s2); margin-top: var(--s3); }
+.code-page .code-hint { color: var(--text-2); font-size: var(--fs-s); margin: var(--s3) 0 0; }
+.code-page .code-result { margin: var(--s3) 0 0; font-size: var(--fs-m); }
+.code-page .code-result.bad { color: var(--danger-text); }
+.code-page .code-result.ok { color: var(--accent-text); }
+.code-page .section-title { margin-top: var(--s4); }
+.code-page .locked-pack { display: flex; align-items: center; gap: var(--s2); padding: var(--s2) 0; border-top: 1px solid var(--line); font-size: var(--fs-m); }
+.code-page .locked-pack svg { width: 3.6vh; height: 3.6vh; color: var(--text-3); }
 .page-bar h1 {
   margin: 0 0 0 var(--s3);
   font-size: var(--fs-l);
