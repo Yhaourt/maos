@@ -78,7 +78,7 @@ import zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import unquote
 
-VERSION = 9                        # the PC app offers an update when its copy is newer
+VERSION = 10                       # the PC app offers an update when its copy is newer
 DATA = os.environ.get("MAOS_DATA", "/var/lib/maos-server")
 MAX_SAVE = 32 * 1024 * 1024        # a save state is a few MB at most
 MAX_PROFILES = 256 * 1024
@@ -1060,6 +1060,68 @@ def code_matches(code, pack_id, stored):
     return hmac.compare_digest(code_hash(norm, pack_id, int(m.group(1))), stored)
 
 
+# ---------------------------------------------------------------- Update ----
+# The web page's "Mettre à jour": the service has no rights over its own
+# files, so it leaves update-request; maos-server-update.path (root, set up
+# by install.sh) runs "maos-server update --record", which leaves update.log
+# and update.json ({"at", "code"}). The newest version is read on GitHub
+# (where /etc/maos-server/source says), at most every 10 minutes.
+
+UPDATE_UNIT = "/etc/systemd/system/maos-server-update.path"
+latest_cache = {}                     # "at", "version"
+
+
+def update_source():
+    repo, ref = "maattisc/maos", "main"
+    try:
+        with open("/etc/maos-server/source", encoding="utf-8") as f:
+            for line in f:
+                k, _, v = line.strip().partition("=")
+                if k == "REPO" and re.match(r"^[\w.-]+/[\w.-]+$", v):
+                    repo = v
+                elif k == "REF" and re.match(r"^[\w./-]+$", v):
+                    ref = v
+    except OSError:
+        pass
+    return repo, ref
+
+
+def latest_version():
+    """The newest server version on GitHub, or None (no network)."""
+    if time.time() - latest_cache.get("at", 0) < 600:
+        return latest_cache.get("version")
+    repo, ref = update_source()
+    version = None
+    try:
+        req = urllib.request.Request("https://raw.githubusercontent.com/%s/%s/server/maos-server.py" % (repo, ref),
+                                     headers={"Range": "bytes=0-16383", "User-Agent": "maos-server/%d" % VERSION})
+        with urllib.request.urlopen(req, timeout=10) as r:
+            m = re.search(rb"^VERSION = (\d+)", r.read(16384), re.M)
+            version = int(m.group(1)) if m else None
+    except (urllib.error.URLError, OSError, ValueError):
+        pass
+    latest_cache.update(at=time.time(), version=version)
+    return version
+
+
+def update_state():
+    """What the page shows: this version, the newest, whether it can update, the last update."""
+    last = None
+    try:
+        with open(os.path.join(DATA, "update.json"), encoding="utf-8") as f:
+            last = json.load(f)
+        with open(os.path.join(DATA, "update.log"), encoding="utf-8", errors="replace") as f:
+            last["log"] = "".join(f.readlines()[-30:])
+    except (OSError, ValueError, TypeError):
+        pass
+    return {"version": VERSION, "latest": latest_version(), "possible": os.path.exists(UPDATE_UNIT),
+            "pending": os.path.exists(os.path.join(DATA, "update-request")), "last": last}
+
+
+def ask_update():
+    write_atomic(os.path.join(DATA, "update-request"), b"from the web page\n")
+
+
 # -------------------------------------------------------------- Pairing ----
 # A console linked by its camera, without a cable (Paramètres › Serveur ›
 # "Relier avec un QR code"): the owner asks for a code (the web page's
@@ -1482,6 +1544,13 @@ class PublicHandler(AdminHandler):
         if method == "POST" and p == ["api", "logout"]:
             revoke_session(me["id"])
             return self.reply(200, {"ok": True})
+        if p == ["api", "update"]:
+            if method == "GET":
+                return self.reply(200, update_state())
+            if not os.path.exists(UPDATE_UNIT):
+                return self.fail(409, "once on the server: sudo maos-server update (it sets this up)")
+            ask_update()
+            return self.reply(202, {"ok": True})
         if method == "GET" and p == ["api", "check"]:
             results = run_checks()
             return self.reply(200, {"results": results, "summary": check_summary(results)})
@@ -1800,6 +1869,12 @@ def run_checks():
             fr=("Version %s" % svc["version"] if svc["version"] == VERSION else
                 "Le service tourne en version %s, la %d est installée" % (svc["version"], VERSION),
                 "" if svc["version"] == VERSION else "Redémarrer : sudo systemctl restart maos-server"))
+
+    # A newer version on GitHub (said, not alarming: the page offers the button)
+    latest = latest_version()
+    if latest and latest > VERSION:
+        say("OK", "version %d available (sudo maos-server update)" % latest, key="update",
+            fr=("Mise à jour disponible : version %d (État › Mettre à jour)" % latest, ""))
 
     # HTTPS, as the consoles see it
     site = caddy_site()
@@ -2376,9 +2451,44 @@ async function showState() {
       '<div class="row"><span class="dot ' + x.level + '"></span><div class="main"><div class="t">' + esc(x.fr[0]) + '</div>' +
       (x.fr[1] && x.level !== "OK" ? '<div class="s">' + esc(x.fr[1]) + '</div>' : '') + '</div></div>').join("") + '</div>' +
     '<div style="margin-top:16px" class="btns"><button class="wide" id="again">Vérifier à nouveau</button></div>' +
-    '<p class="muted">Serveur version ' + me.version + ' · mise à jour : <code>sudo maos-server update</code></p>' + installHint());
+    '<h2>Serveur</h2><div class="card" id="update-card"><div class="row"><div class="main"><div class="t">Version ' + me.version + '</div><div class="s">…</div></div></div></div>' +
+    installHint());
   document.getElementById("again").onclick = showState;
+  showUpdate();
   bindInstall();
+}
+
+// The server's version, the newest on GitHub, and "Mettre à jour" (done by
+// the server itself; the page waits for it to come back on its new version).
+async function showUpdate(message) {
+  const card = document.getElementById("update-card");
+  if (!card) return;
+  let u;
+  try { u = await api("GET", "update"); } catch (e) { return; }
+  const newer = u.latest && u.latest > u.version;
+  const failed = u.last && u.last.code && !message;
+  card.innerHTML = '<div class="row"><div class="main"><div class="t">Version ' + u.version + (newer ? ' · la ' + u.latest + ' est disponible' : u.latest ? ' · à jour' : '') + '</div>' +
+    '<div class="s' + (failed ? ' bad' : '') + '">' + esc(message || (u.pending ? "Mise à jour demandée…" : failed ? "La dernière mise à jour a échoué (" + when(u.last.at) + ")" : u.last ? "Dernière mise à jour : " + when(u.last.at) : "")) + '</div></div>' +
+    (newer && u.possible && !u.pending ? '<button class="small primary" id="do-update">Mettre à jour</button>' : '') + '</div>' +
+    (newer && !u.possible ? '<div class="block"><p>Pour mettre à jour depuis cette page, une fois sur le serveur : <code>sudo maos-server update</code></p></div>' : '') +
+    (failed && u.last.log ? '<div class="block"><p><code style="white-space:pre-wrap">' + esc(u.last.log) + '</code></p></div>' : '');
+  const btn = document.getElementById("do-update");
+  if (btn) btn.onclick = async () => {
+    btn.disabled = true;
+    try { await api("POST", "update"); } catch (e) { toast(e.message, true); return showUpdate(); }
+    waitForUpdate(u.version, u.latest, Date.now());
+  };
+}
+
+async function waitForUpdate(from, to, started) {
+  const card = document.getElementById("update-card");
+  if (!card || tab !== "state") return;
+  let v = null;
+  try { v = (await api("GET", "me")).version; } catch (e) { /* restarting */ }
+  if (v && v >= to) { me.version = v; toast("Serveur mis à jour : version " + v); return showState(); }
+  if (Date.now() - started > 180000) return showUpdate("La mise à jour prend du temps : revenez dans un moment.");
+  card.querySelector(".s").textContent = "Mise à jour en cours… (la page revient toute seule)";
+  setTimeout(() => waitForUpdate(from, to, started), 3000);
 }
 
 async function showConsoles() {

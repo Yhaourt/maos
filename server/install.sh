@@ -27,7 +27,7 @@ command -v python3 >/dev/null && command -v curl >/dev/null && command -v qrenco
   apt-get update && apt-get install -y python3 curl qrencode || apt-get install -y python3 curl; }
 
 # Where the server comes from, kept for "maos-server update".
-install -d -m 700 "$CONF"
+install -d -m 755 "$CONF"                   # source is read by the service (its page's update); the token stays 600
 [ -f "$CONF/source" ] && . "$CONF/source"
 REPO="${MAOS_REPO:-${REPO:-maattisc/maos}}"
 REF="${MAOS_REF:-${REF:-main}}"
@@ -53,6 +53,7 @@ else
 fi
 grep -q '^VERSION = ' "$SRC" || { echo "$SRC is not the maOS server."; exit 1; }
 printf 'REPO=%s\nREF=%s\n' "$REPO" "$REF" > "$CONF/source"
+chmod 644 "$CONF/source"
 if [ -n "${MAOS_GITHUB_TOKEN:-}" ]; then
   ( umask 077; printf '%s\n' "$MAOS_GITHUB_TOKEN" > "$CONF/github-token" )
 fi
@@ -66,13 +67,24 @@ install -m 755 "$SRC" /opt/maos-server/maos-server.py
 # "maos-server <command>" runs as that user, on the same data. "logs" reads
 # the service's journal (journalctl's options pass through: -f, --since ...).
 # The files given to "library add" are read here (as root) and handed over,
-# so they can sit anywhere, a home folder too.
-cat > /usr/local/bin/maos-server <<'EOF'
+# so they can sit anywhere, a home folder too. Written beside, then moved:
+# "maos-server update" runs this very script, which must not change under it.
+cat > /usr/local/bin/maos-server.new <<'EOF'
 #!/bin/sh
 [ "$(id -u)" = 0 ] || exec sudo "$0" "$@"
 run() { sudo -u maos-server MAOS_DATA=/var/lib/maos-server python3 /opt/maos-server/maos-server.py "$@"; }
 # "update": the latest server from GitHub (as /etc/maos-server/source says),
 # installed by its own install.sh, then checked. --force: even if not newer.
+if [ "${1:-}" = update ] && [ "${2:-}" = --record ]; then
+  # Asked from the web page (maos-server-update.service): the output and the
+  # result kept where the page reads them.
+  rm -f /var/lib/maos-server/update-request
+  "$0" update > /var/lib/maos-server/update.log 2>&1
+  code=$?
+  printf '{"at": "%s", "code": %d}\n' "$(date -Iseconds)" "$code" > /var/lib/maos-server/update.json
+  chmod 644 /var/lib/maos-server/update.log /var/lib/maos-server/update.json
+  exit $code
+fi
 if [ "${1:-}" = update ]; then
   . /etc/maos-server/source
   token="$(cat /etc/maos-server/github-token 2>/dev/null || true)"
@@ -122,7 +134,8 @@ if [ "${1:-}" = library ] && [ "${2:-}" = add ] && [ -n "${3:-}" ] && [ "$3" != 
 fi
 exec sudo -u maos-server MAOS_DATA=/var/lib/maos-server python3 /opt/maos-server/maos-server.py "$@"
 EOF
-chmod 755 /usr/local/bin/maos-server
+chmod 755 /usr/local/bin/maos-server.new
+mv -f /usr/local/bin/maos-server.new /usr/local/bin/maos-server
 
 cat > /etc/systemd/system/maos-server.service <<'EOF'
 [Unit]
@@ -174,10 +187,31 @@ RandomizedDelaySec=5min
 [Install]
 WantedBy=timers.target
 EOF
+# The web page's "Mettre à jour": the service (no rights) leaves a request
+# file, this unit (root) runs "maos-server update" and leaves its result.
+cat > /etc/systemd/system/maos-server-update.service <<'EOF'
+[Unit]
+Description=maOS server update, asked from its web page
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/maos-server update --record
+EOF
+cat > /etc/systemd/system/maos-server-update.path <<'EOF'
+[Unit]
+Description=maOS server update requests from its web page
+
+[Path]
+PathExists=/var/lib/maos-server/update-request
+
+[Install]
+WantedBy=multi-user.target
+EOF
 systemctl daemon-reload
 systemctl enable maos-server >/dev/null 2>&1
 systemctl restart maos-server
 systemctl enable --now maos-server-check.timer >/dev/null 2>&1 || true
+systemctl enable --now maos-server-update.path >/dev/null 2>&1 || true
 echo "maOS server running on 127.0.0.1:8787 (maos-server status, maos-server check)."
 
 # The first time (no web page yet), the sign-in link for a phone, as a QR

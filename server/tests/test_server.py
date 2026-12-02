@@ -100,6 +100,9 @@ class ServerCase(unittest.TestCase):
         m.DATA = self.data
         for cache in (m.library_cache, m.web_failures, m.seen_written, m.session_written):
             cache.clear()
+        m.latest_cache.clear()
+        m.latest_cache.update(at=time.time() + 3600, version=None)       # never GitHub from the tests
+        m.UPDATE_UNIT = os.path.join(self.data, "no-such-unit")
         m.Handler.log_message = lambda *a: None
         self.public = ThreadingHTTPServer(("127.0.0.1", 0), m.PublicHandler)
         self.admin = ThreadingHTTPServer(("127.0.0.1", 0), m.AdminHandler)
@@ -550,6 +553,41 @@ class MakePackTest(unittest.TestCase):
             args.update(kwargs)
             with self.assertRaises(ValueError, msg=kwargs):
                 self.mp.make_pack(**args)
+
+
+# ----------------------------------------------------------------- Update ----
+
+class UpdateTest(ServerCase):
+    def test_state_and_request(self):
+        c = self.sign_in()
+        m.latest_cache.update(version=m.VERSION + 1)
+        u = json.loads(self.web("GET", "update", cookie=c, change=False)[2])
+        self.assertEqual((u["version"], u["latest"], u["possible"], u["pending"]), (m.VERSION, m.VERSION + 1, False, False))
+        self.assertEqual(self.web("POST", "update", cookie=c)[0], 409)          # not set up: says how
+        m.UPDATE_UNIT = os.path.join(self.data, "unit")
+        open(m.UPDATE_UNIT, "w").close()
+        self.assertEqual(self.web("POST", "update", cookie=c, change=False)[0], 403)   # the header, as any change
+        self.assertEqual(self.web("POST", "update", cookie=c)[0], 202)
+        self.assertTrue(os.path.exists(os.path.join(self.data, "update-request")))
+        self.assertTrue(json.loads(self.web("GET", "update", cookie=c, change=False)[2])["pending"])
+
+    def test_last_update_and_its_log(self):
+        with open(os.path.join(self.data, "update.json"), "w") as f:
+            json.dump({"at": "2026-12-02T10:00:00+00:00", "code": 1}, f)
+        with open(os.path.join(self.data, "update.log"), "w") as f:
+            f.write("".join("line %d\n" % i for i in range(50)))
+        last = m.update_state()["last"]
+        self.assertEqual(last["code"], 1)
+        self.assertTrue(last["log"].startswith("line 20") and last["log"].endswith("line 49\n"))
+
+    def test_check_says_a_newer_version(self):
+        m.latest_cache.update(version=m.VERSION + 2)
+        r = [x for x in m.run_checks() if x["key"] == "update"]
+        self.assertEqual(r[0]["level"], "OK")
+        self.assertIn(str(m.VERSION + 2), r[0]["fr"][0])
+
+    def test_source_file(self):
+        self.assertEqual(m.update_source(), m.update_source())               # defaults or the real file, never an error
 
 
 # ---------------------------------------------------------------- Pairing ----
