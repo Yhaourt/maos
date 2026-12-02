@@ -199,7 +199,7 @@ function showLogin(message) {
     '<p>puis scanner le QR code affiché.</p></div>';
 }
 
-async function showState() {
+async function showState(fresh) {
   wait();
   const head = '<div class="card big"><div class="ring wait">…</div><div><div class="t">Vérification…</div></div></div>';
   shell(head);
@@ -220,19 +220,19 @@ async function showState() {
     '<div style="margin-top:16px" class="btns"><button class="wide" id="again">Vérifier à nouveau</button><button class="wide" id="all">Toutes les vérifications</button></div>' +
     '<div class="card" id="all-checks" style="margin-top:12px" hidden>' + sorted.map(line).join("") + '</div>' +
     installHint());
-  document.getElementById("again").onclick = showState;
+  document.getElementById("again").onclick = () => showState(true);
   document.getElementById("all").onclick = () => { document.getElementById("all-checks").hidden ^= true; };
-  showUpdate();
+  showUpdate(undefined, fresh === true);
   bindInstall();
 }
 
 // The server's version, the newest on GitHub, and "Mettre à jour" (done by
 // the server itself; the page waits for it to come back on its new version).
-async function showUpdate(message) {
+async function showUpdate(message, fresh) {
   const card = document.getElementById("update-card");
   if (!card) return;
   let u;
-  try { u = await api("GET", "update"); } catch (e) { return; }
+  try { u = await api("GET", "update" + (fresh ? "?fresh=1" : "")); } catch (e) { return; }
   const newer = u.latest && u.latest > u.version;
   const failed = u.last && u.last.code && !message;
   card.innerHTML = '<div class="row"><div class="main"><div class="t">Version ' + u.version + (newer ? ' · version ' + u.latest + ' disponible' : u.latest ? ' · à jour' : '') + '</div>' +
