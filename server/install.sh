@@ -57,7 +57,7 @@ fi
 SRC="$SRCDIR/maos-server.py"
 PAGE="$SRCDIR/admin.html"
 grep -q '^VERSION = ' "$SRC" 2>/dev/null || { echo "$SRC is not the maOS server."; exit 1; }
-grep -q 'maOS Serveur' "$PAGE" 2>/dev/null || { echo "$PAGE is not maOS's web page."; exit 1; }
+grep -q 'maOS Admin' "$PAGE" 2>/dev/null || { echo "$PAGE is not maOS's web page."; exit 1; }
 [ -f "$SRCDIR/admin/js/codes.js" ] || { echo "$SRCDIR/admin is not maOS Admin's scripts."; exit 1; }
 printf 'REPO=%s\nREF=%s\n' "$REPO" "$REF" > "$CONF/source"
 chmod 644 "$CONF/source"

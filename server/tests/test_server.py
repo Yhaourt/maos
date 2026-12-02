@@ -381,7 +381,7 @@ class WebPageTest(ServerCase):
         status, headers, body = call("GET", self.pub + "/admin/")
         self.assertEqual(status, 200)
         self.assertIn("default-src 'self'", headers["Content-Security-Policy"])
-        self.assertIn(b"maOS Serveur", body)
+        self.assertIn(b"maOS Admin", body)
         self.assertEqual(call("GET", self.pub + "/admin")[0], 200)            # redirected to /admin/
         self.assertEqual(json.loads(call("GET", self.pub + "/admin/manifest.json")[2])["start_url"], "/admin/")
         self.assertEqual(call("GET", self.pub + "/admin/icon-192.png")[2][:4], b"\x89PNG")

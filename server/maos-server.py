@@ -83,7 +83,7 @@ import zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import unquote
 
-VERSION = 15                       # maos-server update and the web page compare it with GitHub's
+VERSION = 16                       # maos-server update and the web page compare it with GitHub's
 DATA = os.environ.get("MAOS_DATA", "/var/lib/maos-server")
 MAX_SAVE = 32 * 1024 * 1024        # a save state is a few MB at most
 MAX_PROFILES = 256 * 1024
@@ -1507,9 +1507,9 @@ def qr_svg(text):
 
 
 PAIR_PAGE = """<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>maOS Serveur</title><body style="font-family:system-ui,sans-serif;background:#f4f5f8;color:#1d2028;text-align:center;padding:15vh 24px">
+<title>maOS Admin</title><body style="font-family:system-ui,sans-serif;background:#f4f5f8;color:#1d2028;text-align:center;padding:15vh 24px">
 <h1 style="font-size:24px">Ce code est pour une console maOS</h1>
-<p style="color:#6b7080;max-width:420px;margin:0 auto">Sur la console : Paramètres › Serveur › Relier avec un QR code, puis montrez-lui ce code.</p></body>"""
+<p style="color:#6b7080;max-width:420px;margin:0 auto">Sur la console, profil admin : Paramètres › Serveur › Scanner.</p></body>"""
 
 
 # ------------------------------------------------------------ Web admin ----
@@ -1672,7 +1672,7 @@ def web_icon(name):
 
 
 WEB_MANIFEST = {
-    "name": "maOS Serveur", "short_name": "maOS", "start_url": "/admin/", "scope": "/admin/",
+    "name": "maOS Admin", "short_name": "maOS", "start_url": "/admin/", "scope": "/admin/",
     "display": "standalone", "background_color": "#f4f5f8", "theme_color": "#f4f5f8",
     "icons": [{"src": "/admin/icon-192.png", "sizes": "192x192", "type": "image/png"},
               {"src": "/admin/icon-512.png", "sizes": "512x512", "type": "image/png"},
@@ -2161,7 +2161,8 @@ def run_checks():
         if stale:
             say("WARN", "%d unfinished upload(s) left (%s)" % (len(stale), size_label(sum(map(os.path.getsize, stale)))),
                 "safe to delete: " + ", ".join(stale[:3]) + (" ..." if len(stale) > 3 else ""), key="uploads",
-                fr=("%d envoi(s) interrompu(s) laissé(s) sur le disque" % len(stale), "Sans danger à effacer (voir maos-server check)"))
+                fr=("%d envoi%s interrompu%s sur le disque" % (len(stale), "s" if len(stale) > 1 else "", "s" if len(stale) > 1 else ""),
+                    "Sans danger à effacer (détails : sudo maos-server check)"))
 
     # Service
     svc = service_state()
@@ -2176,7 +2177,7 @@ def run_checks():
     if svc["version"] is None:
         say("FAIL", "owner's port 127.0.0.1:%d does not answer" % svc["ports"]["admin_port"],
             "scripts through SSH use it (serve --admin-port)",
-            fr=("Le service ne répond pas à l'app PC", "sudo systemctl restart maos-server"))
+            fr=("Le port d'administration (8788) ne répond pas", "sudo systemctl restart maos-server"))
     else:
         say("OK" if svc["version"] == VERSION else "WARN", "running version %s, installed %d" % (svc["version"], VERSION),
             "" if svc["version"] == VERSION else "sudo systemctl restart maos-server", key="version",
@@ -2188,7 +2189,7 @@ def run_checks():
     latest = latest_version()
     if latest and latest > VERSION:
         say("OK", "version %d available (sudo maos-server update)" % latest, key="update",
-            fr=("Mise à jour disponible : version %d (État › Mettre à jour)" % latest, ""))
+            fr=("Version %d disponible" % latest, ""))
 
     # HTTPS, as the consoles see it
     site = caddy_site()
@@ -2196,7 +2197,7 @@ def run_checks():
         say("WARN" if os.path.exists("/etc/caddy/Caddyfile") else "OK",
             "no Caddy site sends to port %d" % svc["ports"]["port"],
             "fine if another web server gives it HTTPS",
-            fr=("Adresse HTTPS non vérifiée (pas de site Caddy vers le service)", "Normal si un autre serveur web s'en charge"))
+            fr=("L'adresse https du serveur n'a pas pu être vérifiée", "Normal si un autre serveur web que Caddy s'en charge"))
     else:
         url = (site if "://" in site else "https://" + site).rstrip("/") + "/v1/hello"
         code, err = probe(url, timeout=8)
@@ -2228,10 +2229,10 @@ def run_checks():
                     % (c["name"], (time.time() - iso_time(c["seen"], time.time())) // 86400),
                     "Éteinte, ou elle n'arrive plus au serveur (son Wi-Fi, Paramètres › Serveur)"))
     items, broken = library_report()
-    say("OK", "library: %d package(s)" % len(items), fr=("Bibliothèque : %d jeu(x) et app(s)" % len(items), ""))
+    say("OK", "library: %d package(s)" % len(items), fr=("Bibliothèque : %d jeu%s ou appli%s" % (len(items), "x" if len(items) > 1 else "", "s" if len(items) > 1 else ""), ""))
     for b in broken:
         say("WARN", "library/%s is left out: %s" % (b["file"], b["error"]),
-            fr=("Fichier %s ignoré (pas un paquet maOS valide)" % b["file"], b["error"]))
+            fr=("Le fichier %s n'est pas un paquet maOS valide" % b["file"], "Retirez-le, ou remplacez-le (onglet Jeux)"))
 
     return results
 
@@ -2644,8 +2645,8 @@ def main():
 # ------------------------------------------------------------ Web pages ----
 
 WEB_OFF = """<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>maOS Serveur</title><body style="font-family:system-ui,sans-serif;background:#f4f5f8;color:#1d2028;text-align:center;padding:15vh 24px">
-<h1 style="font-size:24px">maOS Serveur</h1><p style="color:#6b7080">La page web est coupée. Sur le serveur :</p>
+<title>maOS Admin</title><body style="font-family:system-ui,sans-serif;background:#f4f5f8;color:#1d2028;text-align:center;padding:15vh 24px">
+<h1 style="font-size:24px">maOS Admin</h1><p style="color:#6b7080">La page web est coupée. Sur le serveur :</p>
 <p><code>sudo maos-server admin-link</code></p></body>"""
 
 def web_page():
@@ -2660,8 +2661,8 @@ def web_page():
 
 
 WEB_MISSING = """<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>maOS Serveur</title><body style="font-family:system-ui,sans-serif;background:#f4f5f8;color:#1d2028;text-align:center;padding:15vh 24px">
-<h1 style="font-size:24px">maOS Serveur</h1><p style="color:#6b7080">La page d'admin manque. Sur le serveur :</p>
+<title>maOS Admin</title><body style="font-family:system-ui,sans-serif;background:#f4f5f8;color:#1d2028;text-align:center;padding:15vh 24px">
+<h1 style="font-size:24px">maOS Admin</h1><p style="color:#6b7080">La page d'admin manque. Sur le serveur :</p>
 <p><code>sudo maos-server update --force</code></p></body>"""
 
 
