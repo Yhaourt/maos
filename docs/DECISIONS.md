@@ -4,6 +4,19 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-12-02 — maOS Admin, step 4a: the page is a file
+
+**Decided** (server version 12): the owner's web page leaves
+`maos-server.py` (where it was a string) for `server/admin.html`, served from
+beside the server (`/opt/maos-server/admin.html`, read at each call) and
+installed by `install.sh`, which fetches it when it is not beside it (an
+older `maos-server update` brings only two files). `update` brings three.
+Nothing changes for the owner. It is the ground for maOS Admin (step 4 of
+`docs/MPACK.md`): the same page published on GitHub Pages too, reaching a
+console by cable. Next: 4b (codes and packs made in the browser), 4c (the
+cable road: the installer's work moves in), 4d (the old installer points
+there; the Windows app goes).
+
 ## 2026-12-02 — Packs and codes on the server
 
 **Decided** (server version 11, shell 0.4.61, UI 0.9.80; step 3 of

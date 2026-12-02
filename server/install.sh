@@ -52,6 +52,18 @@ else
   SRC="$TMP/maos-server.py"
 fi
 grep -q '^VERSION = ' "$SRC" || { echo "$SRC is not the maOS server."; exit 1; }
+# Its web page (admin.html, maOS Admin): beside it, or fetched (an older
+# "maos-server update" brings only maos-server.py and install.sh).
+PAGE="$(dirname "$SRC")/admin.html"
+if [ ! -f "$PAGE" ]; then
+  [ -n "${TMP:-}" ] || { TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT; }
+  PAGE="$TMP/admin.html"
+  TOKEN="${TOKEN:-${MAOS_GITHUB_TOKEN:-$(cat "$CONF/github-token" 2>/dev/null || true)}}"
+  curl -fsSL ${TOKEN:+-H "Authorization: Bearer $TOKEN"} -H "Accept: application/vnd.github.raw" \
+    -o "$PAGE" "https://api.github.com/repos/$REPO/contents/server/admin.html?ref=$REF" ||
+    { echo "Cannot download the web page (admin.html) from github.com/$REPO ($REF)."; exit 1; }
+fi
+grep -q 'maOS Serveur' "$PAGE" || { echo "$PAGE is not maOS's web page."; exit 1; }
 printf 'REPO=%s\nREF=%s\n' "$REPO" "$REF" > "$CONF/source"
 chmod 644 "$CONF/source"
 if [ -n "${MAOS_GITHUB_TOKEN:-}" ]; then
@@ -63,6 +75,7 @@ id maos-server >/dev/null 2>&1 || useradd --system --home /var/lib/maos-server -
 install -d -o maos-server -g maos-server -m 700 /var/lib/maos-server
 install -d -m 755 /opt/maos-server
 install -m 755 "$SRC" /opt/maos-server/maos-server.py
+install -m 644 "$PAGE" /opt/maos-server/admin.html
 
 # "maos-server <command>" runs as that user, on the same data. "logs" reads
 # the service's journal (journalctl's options pass through: -f, --since ...).
@@ -90,7 +103,7 @@ if [ "${1:-}" = update ]; then
   token="$(cat /etc/maos-server/github-token 2>/dev/null || true)"
   tmp="$(mktemp -d)"
   trap 'rm -rf "$tmp"' EXIT
-  for f in install.sh maos-server.py; do
+  for f in install.sh maos-server.py admin.html; do
     curl -fsSL ${token:+-H "Authorization: Bearer $token"} -H "Accept: application/vnd.github.raw" \
       -o "$tmp/$f" "https://api.github.com/repos/$REPO/contents/server/$f?ref=$REF" || {
       echo "Cannot download $f from github.com/$REPO ($REF)."

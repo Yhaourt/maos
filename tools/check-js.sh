@@ -15,12 +15,10 @@ for f in ui/js/*.js; do check "$f" "$f"; done
 for f in installer/*.js; do cp "$f" "$tmp/m.mjs"; check "$tmp/m.mjs" "$f"; done
 # Inline <script> blocks: each one as its own file (type="module" ones as modules).
 python3 - "$tmp" <<'PY'
-import importlib.util, os, re, sys
+import os, re, sys
 tmp = sys.argv[1]
-spec = importlib.util.spec_from_file_location("s", "server/maos-server.py")
-m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
-pages = {"server/maos-server.py (WEB_PAGE)": m.WEB_PAGE}
-for p in ("site/index.html", "ui/index.html", "installer/index.html", "installer/qr.html"):
+pages = {}
+for p in ("server/admin.html", "site/index.html", "ui/index.html", "installer/index.html", "installer/qr.html"):
     if os.path.exists(p):
         pages[p] = open(p, encoding="utf-8").read()
 n = 0
