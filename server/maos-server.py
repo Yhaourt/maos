@@ -83,7 +83,7 @@ import zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import unquote
 
-VERSION = 16                       # maos-server update and the web page compare it with GitHub's
+VERSION = 17                       # maos-server update and the web page compare it with GitHub's
 DATA = os.environ.get("MAOS_DATA", "/var/lib/maos-server")
 MAX_SAVE = 32 * 1024 * 1024        # a save state is a few MB at most
 MAX_PROFILES = 256 * 1024
@@ -1882,7 +1882,7 @@ class PublicHandler(AdminHandler):
                 url = "https://ntfy.sh/maos-" + secrets.token_hex(8)
                 write_atomic(notify_file(), json.dumps({"url": url}).encode("utf-8"))
                 os.chmod(notify_file(), 0o600)
-                send_alert("alertes activées", "Vous serez prévenu quand le serveur a un problème, et quand il est réglé.")
+                send_alert("alertes activées", "Une alerte arrivera ici quand le serveur a un problème, et quand il est réglé.")
                 return self.reply(200, {"url": url})
             if action == "test":
                 err = send_alert("test", "Les alertes fonctionnent.")
@@ -2232,7 +2232,7 @@ def run_checks():
     say("OK", "library: %d package(s)" % len(items), fr=("Bibliothèque : %d jeu%s ou appli%s" % (len(items), "x" if len(items) > 1 else "", "s" if len(items) > 1 else ""), ""))
     for b in broken:
         say("WARN", "library/%s is left out: %s" % (b["file"], b["error"]),
-            fr=("Le fichier %s n'est pas un paquet maOS valide" % b["file"], "Retirez-le, ou remplacez-le (onglet Jeux)"))
+            fr=("Le fichier %s n'est pas un paquet maOS valide" % b["file"], "Le retirer, ou le remplacer (onglet Jeux)"))
 
     return results
 
@@ -2348,7 +2348,7 @@ def cmd_notify(args):
     elif re.match(r"^https?://\S+$", args.what):
         write_atomic(notify_file(), json.dumps({"url": args.what}).encode("utf-8"))
         os.chmod(notify_file(), 0o600)
-        err = send_alert("alertes activées", "Vous serez prévenu quand le serveur a un problème, et quand il est réglé.")
+        err = send_alert("alertes activées", "Une alerte arrivera ici quand le serveur a un problème, et quand il est réglé.")
         print("Saved. %s" % ("Test sent." if not err else "But the test was not sent: %s" % err))
     else:
         sys.exit("An http(s) address (https://ntfy.sh/<a topic of your own>), test or off.")

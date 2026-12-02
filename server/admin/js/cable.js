@@ -25,7 +25,7 @@ let app, adb = null, phone = null, busy = false;
 
 // For the tests (tools/ci): a stand-in for the phone, set before start().
 const connect = () => (window.maosFakeAdb ? Promise.resolve(window.maosFakeAdb) : AdbDevice.request(() => {}, () => {
-  status('Sur le téléphone, touchez « Autoriser ».');
+  status('Sur le téléphone : toucher « Autoriser ».');
 }));
 
 function status(text, bad) {
@@ -64,12 +64,12 @@ function render() {
   const head = '<header><svg viewBox="0 0 40 40"><circle cx="20" cy="8" r="6" fill="#36b9e8"/><circle cx="8" cy="20" r="6" fill="#1d2028"/><circle cx="32" cy="20" r="6" fill="#1d2028"/><circle cx="20" cy="32" r="6" fill="#1d2028"/></svg>' +
     '<h1>maOS Admin</h1><span class="host">par câble</span></header>';
   if (!navigator.usb && !window.maosFakeAdb) {
-    app.innerHTML = head + '<div class="card block"><p>Ouvrez cette page dans <b>Chrome</b> ou <b>Edge</b>, sur un ordinateur.</p>' +
-      '<p>Un serveur maOS a sa propre page : <code>https://&lt;votre serveur&gt;/admin/</code>.</p></div>';
+    app.innerHTML = head + '<div class="card block"><p>Cette page s\'ouvre dans <b>Chrome</b> ou <b>Edge</b>, sur un ordinateur.</p>' +
+      '<p>Un serveur maOS a sa propre page : <code>https://&lt;serveur&gt;/admin/</code>.</p></div>';
     return;
   }
   if (!adb) {
-    app.innerHTML = head + '<div class="card block"><p>Branchez le téléphone à cet ordinateur avec un câble USB.</p>' +
+    app.innerHTML = head + '<div class="card block"><p>Brancher le téléphone à cet ordinateur avec un câble USB.</p>' +
       '<button class="primary wide" id="plug">Connecter</button><p id="cable-status" style="margin-top:12px"></p></div>' +
       '<h2>Activer le débogage USB</h2><div class="card block"><div class="btns" id="brands">' +
       [['xiaomi', 'Xiaomi, Redmi, Poco'], ['samsung', 'Samsung'], ['other', 'Autre']].map(([b, l]) => '<button class="small" data-brand="' + b + '">' + l + '</button>').join('') +
@@ -149,7 +149,7 @@ const env = (more) => Object.assign({ sh, push: (blob, path) => adb.push(blob, p
 // Steps one after the other, each ticked; a failure says why, and "Reprendre" goes on from there.
 async function runSteps(title, steps, doneText, from = 0) {
   if (!from) {
-    app.innerHTML = '<h2>' + esc(title) + '</h2><div class="card block"><p>Laissez le téléphone branché.</p>' +
+    app.innerHTML = '<h2>' + esc(title) + '</h2><div class="card block"><p>Garder le téléphone branché.</p>' +
       '<p id="ask" style="color:var(--accent-text);font-weight:600" hidden></p><ol id="steps"></ol><p id="result"></p>' +
       '<div class="btns"><button id="resume" hidden>Reprendre</button><button id="back-console" hidden>Revenir à la console</button></div></div>';
   }
@@ -192,7 +192,7 @@ function showRemove() {
   document.getElementById('go-remove').onclick = () => {
     if (!confirm('Retirer maOS de ce téléphone ?')) return;
     runSteps('Retrait de maOS', removeSteps(env({}), document.getElementById('keep').checked),
-      'C\'est fait : vous pouvez débrancher le téléphone.');
+      'C\'est fait : le téléphone peut être débranché.');
   };
 }
 
@@ -208,14 +208,14 @@ async function plug() {
     render();
   } catch (e) {
     adb = null;
-    status(/No device selected/.test(String(e)) ? '' : 'Le téléphone ne répond pas : vérifiez le câble et le débogage USB.', true);
+    status(/No device selected/.test(String(e)) ? '' : 'Le téléphone ne répond pas : vérifier le câble et le débogage USB.', true);
   } finally {
     busy = false;
   }
 }
 
 async function refresh() {
-  try { phone = await readPhone(); render(); } catch (e) { adb = null; render(); status('Le téléphone ne répond plus : rebranchez-le.', true); }
+  try { phone = await readPhone(); render(); } catch (e) { adb = null; render(); status('Le téléphone ne répond plus : le rebrancher.', true); }
 }
 
 // Files go where maOS opens them: packages to roms/ or apps/, packs to packs/, game files to roms/.
@@ -274,8 +274,8 @@ function showPackForm() {
   document.getElementById('pk-go').onclick = async () => {
     const name = document.getElementById('pk-name').value.trim();
     const picked = [...document.getElementById('pk-files').files];
-    if (!slug(name)) return toast('Donnez un nom au pack.', true);
-    if (!picked.length) return toast('Choisissez au moins un jeu.', true);
+    if (!slug(name)) return toast('Il manque le nom du pack.', true);
+    if (!picked.length) return toast('Au moins un jeu à choisir.', true);
     const btn = document.getElementById('pk-go');
     btn.disabled = true; btn.textContent = 'Création…';
     try {
@@ -295,7 +295,7 @@ function showPackForm() {
 function showPackMade(id, name, made) {
   const blob = new Blob([made.bytes], { type: 'application/zip' });
   app.innerHTML = '<h2>« ' + esc(name) + ' »</h2>' +
-    (made.codes.length ? '<div class="card block"><p><b>Notez ces codes maintenant</b> : ils ne s\'afficheront plus.</p></div>' +
+    (made.codes.length ? '<div class="card block"><p><b>Codes affichés une seule fois</b> : les noter maintenant.</p></div>' +
       '<div class="codes" style="margin-top:12px">' + made.codes.map((c) => '<div class="code-card"><div class="code">' + esc(c) + '</div><div class="for">' + esc(name) + '</div></div>').join('') + '</div>'
       : '<div class="card block"><p>Sans code : ses jeux s\'installent dès qu\'il arrive sur la console.</p></div>') +
     '<div class="btns" style="margin-top:16px">' + (adb && phone && phone.maos ? '<button class="primary" id="pk-send">Envoyer sur la console</button>' : '') +
@@ -312,10 +312,10 @@ function showPackMade(id, name, made) {
       await adb.push(blob, `${FILES}/packs/${id}.mpack`);
       await sh(`am start -n ${PKG}/.MainActivity --ez maos_reload true`);
       toast('Pack envoyé sur la console.');
-    } catch (e) { toast('L\'envoi a échoué : rebranchez le téléphone.', true); }
+    } catch (e) { toast('L\'envoi a échoué : rebrancher le téléphone.', true); }
   });
   on('pk-done', () => {
-    if (made.codes.length && !confirm('Les codes sont notés ? Ils ne s\'afficheront plus.')) return;
+    if (made.codes.length && !confirm('Codes notés ? Ils ne s\'afficheront plus.')) return;
     URL.revokeObjectURL(url);
     refresh();
   });

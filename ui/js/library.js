@@ -163,8 +163,8 @@
     unknown: 'Ce code n\'ouvre rien sur cette console.',
     used: 'Ce code a déjà servi.',
     expired: 'Ce code a expiré.',
-    wait: 'Trop d\'essais : réessaie dans 10 minutes.',
-    network: 'Impossible de joindre le serveur : réessaie plus tard.'
+    wait: 'Trop d\'essais : réessayer dans 10 minutes.',
+    network: 'Impossible de joindre le serveur : réessayer plus tard.'
   };
   function renderCode(result, bad) {
     var locked = [];

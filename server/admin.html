@@ -130,10 +130,10 @@ const slug = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase
 
 // The server words its refusals for its terminal, in English: said here in French.
 const ERRORS = [
-  [/^not signed in|^Déconnecté/, "Vous n'êtes plus connecté."],
+  [/^not signed in|^Déconnecté/, "Session terminée : se reconnecter."],
   [/exists already/, "Ce nom est déjà pris."],
-  [/at least one game/, "Choisissez au moins un jeu."],
-  [/needs a name/, "Donnez un nom."],
+  [/at least one game/, "Au moins un jeu à choisir."],
+  [/needs a name/, "Il manque un nom."],
   [/^not in the library/, "Ce jeu n'est plus sur le serveur."],
   [/codes, used/, "De 1 à 100 codes, de 1 à 1000 utilisations chacun."],
   [/console name|pack's id/, "Un nom avec des lettres ou des chiffres."],
@@ -195,8 +195,8 @@ function render() {
 function showLogin(message) {
   app.innerHTML = '<div class="login">' + LOGO + '<h1>maOS Admin</h1>' +
     (message ? '<p style="color:var(--danger-text)">' + esc(message) + '</p>' : '') +
-    '<p>Pour vous connecter, lancez sur le serveur :</p><p><code>sudo maos-server admin-link</code></p>' +
-    '<p>puis scannez le QR code affiché.</p></div>';
+    '<p>Connexion : sur le serveur, lancer</p><p><code>sudo maos-server admin-link</code></p>' +
+    '<p>puis scanner le QR code affiché.</p></div>';
 }
 
 async function showState() {
@@ -254,7 +254,7 @@ async function waitForUpdate(from, to, started) {
   let v = null;
   try { v = (await api("GET", "me")).version; } catch (e) { /* restarting */ }
   if (v && v >= to) { me.version = v; toast("Serveur mis à jour : version " + v); return showState(); }
-  if (Date.now() - started > 180000) return showUpdate("La mise à jour est longue : revenez dans un moment.");
+  if (Date.now() - started > 180000) return showUpdate("La mise à jour prend du temps : revenir dans un moment.");
   card.querySelector(".s").textContent = "Mise à jour en cours…";
   setTimeout(() => waitForUpdate(from, to, started), 3000);
 }
@@ -285,7 +285,7 @@ function askName() {
   input.focus();
   document.getElementById("go").onclick = () => {
     const name = slug(input.value).slice(0, 32);            // "Chambre de Léa" -> chambre-de-lea
-    if (!name) return toast("Donnez un nom à la console.", true);
+    if (!name) return toast("Il manque le nom de la console.", true);
     showPair(name);
   };
 }
@@ -299,7 +299,7 @@ async function showPair(name) {
   const qr = r.svg ? '<img alt="QR code" style="width:100%;max-width:300px;display:block;margin:8px auto 16px;image-rendering:pixelated" src="data:image/svg+xml;base64,' +
     btoa(unescape(encodeURIComponent(r.svg))) + '">' : '<p><code>' + esc(r.url) + '</code></p><p>Pour afficher un QR code : <code>sudo apt install qrencode</code> sur le serveur.</p>';
   shell('<button class="back" id="back">‹ Consoles</button><h2>Relier « ' + esc(name) + ' »</h2><div class="card block" style="text-align:center">' + qr +
-    '<p>Sur la console, profil admin : <b>Paramètres › Serveur › Scanner</b>, puis montrez ce code.</p>' +
+    '<p>Sur la console, profil admin : <b>Paramètres › Serveur › Scanner</b>, puis montrer ce code.</p>' +
     '<p id="pair-state" style="color:var(--text-3)">En attente… Ce code est valable ' + r.minutes + ' minutes.</p></div>');
   document.getElementById("back").onclick = () => { view = null; showConsoles(); };
   const poll = async () => {
@@ -411,8 +411,8 @@ function showNewPack(items) {
   document.getElementById("pk-go").onclick = async () => {
     const name = document.getElementById("pk-name").value.trim();
     const files = [...app.querySelectorAll(".check input[value]")].filter(c => c.checked).map(c => c.value);
-    if (!name || !slug(name)) return toast("Donnez un nom au pack.", true);
-    if (!files.length) return toast("Choisissez au moins un jeu.", true);
+    if (!name || !slug(name)) return toast("Il manque le nom du pack.", true);
+    if (!files.length) return toast("Au moins un jeu à choisir.", true);
     const body = { id: slug(name), name, files, codes: +document.getElementById("pk-codes").value || 0,
       uses: +document.getElementById("pk-uses").value || 1, expires: document.getElementById("pk-expires").value || null,
       show: document.getElementById("pk-show").checked ? "locked" : "hidden" };
@@ -427,7 +427,7 @@ function showNewPack(items) {
 function showCodes(pack, codes, qr) {
   view = { codes: true };
   shell('<h2>Codes de « ' + esc(pack.name) + ' »</h2>' +
-    '<div class="card block"><p><b>Notez ces codes maintenant</b> : ils ne s\'afficheront plus.</p></div>' +
+    '<div class="card block"><p><b>Codes affichés une seule fois</b> : les noter maintenant.</p></div>' +
     '<div class="codes" style="margin-top:12px">' + codes.map((c, i) =>
       '<div class="code-card">' + (qr[i] ? '<img alt="" src="data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(qr[i]))) + '">' : '') +
       '<div class="code">' + esc(c) + '</div><div class="for">' + esc(pack.name) + '</div></div>').join("") + '</div>' +
@@ -435,7 +435,7 @@ function showCodes(pack, codes, qr) {
   document.getElementById("print").onclick = () => window.print();
   document.getElementById("copy").onclick = async () => { try { await navigator.clipboard.writeText(codes.join("\n")); toast("Codes copiés."); } catch (e) { toast(codes.join(" "), false); } };
   document.getElementById("done").onclick = () => {
-    if (!confirm("Les codes sont notés ? Ils ne s'afficheront plus.")) return;
+    if (!confirm("Codes notés ? Ils ne s'afficheront plus.")) return;
     view = { pack: pack.id }; showPack(pack.id);
   };
 }
@@ -508,8 +508,8 @@ async function showSettings() {
     '<button class="primary wide" id="ntfy">Recevoir les alertes</button>';
   else {
     html += topic ? '<p>Les alertes arrivent dans l\'appli gratuite <b>ntfy</b>.</p><ol>' +
-      '<li>Installez ntfy : <a href="https://play.google.com/store/apps/details?id=io.heckel.ntfy">Android</a> · <a href="https://apps.apple.com/app/ntfy/id1625396347">iPhone</a></li>' +
-      '<li>Touchez <b>Ouvrir dans ntfy</b>, puis « S\'abonner ».</li></ol>' +
+      '<li>Installer ntfy : <a href="https://play.google.com/store/apps/details?id=io.heckel.ntfy">Android</a> · <a href="https://apps.apple.com/app/ntfy/id1625396347">iPhone</a></li>' +
+      '<li>Toucher <b>Ouvrir dans ntfy</b>, puis « S\'abonner ».</li></ol>' +
       '<div class="btns" style="margin-bottom:8px"><a class="btn primary" href="ntfy://ntfy.sh/' + esc(topic[1]) + '">Ouvrir dans ntfy</a><button id="copy">Copier le nom</button></div>'
       : '<p>Les alertes partent vers <code>' + esc(alerts.url) + '</code>.</p>';
     html += '<div class="btns"><button id="test">Envoyer un test</button><button class="danger" id="off">Désactiver</button></div>';
