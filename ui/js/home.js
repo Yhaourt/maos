@@ -144,8 +144,8 @@
   var afterApp = [];
   M.afterApp = function (f) { if (appOpen) afterApp.push(f); else f(); };
 
-  // The Accueil button: shown when the app opens, then folded into a small
-  // dot in the corner, out of the app's way; a tap on the dot shows it again.
+  // The Accueil button: shown with its word when the app opens, then folded
+  // into a small round button in the bottom left corner; one tap goes home.
   var pill = $('home-pill');
   var pillTimer = null;
   function showPill() {
@@ -169,8 +169,10 @@
     appView.classList.add('closing');
     closeTimer = setTimeout(settleApp, 320);
   };
-  pill.addEventListener('click', function () {
-    if (pill.classList.contains('folded')) { showPill(); return; }   // first tap: unfold
-    M.closeApp();
+  pill.addEventListener('click', M.closeApp);
+
+  // An app may close itself (its own "Quitter"): parent.postMessage({ maos: 'close' }, '*').
+  window.addEventListener('message', function (e) {
+    if (appOpen && e.source === appFrame.contentWindow && e.data && e.data.maos === 'close') M.closeApp();
   });
 })();

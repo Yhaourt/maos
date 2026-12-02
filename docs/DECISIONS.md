@@ -15,9 +15,12 @@ direction; never rewrite an old one (mark it superseded instead).
   tells the shell with `setAppOpen` (shell 0.4.63).
 - A new interface still installs in the background (it never restarts
   anything); its "Redémarrer" notice waits for the app to be closed.
-- The Accueil button over an app folds into a faint dot in the corner after
-  3 seconds; a tap unfolds it, a second tap goes home. The gamepad's back and
-  home still close the app at once.
+- The Accueil button over an app sits in the bottom left corner (the one
+  apps use least) and folds into a small round button after 3 seconds; one
+  tap goes home. (A first try folded it into a faint dot top left: it sat on
+  Shove's logo and nobody could see how to leave.) The gamepad's back and
+  home still close the app at once, and an app may close itself with
+  `parent.postMessage({ maos: 'close' }, '*')`.
 
 **Why:** maPlay (party games in an app) and long games cannot be cut by an
 update; and the button hid the corner of every app's page.

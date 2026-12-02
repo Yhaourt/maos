@@ -107,6 +107,10 @@ the console) and listed in the Bibliothèque under "Sur la console", where
 Désinstaller removes its folder. Without Wi-Fi, maOS says so instead of
 opening it.
 
+Leaving an app: the round Accueil button in the bottom left corner, the
+gamepad's back or home. An app may offer its own way out: it sends
+`parent.postMessage({ maos: 'close' }, '*')` and maOS closes it (UI 0.9.83+).
+
 ## Pack (.mpack): games and apps together, maybe behind a code
 
 A pack gives several packages at once, and can keep them hidden until a code
