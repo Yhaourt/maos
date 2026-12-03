@@ -4,6 +4,20 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-12-03 — Alerts in a Discord channel, ntfy gone
+
+**Decided:** the server's alerts go to a Discord channel through its webhook,
+and only there (ntfy is removed). A message per change: red for a problem,
+orange for a point to look at, green once fixed; its title opens maOS Admin;
+nobody is mentioned. Set in maOS Admin (Réglages › Alertes: paste the
+webhook) or with `maos-server notify <webhook>`; the page never gets the
+webhook back (whoever has it posts in the channel), only whether there is
+one. A wrong webhook is refused at once (the first message fails). An ntfy
+topic left from before is no longer used, and the check says so. Server
+version 20.
+
+**Why:** the family already reads Discord; one app less to install.
+
 ## 2026-12-02 — One restart for a whole update
 
 **Decided:** when both the interface and the shell have a new version, the

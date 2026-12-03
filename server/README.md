@@ -189,24 +189,26 @@ Every hour, a timer (`maos-server-check.timer`, set up by `install.sh`)
 runs `check --notify`: when something goes wrong, and when it comes back,
 the server sends a short message. Never twice for the same thing.
 
-The simplest is [ntfy](https://ntfy.sh): free, no account. Install the ntfy
-app on the phone, subscribe to a topic name nobody would guess (anyone who
-knows it reads the messages), then on the server:
+They go to a **Discord channel**, through its webhook. In Discord: the
+channel's Paramètres (Settings) › Intégrations › Webhooks › Nouveau webhook ›
+Copier l'URL. Then, in maOS Admin, Réglages › Alertes: paste it, "Enregistrer"
+(a first message arrives in the channel). Or on the server:
 
 ```sh
-sudo maos-server notify https://ntfy.sh/maos-a-long-name-of-your-own   # sends a test straight away
+sudo maos-server notify https://discord.com/api/webhooks/...   # sends a first message straight away
 sudo maos-server notify test
-sudo maos-server notify            # shows the address
+sudo maos-server notify            # shows it
 sudo maos-server notify off
 ```
 
-From the web page, Réglages › "Recevoir les alertes" does all of this: the
-server picks a topic nobody can guess and the page opens ntfy on it. Tapping
-an alert opens the page. Alerts are in French.
+A problem (`FAIL`) arrives in red, a point to look at in orange, good news
+(fixed) in green; the title opens maOS Admin. Nobody is mentioned. The
+webhook stays on the server (whoever has it can post in the channel): the
+page only knows there is one. An alert that could not be sent is tried
+again at the next run. Alerts are in French.
 
-Any address that takes a POST of text works too (a webhook, your own ntfy).
-A failure (`FAIL`) arrives as an urgent notification, a warning as a normal
-one. An alert that could not be sent is tried again at the next run.
+Before version 20, alerts went to ntfy: such an address is no longer used,
+and the check says so until a webhook is set.
 
 ## What it does
 
