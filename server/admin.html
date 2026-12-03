@@ -137,6 +137,8 @@ const ERRORS = [
   [/at least one game/, "Au moins un jeu à choisir."],
   [/needs a name/, "Il manque un nom."],
   [/^not in the library/, "Ce jeu n'est plus sur le serveur."],
+  [/not a Discord webhook/, "Ce n'est pas l'adresse d'un webhook Discord (https://discord.com/api/webhooks/…)."],
+  [/^Discord refused/, "Discord a refusé : vérifier l'adresse du webhook."],
   [/codes, used/, "De 1 à 100 codes, de 1 à 1000 utilisations chacun."],
   [/console name|pack's id/, "Un nom avec des lettres ou des chiffres."],
   [/isoformat|date/i, "La date n'est pas valide."],
@@ -544,18 +546,14 @@ function showSettings() {
     () => Promise.all([api("GET", "alerts"), api("GET", "sessions")]), paintSettings);
 }
 function paintSettings([alerts, sessions]) {
-  const topic = alerts.url && /^https:\/\/ntfy\.sh\/(.+)$/.exec(alerts.url);
+  // Alerts go to a Discord channel, through its webhook (kept on the server, never shown here).
   let html = '<h2>Alertes</h2><div class="card block">';
-  if (!alerts.url) html += '<p>Être prévenu sur ce téléphone quand le serveur a un problème.</p>' +
-    '<button class="primary wide" id="ntfy">Recevoir les alertes</button>';
-  else {
-    html += topic ? '<p>Les alertes arrivent dans l\'appli gratuite <b>ntfy</b>.</p><ol>' +
-      '<li>Installer ntfy : <a href="https://play.google.com/store/apps/details?id=io.heckel.ntfy">Android</a> · <a href="https://apps.apple.com/app/ntfy/id1625396347">iPhone</a></li>' +
-      '<li>Toucher <b>Ouvrir dans ntfy</b>, puis « S\'abonner ».</li></ol>' +
-      '<div class="btns" style="margin-bottom:8px"><a class="btn primary" href="ntfy://ntfy.sh/' + esc(topic[1]) + '">Ouvrir dans ntfy</a><button id="copy">Copier le nom</button></div>'
-      : '<p>Les alertes partent vers <code>' + esc(alerts.url) + '</code>.</p>';
-    html += '<div class="btns"><button id="test">Envoyer un test</button><button class="danger" id="off">Désactiver</button></div>';
-  }
+  if (!alerts.discord) html += '<p>Les problèmes du serveur, et leur fin, dans un salon Discord.</p>' +
+    '<p>Dans Discord : Paramètres du salon › Intégrations › Webhooks › Nouveau webhook › Copier l\'URL, puis la coller ici.</p>' +
+    '<input class="field" id="webhook" placeholder="https://discord.com/api/webhooks/…" autocomplete="off" spellcheck="false" style="margin-bottom:12px">' +
+    '<button class="primary wide" id="discord-save">Enregistrer</button>';
+  else html += '<p>Les alertes arrivent dans un salon <b>Discord</b>.</p>' +
+    '<div class="btns"><button id="test">Envoyer un test</button><button class="danger" id="off">Désactiver</button></div>';
   html += '</div><h2>Appareils connectés</h2><div class="card">' + sessions.map(s =>
     '<div class="row"><div class="main"><div class="t">' + esc(s.device) + (s.id === me.id ? ' <span style="color:var(--accent-text)">(cet appareil)</span>' : '') + '</div>' +
     '<div class="s">' + (s.last ? 'Vu ' + when(s.last) : 'Jamais vu') + '</div></div>' +
@@ -563,10 +561,14 @@ function paintSettings([alerts, sessions]) {
     '<div style="margin-top:16px" class="btns"><button class="wide" id="logout">Se déconnecter</button></div>' + installHint();
   shell(html);
   const on = (id, f) => { const el = document.getElementById(id); if (el) el.onclick = f; };
-  on("ntfy", async () => { try { await api("POST", "alerts", { action: "ntfy" }); } catch (e) { toast(e, true); } showSettings(); });
+  on("discord-save", async () => {
+    const b = document.getElementById("discord-save");
+    b.disabled = true;
+    try { await api("POST", "alerts", { action: "discord", url: document.getElementById("webhook").value.trim() }); toast("Enregistré : un premier message est arrivé dans le salon."); showSettings(); }
+    catch (e) { toast(e, true); b.disabled = false; }
+  });
   on("test", async () => { try { await api("POST", "alerts", { action: "test" }); toast("Test envoyé."); } catch (e) { toast(e, true); } });
   on("off", async () => { if (!confirm("Ne plus recevoir d'alertes ?")) return; await api("POST", "alerts", { action: "off" }).catch(() => {}); showSettings(); });
-  on("copy", async () => { try { await navigator.clipboard.writeText(topic[1]); toast("Nom copié."); } catch (e) { toast(topic[1]); } });
   on("logout", async () => { if (!confirm("Se déconnecter de cet appareil ?")) return; await api("POST", "logout").catch(() => {}); forget(); me = null; render(); });
   app.querySelectorAll("[data-revoke]").forEach(b => b.onclick = async () => {
     try { await api("DELETE", "sessions/" + enc(b.dataset.revoke)); } catch (e) { toast(e, true); }

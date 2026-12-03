@@ -12,7 +12,7 @@ and a web server in front (Caddy, see server/README.md) gives it HTTPS.
     maos-server.py list              known consoles: saves, last contact, last backup
     maos-server.py status [--json]   the whole picture: service, consoles, library, disk
     maos-server.py check [--notify]  health checks (exit code 1 if one fails); --notify: alert on change
-    maos-server.py notify [<url>|test|off]   where alerts go (ntfy or any address taking a POST)
+    maos-server.py notify [<webhook>|test|off]   where alerts go (a Discord channel's webhook)
     maos-server.py admin-link [--url https://...]   a one-time link (QR code) to the web page, for a phone
     maos-server.py pair <console> [--url ...]       a QR code the console scans to link itself (no cable)
     maos-server.py pack list|create|codes|revoke|remove   packs and their codes (docs/MPACK.md)
@@ -63,7 +63,6 @@ API, every call with "Authorization: Bearer <key>":
 """
 
 import argparse
-import base64
 import datetime
 import hashlib
 import hmac
@@ -83,7 +82,7 @@ import zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import unquote
 
-VERSION = 19                       # maos-server update and the web page compare it with GitHub's
+VERSION = 20                       # maos-server update and the web page compare it with GitHub's
 DATA = os.environ.get("MAOS_DATA", "/var/lib/maos-server")
 MAX_SAVE = 32 * 1024 * 1024        # a save state is a few MB at most
 MAX_PROFILES = 256 * 1024
@@ -1879,23 +1878,30 @@ class PublicHandler(AdminHandler):
             return self.reply(200 if revoke_session(p[2]) else 404, {"ok": True})
         if p == ["api", "alerts"]:
             if method == "GET":
-                return self.reply(200, {"url": notify_url()})
+                # A webhook's address is a secret (whoever has it posts in the
+                # channel): the page is told only whether there is one.
+                return self.reply(200, {"discord": bool(notify_url())})
             args = self.json_body() or {}
             action = args.get("action")
-            if action == "ntfy":                 # a topic nobody can guess, made here
-                url = "https://ntfy.sh/maos-" + secrets.token_hex(8)
+            if action == "discord":
+                url = str(args.get("url", "")).strip()
+                if not is_discord(url):
+                    return self.fail(400, "not a Discord webhook address")
                 write_atomic(notify_file(), json.dumps({"url": url}).encode("utf-8"))
                 os.chmod(notify_file(), 0o600)
-                send_alert("alertes activées", "Une alerte arrivera ici quand le serveur a un problème, et quand il est réglé.")
-                return self.reply(200, {"url": url})
+                err = send_alert("alertes activées", "Une alerte arrivera ici quand le serveur a un problème, et quand il est réglé.", good=True)
+                if err:                              # a wrong webhook: said now, not at the first problem
+                    os.remove(notify_file())
+                    return self.fail(502, "Discord refused: " + err)
+                return self.reply(200, {"ok": True})
             if action == "test":
-                err = send_alert("test", "Les alertes fonctionnent.")
+                err = send_alert("test", "Les alertes fonctionnent.", good=True)
                 return self.reply(200 if not err else 502, {"ok": not err, "error": err})
             if action == "off":
                 if os.path.exists(notify_file()):
                     os.remove(notify_file())
                 return self.reply(200, {"ok": True})
-            return self.fail(400, "action: ntfy, test or off")
+            return self.fail(400, "action: discord, test or off")
         if method == "POST" and p == ["api", "pair"]:
             base = site_base()
             if not base:
@@ -2213,8 +2219,12 @@ def run_checks():
 
     # Alerts
     url = notify_url()
-    say("OK", "alerts: %s" % (re.sub(r"(https?://[^/]+/).+", r"\1...", url) if url else "off (maos-server notify <url>)"),
-        fr=("Alertes : " + ("activées" if url else "coupées (Réglages › Recevoir les alertes)"), ""))
+    if not url and os.path.exists(notify_file()):     # an ntfy topic, from before version 20
+        say("WARN", "alerts: only to a Discord webhook now", "maos-server notify <a Discord channel's webhook>",
+            key="alerts", fr=("Les alertes ne partent plus : elles passent maintenant par Discord", "Réglages › Alertes : coller le webhook d'un salon"))
+    else:
+        say("OK", "alerts: %s" % ("Discord" if url else "off (maos-server notify <a Discord channel's webhook>)"),
+            fr=("Alertes : " + ("dans Discord" if url else "coupées (Réglages › Alertes)"), ""))
     timer = systemd_state("maos-server-check.timer")
     if timer is not None and timer != "active":
         say("WARN", "hourly check timer: %s" % timer, "sudo systemctl enable --now maos-server-check.timer",
@@ -2260,38 +2270,51 @@ def cmd_check(args):
 
 # -------------------------------------------------------------- Alerts ----
 # "check --notify" (the maos-server-check timer, every hour) tells the owner
-# when something goes wrong or comes back, never twice for the same thing:
-# a POST of a short text to the address of "maos-server notify <url>". With
-# ntfy (https://ntfy.sh/<a topic of your own>, the ntfy phone app subscribed
-# to it) it is a notification on the phone; any address that takes a POST
-# works (its own headers are ignored there).
+# when something goes wrong or comes back, never twice for the same thing: a
+# message in a Discord channel, through its webhook (the channel's Settings ›
+# Integrations › Webhooks), red for a problem, green once fixed. Set with
+# "maos-server notify <webhook>" or on the admin page (Réglages › Alertes).
 
 def notify_file():
     return os.path.join(DATA, "notify.json")
 
 
+DISCORD = re.compile(r"^https://(?:(?:ptb|canary)\.)?discord(?:app)?\.com/api/webhooks/\d+/[\w-]+/?$")
+
+
+def is_discord(url):
+    return bool(url and DISCORD.match(url))
+
+
 def notify_url():
+    """The Discord webhook alerts go to, or None (an older address, an ntfy
+    topic before version 20, counts as none: set a webhook again)."""
     try:
         with open(notify_file(), encoding="utf-8") as f:
-            return json.load(f).get("url")
+            url = json.load(f).get("url")
     except (OSError, ValueError, AttributeError):
         return None
+    return url if is_discord(url) else None
 
 
-def send_alert(title, text, urgent=False):
-    """POSTs it to the notify address; the error, or None once sent."""
+def send_alert(title, text, urgent=False, good=None):
+    """Posts it in the Discord channel; the error, or None once sent.
+    good: True for good news (green), False for a problem (red, or orange
+    when not urgent); by default, a problem if urgent."""
     url = notify_url()
     if not url:
-        return "no address: maos-server notify <url>"
-    req = urllib.request.Request(url, data=text.encode("utf-8"), method="POST", headers={
-        # An HTTP header: UTF-8 as RFC 2047 (ntfy reads it), for the accents.
-        "Title": "=?UTF-8?B?%s?=" % base64.b64encode(("Serveur maOS : " + title).encode("utf-8")).decode("ascii"),
-        "Tags": "warning" if urgent else "white_check_mark",
-        "Priority": "high" if urgent else "default",
-        "Content-Type": "text/plain; charset=utf-8"})
+        return "no Discord webhook: maos-server notify <webhook>"
+    good = (not urgent) if good is None else good
+    embed = {"title": "Serveur maOS : " + title, "description": text[:4000],
+             "color": 0x34C27A if good else (0xEF5A5A if urgent else 0xE8A53A)}
     base = site_base() if read_web().get("enabled") else None
-    if base:                         # tapping the notification opens the owner's page
-        req.add_header("Click", base + "/admin/")
+    if base:
+        embed["url"] = base + "/admin/"              # the title opens maOS Admin
+    body = {"username": "maOS", "embeds": [embed], "allowed_mentions": {"parse": []}}
+    req = urllib.request.Request(url, data=json.dumps(body).encode("utf-8"), method="POST", headers={
+        "Content-Type": "application/json",
+        # Discord turns away Python's own User-Agent.
+        "User-Agent": "DiscordBot (https://github.com/maattisc/maos, %d)" % VERSION})
     try:
         with urllib.request.urlopen(req, timeout=15) as r:
             r.read()
@@ -2330,7 +2353,7 @@ def notify_changes(results):
         err = send_alert(fr_summary(results), "\n".join(lines), urgent=any(r["level"] == "FAIL" for r in new))
     else:
         err = send_alert("tout va bien" if not now else "ça va mieux",
-                         "\n".join(["Réglé : %s" % w for w in gone]))
+                         "\n".join(["Réglé : %s" % w for w in gone]), good=True)
     if err:
         print("Alert not sent: %s" % err, file=sys.stderr)
         return                       # tried again at the next run
@@ -2339,23 +2362,23 @@ def notify_changes(results):
 
 def cmd_notify(args):
     if args.what is None:
-        print(notify_url() or "No alert address: maos-server notify https://ntfy.sh/<a topic of your own>")
+        print(notify_url() or "No alerts: maos-server notify <a Discord channel's webhook>")
     elif args.what == "off":
         if os.path.exists(notify_file()):
             os.remove(notify_file())
         print("Alerts off.")
     elif args.what == "test":
-        err = send_alert("test", "Les alertes fonctionnent.")
+        err = send_alert("test", "Les alertes fonctionnent.", good=True)
         if err:
             sys.exit("Not sent: %s" % err)
         print("Sent.")
-    elif re.match(r"^https?://\S+$", args.what):
+    elif is_discord(args.what):
         write_atomic(notify_file(), json.dumps({"url": args.what}).encode("utf-8"))
         os.chmod(notify_file(), 0o600)
-        err = send_alert("alertes activées", "Une alerte arrivera ici quand le serveur a un problème, et quand il est réglé.")
+        err = send_alert("alertes activées", "Une alerte arrivera ici quand le serveur a un problème, et quand il est réglé.", good=True)
         print("Saved. %s" % ("Test sent." if not err else "But the test was not sent: %s" % err))
     else:
-        sys.exit("An http(s) address (https://ntfy.sh/<a topic of your own>), test or off.")
+        sys.exit("A Discord webhook (https://discord.com/api/webhooks/...: the channel's Settings > Integrations > Webhooks), test or off.")
 
 
 def known_console(name):
@@ -2613,7 +2636,7 @@ def main():
     aw = sub.add_parser("admin-web", help="the web page: on, off (signs every device out), <id> (signs one out); none: show")
     aw.add_argument("what", nargs="?")
     aw.set_defaults(fn=cmd_admin_web)
-    nt = sub.add_parser("notify", help="where alerts go: an address (ntfy), test, off; none: show it")
+    nt = sub.add_parser("notify", help="where alerts go: a Discord channel's webhook, test, off; none: show it")
     nt.add_argument("what", nargs="?")
     nt.set_defaults(fn=cmd_notify)
     sv = sub.add_parser("saves", help="a console's saves, and those deleted on it")

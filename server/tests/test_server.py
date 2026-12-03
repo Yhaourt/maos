@@ -11,6 +11,7 @@ import importlib.util
 import io
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -66,7 +67,7 @@ def package(pid="tetris", name="Tetris", kind="game", rom="t.gb", extra=None, co
 
 
 class Receiver:
-    """A stand-in for ntfy: keeps every POST it gets."""
+    """A stand-in for a Discord webhook: keeps every POST it gets."""
 
     def __init__(self):
         got = self.got = []
@@ -75,7 +76,8 @@ class Receiver:
             def do_POST(self):
                 body = self.rfile.read(int(self.headers["Content-Length"])).decode("utf-8")
                 got.append({"title": self.headers["Title"], "priority": self.headers["Priority"],
-                            "click": self.headers.get("Click"), "body": body})
+                            "click": self.headers.get("Click"), "body": body,
+                            "type": self.headers.get("Content-Type"), "agent": self.headers.get("User-Agent")})
                 self.send_response(200)
                 self.send_header("Content-Length", "0")
                 self.end_headers()
@@ -893,46 +895,90 @@ class ChecksTest(ServerCase):
 
 
 class AlertsTest(ServerCase):
+    """Alerts to a Discord webhook: the stand-in receiver counts as Discord."""
+
     def setUp(self):
         super().setUp()
-        self.ntfy = Receiver()
-        m.write_atomic(m.notify_file(), json.dumps({"url": self.ntfy.url}).encode("utf-8"))
+        self.discord = Receiver()
+        self.real = m.DISCORD
+        m.DISCORD = re.compile("^" + re.escape(self.discord.url) + "$")
+        m.write_atomic(m.notify_file(), json.dumps({"url": self.discord.url}).encode("utf-8"))
 
     def tearDown(self):
-        self.ntfy.close()
+        m.DISCORD = self.real
+        self.discord.close()
         super().tearDown()
 
     def result(self, key, level, what):
         return {"key": key, "level": level, "what": what, "hint": "", "fr": [what + " (fr)", "conseil"]}
 
+    def embeds(self):
+        return [json.loads(g["body"])["embeds"][0] for g in self.discord.got]
+
     def test_only_on_change(self):
         ok = [self.result("disk", "OK", "disk")]
         m.notify_changes(ok)
-        self.assertEqual(self.ntfy.got, [])                                 # first run, nothing wrong
+        self.assertEqual(self.discord.got, [])                              # first run, nothing wrong
         bad = [self.result("https", "FAIL", "https down")]
         m.notify_changes(bad)
         m.notify_changes(bad)                                              # same: nothing new
-        self.assertEqual(len(self.ntfy.got), 1)
-        alert = self.ntfy.got[0]
-        self.assertEqual(alert["priority"], "high")
-        self.assertIn("Problème : https down (fr)", alert["body"])
-        title = str(__import__("email.header").header.make_header(
-            __import__("email.header").header.decode_header(alert["title"])))
-        self.assertEqual(title, "Serveur maOS : 1 problème")
+        self.assertEqual(len(self.discord.got), 1)
         m.notify_changes(ok)
-        self.assertEqual(len(self.ntfy.got), 2)
-        self.assertIn("Réglé : https down (fr)", self.ntfy.got[1]["body"])
+        self.assertEqual(len(self.discord.got), 2)
+        self.assertIn("Réglé : https down (fr)", self.embeds()[1]["description"])
 
     def test_retried_when_not_sent(self):
-        self.ntfy.close()
+        self.discord.close()
         bad = [self.result("https", "FAIL", "https down")]
         m.notify_changes(bad)                                              # receiver gone: kept for later
         self.assertFalse(os.path.exists(os.path.join(self.data, "check-state.json")))
 
-    def test_click_opens_the_page(self):
+    def test_an_old_ntfy_topic_is_said(self):
+        m.write_atomic(m.notify_file(), json.dumps({"url": "https://ntfy.sh/maos-0123"}).encode("utf-8"))
+        self.assertIsNone(m.notify_url())
+        self.assertIn("alerts", {r["key"] for r in m.run_checks() if r["level"] == "WARN"})
+
+    def test_real_webhook_addresses(self):
+        for ok in ("https://discord.com/api/webhooks/123/abc-DEF_9", "https://discordapp.com/api/webhooks/1/x",
+                   "https://canary.discord.com/api/webhooks/1/x"):
+            self.assertTrue(self.real.match(ok), ok)
+        for bad in ("https://ntfy.sh/maos-x", "http://discord.com/api/webhooks/1/x", "https://discord.com.evil.org/api/webhooks/1/x",
+                    "https://discord.com/api/webhooks/x/y"):
+            self.assertFalse(self.real.match(bad), bad)
+
+    def test_a_problem_then_fixed(self):
         m.new_admin_link("https://saves.example.org")
-        m.send_alert("test", "x")
-        self.assertEqual(self.ntfy.got[0]["click"], "https://saves.example.org/admin/")
+        bad = [{"key": "https", "level": "FAIL", "what": "https down", "hint": "", "fr": ["https en panne", "conseil"]}]
+        m.notify_changes(bad)
+        m.notify_changes([])
+        first, second = (json.loads(g["body"]) for g in self.discord.got)
+        self.assertEqual(self.discord.got[0]["type"], "application/json")
+        self.assertTrue(self.discord.got[0]["agent"].startswith("DiscordBot ("))      # Discord turns away Python's own
+        e = first["embeds"][0]
+        self.assertEqual(e["title"], "Serveur maOS : 1 problème")
+        self.assertIn("Problème : https en panne", e["description"])
+        self.assertEqual(e["color"], 0xEF5A5A)
+        self.assertEqual(e["url"], "https://saves.example.org/admin/")
+        self.assertEqual(first["allowed_mentions"], {"parse": []})                   # never pings anyone
+        self.assertEqual(second["embeds"][0]["color"], 0x34C27A)
+        self.assertIn("Réglé : https en panne", second["embeds"][0]["description"])
+
+    def test_the_page_sets_it_and_never_sees_it(self):
+        c = self.sign_in()
+        os.remove(m.notify_file())
+        self.assertEqual(self.web("POST", "alerts", {"action": "discord", "url": "https://example.org/hook"}, cookie=c)[0], 400)
+        code, _, body = self.web("POST", "alerts", {"action": "discord", "url": self.discord.url}, cookie=c)
+        self.assertEqual(code, 200, body)
+        self.assertEqual(json.loads(self.discord.got[0]["body"])["embeds"][0]["title"], "Serveur maOS : alertes activées")
+        got = json.loads(self.web("GET", "alerts", cookie=c, change=False)[2])
+        self.assertEqual(got, {"discord": True})                                    # the webhook is a secret
+        self.assertEqual(self.web("POST", "alerts", {"action": "test"}, cookie=c)[0], 200)
+
+    def test_a_wrong_webhook_is_said_at_once(self):
+        c = self.sign_in()
+        self.discord.close()
+        self.assertEqual(self.web("POST", "alerts", {"action": "discord", "url": self.discord.url}, cookie=c)[0], 502)
+        self.assertFalse(os.path.exists(m.notify_file()))
 
 
 # -------------------------------------------------------------------- CLI ----
