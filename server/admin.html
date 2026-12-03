@@ -236,7 +236,14 @@ function showState(fresh) {
   screen("state", skeleton, () => Promise.all([api("GET", "check"), api("GET", "update" + (fresh ? "?fresh=1" : ""))]), paintState,
     e => shell('<div class="card"><div class="empty">' + esc(french(e)) + '</div></div>'), fresh === true && !!again);
 }
+// The server runs a newer version than this page was loaded with (updated
+// from here, or on the server): the page loads again, to be the new one too.
+function reloadFor(version) {
+  try { sessionStorage.setItem("maos-updated", String(version)); } catch (e) { /* private mode */ }
+  location.reload();
+}
 function paintState([r, u]) {
+  if (me && u && u.version > me.version) return reloadFor(u.version);
   const lv = r.results.some(x => x.level === "FAIL") ? "FAIL" : r.results.some(x => x.level === "WARN") ? "WARN" : "OK";
   const nf = r.results.filter(x => x.level === "FAIL").length, nw = r.results.filter(x => x.level === "WARN").length;
   const title = lv === "OK" ? "Tout va bien" : [nf ? plural(nf, "problème", "problèmes") : "", nw ? plural(nw, "point à regarder", "points à regarder") : ""].filter(Boolean).join(", ");
@@ -290,7 +297,7 @@ async function waitForUpdate(from, to, started) {
   if (!card || tab !== "state") return;
   let v = null;
   try { v = (await api("GET", "me")).version; } catch (e) { /* restarting */ }
-  if (v && v >= to) { me.version = v; toast("Serveur mis à jour : version " + v); return showState(true); }
+  if (v && v >= to) return reloadFor(v);
   if (Date.now() - started > 180000) return showUpdate("La mise à jour prend du temps : revenir dans un moment.");
   card.querySelector(".s").textContent = "Mise à jour en cours…";
   setTimeout(() => waitForUpdate(from, to, started), 3000);
@@ -617,6 +624,9 @@ function deviceName() {
     catch (e) { return showLogin("Ce lien a déjà servi ou a expiré."); }
   }
   try { me = await api("GET", "me"); } catch (e) { me = null; }
+  let updated = null;
+  try { updated = sessionStorage.getItem("maos-updated"); sessionStorage.removeItem("maos-updated"); } catch (e) { /* private mode */ }
+  if (updated && me) setTimeout(() => toast("Serveur mis à jour : version " + updated), 300);
   render();
 })();
 </script>

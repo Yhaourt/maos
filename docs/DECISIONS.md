@@ -4,6 +4,14 @@ Why maOS is the way it is. One entry per decision, newest first: what was
 decided, why, what it replaces. Add an entry whenever the project changes
 direction; never rewrite an old one (mark it superseded instead).
 
+## 2026-12-03 — maOS Admin loads again after a server update
+
+**Decided:** when the server runs a newer version than the page was loaded
+with (updated from the page, or with `maos-server update`), the page loads
+again on its own, then says "Serveur mis à jour : version N". Before, it
+kept the old page's code: after the update to version 20 it still offered
+ntfy, which the server refused. Server version 21.
+
 ## 2026-12-03 — Alerts in a Discord channel, ntfy gone
 
 **Decided:** the server's alerts go to a Discord channel through its webhook,
