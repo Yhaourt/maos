@@ -34,6 +34,7 @@ by cable (`docs/CRDROID.md`). Why it is built this way: `docs/DECISIONS.md`.
 | `tools/fetch-libs.ps1` | Downloads the libraries the shell builds with (LibretroDroid) |
 | `tools/link-server.sh` | Links the plugged-in console to the household's server from Linux or macOS (`.ps1`: Windows) |
 | `tools/boot/`     | Draws maOS's start-up screens (splash, boot animation)       |
+| `tools/showcase/capture.py` | Captures maOS's real screens for the showcase (the console in 3D), with a stand-in console; `covers.json`: its box art |
 | `tools/magisk-grant/` | Once per rooted phone: lets maOS use root, even after a reinstall |
 | `server/admin.html`, `server/admin/js/` | maOS Admin: the server's page, and by cable (WebUSB) at https://maattisc.github.io/maos/admin/: install maOS, games, packs |
 | `installer/`      | `qr.html` (install from a reset phone's welcome screen); the old installer now points to maOS Admin |
